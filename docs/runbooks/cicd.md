@@ -11,7 +11,7 @@ Each deployable service has a generated `.github/workflows/<service>.yml` from `
 
 ## Approvals and environment setup
 
-Configure GitHub OIDC role/region/registry variables and EKS cluster/namespace variables before enabling deployments. Configure GitHub Environment reviewers for QA and production. Configure the AWS trust policy and Kubernetes RBAC for the OIDC deploy role, then apply `infra/cluster-prereqs/qa` and `infra/cluster-prereqs/prod` before application overlays.
+Generated deploy workflows are intentionally skipped until the repository variable `DEPLOYMENTS_ENABLED` is set to `true`. Before enabling it, configure the repository variables `AWS_ROLE_ARN`, `AWS_REGION`, and `REGISTRY_PREFIX`, plus the cluster and namespace variables `QA_CLUSTER_NAME`, `QA_NAMESPACE`, `PROD_CLUSTER_NAME`, and `PROD_NAMESPACE` (these may be scoped to their respective GitHub Environments). Configure GitHub Environment reviewers for QA and production. Configure the AWS trust policy and Kubernetes RBAC for the OIDC deploy role, then apply `infra/cluster-prereqs/qa` and `infra/cluster-prereqs/prod` before application overlays.
 
 No secrets belong in Git. External Secrets references cloud secret-manager paths; the repository contains no plaintext credentials.
 

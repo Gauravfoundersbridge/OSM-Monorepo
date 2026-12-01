@@ -1,5 +1,7 @@
 # OMS Management
 
+[![CI](https://github.com/Gauravfoundersbridge/OSM-Monorepo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gauravfoundersbridge/OSM-Monorepo/actions/workflows/ci.yml)
+
 OMS is an order-management monorepo scaffold. This Step 1 establishes workspace tooling, independent service skeletons, local infrastructure, and deployment templates; domain behavior and real database entities are deferred to Step 2.
 
 ## Repository structure
@@ -16,6 +18,22 @@ docs/runbooks/   CI/CD and local development guides
 ```
 
 Services use three communication patterns: synchronous HTTP through typed clients, asynchronous Redis/Bull jobs, and auth-token verification against auth-service. Audit/request records are sent to log-tracer. PostgreSQL is wired for auth/order/payment; MongoDB connectivity is intentionally deferred.
+
+## Getting started
+
+Use Node.js `22.23.4` (see `.nvmrc`) and npm `10` or newer:
+
+```sh
+npm ci
+npm run build
+npm run typecheck
+npm run lint
+npm test
+```
+
+To run the local datastores, configure `infra/docker/.env` from `infra/docker/.env.example`, then follow the [Docker local development runbook](docs/runbooks/docker-local-dev.md). Service-specific environment templates are in each app directory.
+
+Generated deployment workflows are opt-in. They remain skipped until the GitHub repository variable `DEPLOYMENTS_ENABLED` is set to `true` and the AWS/OIDC and cluster configuration is complete; see the [CI/CD runbook](docs/runbooks/cicd.md).
 
 ## Commands
 

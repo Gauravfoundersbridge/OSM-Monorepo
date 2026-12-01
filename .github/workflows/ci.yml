@@ -31,7 +31,7 @@ jobs:
       - run: >-
           docker run --rm -v "$PWD:/repo"
           ghcr.io/gitleaks/gitleaks:v8.24.2
-          git --source=/repo --log-opts=--all
+          git /repo --log-opts=--all
           --baseline-path=/repo/.gitleaks-baseline.json
   osv-scanner:
     runs-on: ubuntu-latest
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .

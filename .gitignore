@@ -5,7 +5,7 @@ out
 *.tsbuildinfo
 .turbo
 coverage
-logs
+/logs/
 .env*
 !.env.example
 .vscode/*

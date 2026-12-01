@@ -24,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: vars.DEPLOYMENTS_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,7 +50,7 @@ jobs:
           REGISTRY_PREFIX: ${{ vars.REGISTRY_PREFIX }}
   deploy-qa:
     needs: build
-    if: github.ref == 'refs/heads/development' || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.deploy_qa)
+    if: needs.build.result == 'success' && (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.deploy_qa))
     runs-on: ubuntu-latest
     environment: qa
     permissions:
@@ -70,7 +71,7 @@ jobs:
       - run: .pipeline/post-deploy-check.sh 'notification-service-qa' "${{ vars.QA_NAMESPACE }}"
   deploy-production:
     needs: [build, deploy-qa]
-    if: github.ref == 'refs/heads/main'
+    if: needs.build.result == 'success' && needs.deploy-qa.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     permissions:
