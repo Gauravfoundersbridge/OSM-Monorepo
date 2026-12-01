@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-tracer
+  labels:
+    app.kubernetes.io/name: log-tracer
+    app.kubernetes.io/part-of: oms-management
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: log-tracer }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: log-tracer
+        app.kubernetes.io/part-of: oms-management
+    spec:
+      serviceAccountName: oms-service
+      containers:
+        - name: log-tracer
+          image: oms-management/log-tracer:latest
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          envFrom:
+            - configMapRef: { name: global-config }
+            - secretRef: { name: oms-runtime }
+          env:
+            - name: LOG_TRACER_PORT
+              value: '80'
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }

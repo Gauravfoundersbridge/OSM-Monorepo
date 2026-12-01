@@ -1,0 +1,35 @@
+{
+  "name": "oms-management",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.11.0",
+    "npm": ">=10.0.0"
+  },
+  "packageManager": "npm@10.8.2",
+  "workspaces": [
+    "app/backend/*",
+    "app/frontend/*",
+    "app/packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev --parallel --concurrency=25",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean && rm -rf node_modules .turbo",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\" --ignore-path .gitignore",
+    "audit": "better-npm-audit audit --production --level=low"
+  },
+  "devDependencies": {
+    "@types/node": "20.12.3",
+    "better-npm-audit": "^3.11.0",
+    "license-checker-rseidelsohn": "^4.3.0",
+    "prettier": "^3.3.0",
+    "turbo": "^2.10.0",
+    "typescript": "5.4.5"
+  }
+}

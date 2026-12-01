@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: oms-github-deployer, namespace: oms-prod }
+rules:
+  - apiGroups: ['', apps, networking.k8s.io]
+    resources: [configmaps, services, deployments, ingresses, pods, pods/log]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: oms-github-deployer, namespace: oms-prod }
+subjects:
+  - kind: Group
+    name: github:oms-deployer
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: oms-github-deployer
+  apiGroup: rbac.authorization.k8s.io

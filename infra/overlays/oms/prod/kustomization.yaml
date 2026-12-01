@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: oms-prod
+nameSuffix: -prod
+resources:
+  - ../../../base/auth-service
+  - ../../../base/order-api-service
+  - ../../../base/inventory-api-service
+  - ../../../base/catalog-api-service
+  - ../../../base/payment-api-service
+  - ../../../base/notification-service
+  - ../../../base/cron-scheduler
+  - ../../../base/log-tracer
+  - ../../../base/oms-admin-web
+  - ../../../base/oms-ops-web
+  - ingress/ingress.yaml
+images:
+  - name: oms-management/auth-service
+    newName: oms-management/auth-service
+    newTag: latest
+  - name: oms-management/order-api-service
+    newName: oms-management/order-api-service
+    newTag: latest
+  - name: oms-management/inventory-api-service
+    newName: oms-management/inventory-api-service
+    newTag: latest
+  - name: oms-management/catalog-api-service
+    newName: oms-management/catalog-api-service
+    newTag: latest
+  - name: oms-management/payment-api-service
+    newName: oms-management/payment-api-service
+    newTag: latest
+  - name: oms-management/notification-service
+    newName: oms-management/notification-service
+    newTag: latest
+  - name: oms-management/cron-scheduler
+    newName: oms-management/cron-scheduler
+    newTag: latest
+  - name: oms-management/log-tracer
+    newName: oms-management/log-tracer
+    newTag: latest
+  - name: oms-management/oms-admin-web
+    newName: oms-management/oms-admin-web
+    newTag: latest
+  - name: oms-management/oms-ops-web
+    newName: oms-management/oms-ops-web
+    newTag: latest
+patches:
+  - path: service-patches/cluster-ip.yaml
+  - path: workload-patches/replicas.yaml

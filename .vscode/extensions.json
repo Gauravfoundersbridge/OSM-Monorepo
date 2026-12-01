@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "dbaeumer.vscode-eslint",
+    "Dart-Code.flutter",
+    "ms-azuretools.vscode-docker",
+    "redhat.vscode-yaml",
+    "github.copilot",
+    "anthropic.claude-code"
+  ]
+}

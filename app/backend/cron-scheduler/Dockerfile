@@ -1,0 +1,29 @@
+FROM node:22.23.4-slim AS pruner
+WORKDIR /app
+RUN npm install --global turbo@2.10.0
+COPY . .
+RUN turbo prune cron-scheduler --docker
+
+FROM node:22.23.4-slim AS builder
+WORKDIR /app
+COPY --from=pruner /app/out/json/ ./
+COPY --from=pruner /app/out/package-lock.json ./package-lock.json
+COPY --from=pruner /app/.npmrc ./.npmrc
+RUN npm ci --no-audit --fund=false --ignore-scripts
+COPY --from=pruner /app/out/full/ ./
+COPY tsconfig.base.json ./tsconfig.base.json
+RUN npx turbo run build --filter=cron-scheduler
+RUN npm prune --omit=dev
+
+FROM node:22.23.4-slim AS runner
+ENV NODE_ENV=production
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata tini \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/app/backend/cron-scheduler/dist ./app/backend/cron-scheduler/dist
+COPY --from=builder --chown=node:node /app/app/backend/cron-scheduler/package.json ./app/backend/cron-scheduler/package.json
+USER node
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "app/backend/cron-scheduler/dist/main.js"]

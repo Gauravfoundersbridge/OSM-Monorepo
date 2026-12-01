@@ -1,0 +1,19 @@
+{
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "eslint.workingDirectories": [
+    { "directory": "app/backend/auth-service", "changeProcessCWD": true },
+    { "directory": "app/backend/order-api-service", "changeProcessCWD": true },
+    { "directory": "app/backend/inventory-api-service", "changeProcessCWD": true },
+    { "directory": "app/backend/catalog-api-service", "changeProcessCWD": true },
+    { "directory": "app/backend/payment-api-service", "changeProcessCWD": true },
+    { "directory": "app/backend/notification-service", "changeProcessCWD": true },
+    { "directory": "app/backend/cron-scheduler", "changeProcessCWD": true },
+    { "directory": "app/backend/log-tracer", "changeProcessCWD": true },
+    { "directory": "app/frontend/oms-admin-web", "changeProcessCWD": true },
+    { "directory": "app/frontend/oms-ops-web", "changeProcessCWD": true },
+    { "directory": "app/packages/json-logger", "changeProcessCWD": true },
+    { "directory": "app/packages/shared-types", "changeProcessCWD": true }
+  ],
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

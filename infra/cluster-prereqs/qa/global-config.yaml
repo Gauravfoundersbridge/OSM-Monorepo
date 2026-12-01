@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: global-config, namespace: oms-qa }
+data:
+  AUTH_API_SERVICE_URL: 'http://auth-service-qa.oms-qa.svc.cluster.local:80'
+  ORDER_API_SERVICE_URL: 'http://order-api-service-qa.oms-qa.svc.cluster.local:80'
+  INVENTORY_API_SERVICE_URL: 'http://inventory-api-service-qa.oms-qa.svc.cluster.local:80'
+  CATALOG_API_SERVICE_URL: 'http://catalog-api-service-qa.oms-qa.svc.cluster.local:80'
+  PAYMENT_API_SERVICE_URL: 'http://payment-api-service-qa.oms-qa.svc.cluster.local:80'
+  NOTIFICATION_SERVICE_URL: 'http://notification-service-qa.oms-qa.svc.cluster.local:80'
+  CRON_SCHEDULER_URL: 'http://cron-scheduler-qa.oms-qa.svc.cluster.local:80'
+  LOG_API_SERVICE_URL: 'http://log-tracer-qa.oms-qa.svc.cluster.local:80'
+  AUTH_DISABLED: 'false'
+  API_DOCUMENTATION: 'false'
+  POSTGRES_HOST: '<POSTGRES_HOST_PLACEHOLDER>'
+  POSTGRES_PORT: '5432'
+  POSTGRES_USER: 'oms'
+  POSTGRES_DATABASE: 'oms'
+  REDIS_HOST: '<REDIS_HOST_PLACEHOLDER>'
+  REDIS_PORT: '6379'
+  REDIS_QUEUE_PREFIX: 'oms'
+  REDIS_ENABLE_SSL: 'true'

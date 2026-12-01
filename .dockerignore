@@ -1,0 +1,13 @@
+.git
+.github
+.vscode
+.idea
+.env
+.env.*
+!.env.example
+node_modules
+dist
+build
+.turbo
+coverage
+app/mobile

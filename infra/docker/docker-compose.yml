@@ -1,0 +1,393 @@
+name: oms-management
+services:
+  oms-postgres:
+    image: postgres:16-alpine
+    env_file:
+      - path: ./.env
+        required: false
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+      POSTGRES_DB: postgres
+    ports: ['5432:5432']
+    volumes:
+      - oms-postgres-data:/var/lib/postgresql/data
+      - ./init/00-create-oms.sql:/docker-entrypoint-initdb.d/00-create-oms.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  oms-redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports: ['6379:6379']
+    volumes:
+      - oms-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  auth-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/auth-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/auth-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      AUTH_SERVICE_PORT: 3020
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+      POSTGRES_HOST: oms-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-oms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+      POSTGRES_DATABASE: oms
+    ports: ['3020:3020']
+    depends_on:
+      oms-postgres: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3020/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  order-api-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/order-api-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/order-api-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      ORDER_API_SERVICE_PORT: 3002
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+      POSTGRES_HOST: oms-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-oms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+      POSTGRES_DATABASE: oms
+      REDIS_HOST: oms-redis
+      REDIS_PORT: 6379
+      REDIS_QUEUE_PREFIX: oms
+      REDIS_ENABLE_SSL: 'false'
+      S3_ENDPOINT: http://localhost:9000
+      S3_BUCKET: oms
+      S3_ACCESS_KEY: replace-me
+      S3_SECRET_KEY: replace-me
+    ports: ['3002:3002']
+    depends_on:
+      oms-postgres: { condition: service_healthy }
+      oms-redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  inventory-api-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/inventory-api-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/inventory-api-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      INVENTORY_API_SERVICE_PORT: 3004
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+    ports: ['3004:3004']
+    depends_on: {}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3004/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  catalog-api-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/catalog-api-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/catalog-api-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      CATALOG_API_SERVICE_PORT: 3005
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+    ports: ['3005:3005']
+    depends_on: {}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3005/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  payment-api-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/payment-api-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/payment-api-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      PAYMENT_API_SERVICE_PORT: 3006
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+      POSTGRES_HOST: oms-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-oms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
+      POSTGRES_DATABASE: oms
+    ports: ['3006:3006']
+    depends_on:
+      oms-postgres: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3006/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  notification-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/notification-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/notification-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      NOTIFICATION_SERVICE_PORT: 3008
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+      REDIS_HOST: oms-redis
+      REDIS_PORT: 6379
+      REDIS_QUEUE_PREFIX: oms
+      REDIS_ENABLE_SSL: 'false'
+    ports: ['3008:3008']
+    depends_on:
+      oms-redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3008/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  cron-scheduler:
+    build:
+      context: ../..
+      dockerfile: app/backend/cron-scheduler/Dockerfile
+    env_file:
+      - path: ../../app/backend/cron-scheduler/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      CRON_SCHEDULER_PORT: 3022
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+      REDIS_HOST: oms-redis
+      REDIS_PORT: 6379
+      REDIS_QUEUE_PREFIX: oms
+      REDIS_ENABLE_SSL: 'false'
+    ports: ['3022:3022']
+    depends_on:
+      oms-redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3022/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  log-tracer:
+    build:
+      context: ../..
+      dockerfile: app/backend/log-tracer/Dockerfile
+    env_file:
+      - path: ../../app/backend/log-tracer/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_API_SERVICE_URL: http://order-api-service:3002
+      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
+      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
+      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      LOG_TRACER_PORT: 3021
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+    ports: ['3021:3021']
+    depends_on: {}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3021/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  oms-admin-web:
+    build:
+      context: ../..
+      dockerfile: app/frontend/oms-admin-web/Dockerfile
+    env_file:
+      - path: ../../app/frontend/oms-admin-web/.env
+        required: false
+    environment:
+      API_BASE_URL: http://localhost:3002
+      AUTH_BASE_URL: http://localhost:3020
+    ports: ['5173:80']
+    depends_on:
+      order-api-service: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/health || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  oms-ops-web:
+    build:
+      context: ../..
+      dockerfile: app/frontend/oms-ops-web/Dockerfile
+    env_file:
+      - path: ../../app/frontend/oms-ops-web/.env
+        required: false
+    environment:
+      API_BASE_URL: http://localhost:3002
+      AUTH_BASE_URL: http://localhost:3020
+    ports: ['3000:80']
+    depends_on:
+      order-api-service: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/health || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  oms-postgres-data:
+  oms-redis-data:

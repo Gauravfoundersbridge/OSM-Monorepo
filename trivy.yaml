@@ -1,0 +1,5 @@
+misconfig:
+  scanners:
+    - misconfig
+  terraform:
+    exclude-downloaded-modules: true
