@@ -6,7 +6,7 @@
       "dir": "app/backend/auth-service",
       "image_repo": "oms-management/auth-service",
       "port_env": "AUTH_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "auth-service-qa",
         "prod": "auth-service-prod"
@@ -17,7 +17,7 @@
       "dir": "app/backend/order-management-service",
       "image_repo": "oms-management/order-management-service",
       "port_env": "ORDER_MANAGEMENT_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "order-management-service-qa",
         "prod": "order-management-service-prod"
@@ -28,7 +28,7 @@
       "dir": "app/backend/warehouse-management-service",
       "image_repo": "oms-management/warehouse-management-service",
       "port_env": "WAREHOUSE_MANAGEMENT_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "warehouse-management-service-qa",
         "prod": "warehouse-management-service-prod"
@@ -39,7 +39,7 @@
       "dir": "app/backend/reconciliation-service",
       "image_repo": "oms-management/reconciliation-service",
       "port_env": "RECONCILIATION_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "reconciliation-service-qa",
         "prod": "reconciliation-service-prod"
@@ -50,7 +50,7 @@
       "dir": "app/backend/analytics-service",
       "image_repo": "oms-management/analytics-service",
       "port_env": "ANALYTICS_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "analytics-service-qa",
         "prod": "analytics-service-prod"
@@ -61,7 +61,7 @@
       "dir": "app/backend/accounting-service",
       "image_repo": "oms-management/accounting-service",
       "port_env": "ACCOUNTING_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "accounting-service-qa",
         "prod": "accounting-service-prod"
@@ -72,7 +72,7 @@
       "dir": "app/backend/notification-service",
       "image_repo": "oms-management/notification-service",
       "port_env": "NOTIFICATION_SERVICE_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "notification-service-qa",
         "prod": "notification-service-prod"
@@ -83,7 +83,7 @@
       "dir": "app/backend/cron-scheduler",
       "image_repo": "oms-management/cron-scheduler",
       "port_env": "CRON_SCHEDULER_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "cron-scheduler-qa",
         "prod": "cron-scheduler-prod"
@@ -94,7 +94,7 @@
       "dir": "app/backend/log-tracer",
       "image_repo": "oms-management/log-tracer",
       "port_env": "LOG_TRACER_PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "log-tracer-qa",
         "prod": "log-tracer-prod"
@@ -105,7 +105,7 @@
       "dir": "app/frontend/platform-web",
       "image_repo": "oms-management/platform-web",
       "port_env": "PORT",
-      "container_port": 80,
+      "container_port": 8080,
       "names": {
         "qa": "platform-web-qa",
         "prod": "platform-web-prod"

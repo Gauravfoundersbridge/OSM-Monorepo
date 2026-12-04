@@ -402,12 +402,12 @@ services:
     environment:
       API_BASE_URL: http://localhost:3002
       AUTH_BASE_URL: http://localhost:3020
-    ports: ['3000:80']
+    ports: ['3000:8080']
     depends_on:
       order-management-service: { condition: service_healthy }
       auth-service: { condition: service_healthy }
     healthcheck:
-      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/health || exit 1']
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:8080/health || exit 1']
       interval: 10s
       timeout: 3s
       retries: 10
