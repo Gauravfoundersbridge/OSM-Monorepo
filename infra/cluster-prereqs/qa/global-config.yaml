@@ -3,10 +3,11 @@ kind: ConfigMap
 metadata: { name: global-config, namespace: oms-qa }
 data:
   AUTH_API_SERVICE_URL: 'http://auth-service-qa.oms-qa.svc.cluster.local:80'
-  ORDER_API_SERVICE_URL: 'http://order-api-service-qa.oms-qa.svc.cluster.local:80'
-  INVENTORY_API_SERVICE_URL: 'http://inventory-api-service-qa.oms-qa.svc.cluster.local:80'
-  CATALOG_API_SERVICE_URL: 'http://catalog-api-service-qa.oms-qa.svc.cluster.local:80'
-  PAYMENT_API_SERVICE_URL: 'http://payment-api-service-qa.oms-qa.svc.cluster.local:80'
+  ORDER_MANAGEMENT_SERVICE_URL: 'http://order-management-service-qa.oms-qa.svc.cluster.local:80'
+  WAREHOUSE_MANAGEMENT_SERVICE_URL: 'http://warehouse-management-service-qa.oms-qa.svc.cluster.local:80'
+  RECONCILIATION_SERVICE_URL: 'http://reconciliation-service-qa.oms-qa.svc.cluster.local:80'
+  ANALYTICS_SERVICE_URL: 'http://analytics-service-qa.oms-qa.svc.cluster.local:80'
+  ACCOUNTING_SERVICE_URL: 'http://accounting-service-qa.oms-qa.svc.cluster.local:80'
   NOTIFICATION_SERVICE_URL: 'http://notification-service-qa.oms-qa.svc.cluster.local:80'
   CRON_SCHEDULER_URL: 'http://cron-scheduler-qa.oms-qa.svc.cluster.local:80'
   LOG_API_SERVICE_URL: 'http://log-tracer-qa.oms-qa.svc.cluster.local:80'

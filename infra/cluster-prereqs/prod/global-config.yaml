@@ -3,10 +3,11 @@ kind: ConfigMap
 metadata: { name: global-config, namespace: oms-prod }
 data:
   AUTH_API_SERVICE_URL: 'http://auth-service-prod.oms-prod.svc.cluster.local:80'
-  ORDER_API_SERVICE_URL: 'http://order-api-service-prod.oms-prod.svc.cluster.local:80'
-  INVENTORY_API_SERVICE_URL: 'http://inventory-api-service-prod.oms-prod.svc.cluster.local:80'
-  CATALOG_API_SERVICE_URL: 'http://catalog-api-service-prod.oms-prod.svc.cluster.local:80'
-  PAYMENT_API_SERVICE_URL: 'http://payment-api-service-prod.oms-prod.svc.cluster.local:80'
+  ORDER_MANAGEMENT_SERVICE_URL: 'http://order-management-service-prod.oms-prod.svc.cluster.local:80'
+  WAREHOUSE_MANAGEMENT_SERVICE_URL: 'http://warehouse-management-service-prod.oms-prod.svc.cluster.local:80'
+  RECONCILIATION_SERVICE_URL: 'http://reconciliation-service-prod.oms-prod.svc.cluster.local:80'
+  ANALYTICS_SERVICE_URL: 'http://analytics-service-prod.oms-prod.svc.cluster.local:80'
+  ACCOUNTING_SERVICE_URL: 'http://accounting-service-prod.oms-prod.svc.cluster.local:80'
   NOTIFICATION_SERVICE_URL: 'http://notification-service-prod.oms-prod.svc.cluster.local:80'
   CRON_SCHEDULER_URL: 'http://cron-scheduler-prod.oms-prod.svc.cluster.local:80'
   LOG_API_SERVICE_URL: 'http://log-tracer-prod.oms-prod.svc.cluster.local:80'

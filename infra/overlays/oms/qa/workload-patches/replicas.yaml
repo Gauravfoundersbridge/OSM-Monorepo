@@ -1,6 +1,6 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: order-api-service
+  name: order-management-service
 spec:
   replicas: 1

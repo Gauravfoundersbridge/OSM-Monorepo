@@ -40,10 +40,11 @@ services:
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
@@ -72,23 +73,24 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
-  order-api-service:
+  order-management-service:
     build:
       context: ../..
-      dockerfile: app/backend/order-api-service/Dockerfile
+      dockerfile: app/backend/order-management-service/Dockerfile
     env_file:
-      - path: ../../app/backend/order-api-service/.env
+      - path: ../../app/backend/order-management-service/.env
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
-      ORDER_API_SERVICE_PORT: 3002
+      ORDER_MANAGEMENT_SERVICE_PORT: 3002
       AUTH_DISABLED: 'true'
       API_DOCUMENTATION: 'false'
       LOG_PRETTY: 'false'
@@ -122,23 +124,24 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
-  inventory-api-service:
+  warehouse-management-service:
     build:
       context: ../..
-      dockerfile: app/backend/inventory-api-service/Dockerfile
+      dockerfile: app/backend/warehouse-management-service/Dockerfile
     env_file:
-      - path: ../../app/backend/inventory-api-service/.env
+      - path: ../../app/backend/warehouse-management-service/.env
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
-      INVENTORY_API_SERVICE_PORT: 3004
+      WAREHOUSE_MANAGEMENT_SERVICE_PORT: 3004
       AUTH_DISABLED: 'true'
       API_DOCUMENTATION: 'false'
       LOG_PRETTY: 'false'
@@ -157,27 +160,28 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
-  catalog-api-service:
+  reconciliation-service:
     build:
       context: ../..
-      dockerfile: app/backend/catalog-api-service/Dockerfile
+      dockerfile: app/backend/reconciliation-service/Dockerfile
     env_file:
-      - path: ../../app/backend/catalog-api-service/.env
+      - path: ../../app/backend/reconciliation-service/.env
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
-      CATALOG_API_SERVICE_PORT: 3005
+      RECONCILIATION_SERVICE_PORT: 3010
       AUTH_DISABLED: 'true'
       API_DOCUMENTATION: 'false'
       LOG_PRETTY: 'false'
-    ports: ['3005:3005']
+    ports: ['3010:3010']
     depends_on: {}
     healthcheck:
       test:
@@ -185,30 +189,67 @@ services:
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:3005/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:3010/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 10s
       timeout: 3s
       retries: 10
       start_period: 30s
     restart: unless-stopped
-  payment-api-service:
+  analytics-service:
     build:
       context: ../..
-      dockerfile: app/backend/payment-api-service/Dockerfile
+      dockerfile: app/backend/analytics-service/Dockerfile
     env_file:
-      - path: ../../app/backend/payment-api-service/.env
+      - path: ../../app/backend/analytics-service/.env
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
-      PAYMENT_API_SERVICE_PORT: 3006
+      ANALYTICS_SERVICE_PORT: 3012
+      AUTH_DISABLED: 'true'
+      API_DOCUMENTATION: 'false'
+      LOG_PRETTY: 'false'
+    ports: ['3012:3012']
+    depends_on: {}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3012/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  accounting-service:
+    build:
+      context: ../..
+      dockerfile: app/backend/accounting-service/Dockerfile
+    env_file:
+      - path: ../../app/backend/accounting-service/.env
+        required: false
+    environment:
+      AUTH_API_SERVICE_URL: http://auth-service:3020
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
+      NOTIFICATION_SERVICE_URL: http://notification-service:3008
+      CRON_SCHEDULER_URL: http://cron-scheduler:3022
+      LOG_API_SERVICE_URL: http://log-tracer:3021
+      ACCOUNTING_SERVICE_PORT: 3006
       AUTH_DISABLED: 'true'
       API_DOCUMENTATION: 'false'
       LOG_PRETTY: 'false'
@@ -242,10 +283,11 @@ services:
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
@@ -282,10 +324,11 @@ services:
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
@@ -322,10 +365,11 @@ services:
         required: false
     environment:
       AUTH_API_SERVICE_URL: http://auth-service:3020
-      ORDER_API_SERVICE_URL: http://order-api-service:3002
-      INVENTORY_API_SERVICE_URL: http://inventory-api-service:3004
-      CATALOG_API_SERVICE_URL: http://catalog-api-service:3005
-      PAYMENT_API_SERVICE_URL: http://payment-api-service:3006
+      ORDER_MANAGEMENT_SERVICE_URL: http://order-management-service:3002
+      WAREHOUSE_MANAGEMENT_SERVICE_URL: http://warehouse-management-service:3004
+      RECONCILIATION_SERVICE_URL: http://reconciliation-service:3010
+      ANALYTICS_SERVICE_URL: http://analytics-service:3012
+      ACCOUNTING_SERVICE_URL: http://accounting-service:3006
       NOTIFICATION_SERVICE_URL: http://notification-service:3008
       CRON_SCHEDULER_URL: http://cron-scheduler:3022
       LOG_API_SERVICE_URL: http://log-tracer:3021
@@ -348,42 +392,22 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
-  oms-admin-web:
+  platform-web:
     build:
       context: ../..
-      dockerfile: app/frontend/oms-admin-web/Dockerfile
+      dockerfile: app/frontend/platform-web/Dockerfile
     env_file:
-      - path: ../../app/frontend/oms-admin-web/.env
+      - path: ../../app/frontend/platform-web/.env
         required: false
     environment:
       API_BASE_URL: http://localhost:3002
       AUTH_BASE_URL: http://localhost:3020
-    ports: ['5173:80']
+    ports: ['3000:8080']
     depends_on:
-      order-api-service: { condition: service_healthy }
+      order-management-service: { condition: service_healthy }
       auth-service: { condition: service_healthy }
     healthcheck:
-      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/health || exit 1']
-      interval: 10s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-  oms-ops-web:
-    build:
-      context: ../..
-      dockerfile: app/frontend/oms-ops-web/Dockerfile
-    env_file:
-      - path: ../../app/frontend/oms-ops-web/.env
-        required: false
-    environment:
-      API_BASE_URL: http://localhost:3002
-      AUTH_BASE_URL: http://localhost:3020
-    ports: ['3000:80']
-    depends_on:
-      order-api-service: { condition: service_healthy }
-      auth-service: { condition: service_healthy }
-    healthcheck:
-      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/health || exit 1']
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:8080/health || exit 1']
       interval: 10s
       timeout: 3s
       retries: 10

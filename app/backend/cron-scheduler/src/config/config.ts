@@ -5,10 +5,11 @@ export interface AppConfig {
   port: number;
   authDisabled: boolean;
   authApiServiceUrl: string;
-  orderApiServiceUrl: string;
-  inventoryApiServiceUrl: string;
-  catalogApiServiceUrl: string;
-  paymentApiServiceUrl: string;
+  orderManagementServiceUrl: string;
+  warehouseManagementServiceUrl: string;
+  reconciliationServiceUrl: string;
+  analyticsServiceUrl: string;
+  accountingServiceUrl: string;
   notificationServiceUrl: string;
   cronSchedulerUrl: string;
   logApiServiceUrl: string;
@@ -40,10 +41,12 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   port: readPort('CRON_SCHEDULER_PORT', 3022),
   authDisabled: process.env.AUTH_DISABLED === 'true',
   authApiServiceUrl: process.env.AUTH_API_SERVICE_URL ?? 'http://localhost:3020',
-  orderApiServiceUrl: process.env.ORDER_API_SERVICE_URL ?? 'http://localhost:3002',
-  inventoryApiServiceUrl: process.env.INVENTORY_API_SERVICE_URL ?? 'http://localhost:3004',
-  catalogApiServiceUrl: process.env.CATALOG_API_SERVICE_URL ?? 'http://localhost:3005',
-  paymentApiServiceUrl: process.env.PAYMENT_API_SERVICE_URL ?? 'http://localhost:3006',
+  orderManagementServiceUrl: process.env.ORDER_MANAGEMENT_SERVICE_URL ?? 'http://localhost:3002',
+  warehouseManagementServiceUrl:
+    process.env.WAREHOUSE_MANAGEMENT_SERVICE_URL ?? 'http://localhost:3004',
+  reconciliationServiceUrl: process.env.RECONCILIATION_SERVICE_URL ?? 'http://localhost:3010',
+  analyticsServiceUrl: process.env.ANALYTICS_SERVICE_URL ?? 'http://localhost:3012',
+  accountingServiceUrl: process.env.ACCOUNTING_SERVICE_URL ?? 'http://localhost:3006',
   notificationServiceUrl: process.env.NOTIFICATION_SERVICE_URL ?? 'http://localhost:3008',
   cronSchedulerUrl: process.env.CRON_SCHEDULER_URL ?? 'http://localhost:3022',
   logApiServiceUrl: process.env.LOG_API_SERVICE_URL ?? 'http://localhost:3021',

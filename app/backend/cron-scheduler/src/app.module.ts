@@ -49,7 +49,6 @@ import { ScheduleModule } from '@nestjs/schedule';
         };
       },
     }),
-    BullModule.registerQueue({ name: 'notifications' }),
     ScheduleModule.forRoot(),
   ],
   providers: [

@@ -1,25 +1,47 @@
-# Scaffold and next steps
+# Tasks
 
-## Step 1 scaffold
+Roadmap order is defined in `CLAUDE.md` (steps 1–6). Tick items as they merge into `development`.
 
-- [x] Root npm workspace, pinned Node/npm metadata, Turborepo, TypeScript, formatting and ignore rules
+## Done: scaffold and restructure
+
+- [x] Root npm workspace, Turborepo, TypeScript, formatting, CI gates, generated deploy workflows, Kubernetes base/overlays
 - [x] Shared JSON logger and shared types packages
-- [x] Independent auth, order, inventory, catalog, payment, notification, cron, and log services
-- [x] Service health endpoints, typed HTTP client skeletons, auth propagation, audit sink, Bull producer/consumer
-- [x] PostgreSQL connection skeleton for auth/order/payment; MongoDB deferred
-- [x] React/Vite admin and operations apps with login and health placeholders
-- [x] Flutter source skeleton with Dio client and device run helper
-- [x] Docker Compose PostgreSQL/Redis stack and app Dockerfiles
-- [x] CI gates, generated deploy workflows, Kubernetes base/overlays, and cluster prerequisites
-- [x] Runbooks, editor settings, issue templates, and agent/skill instructions
+- [x] Platform services: auth, notification, cron-scheduler, log-tracer (skeletons)
+- [x] Restructure into five core module services + one `platform-web` shell (2026-12-04)
 
-## Step 2 domain work
+## Step 1 — Order Management (Clickpost-style) ← current
 
-- [ ] Implement real authentication and JWT policy
-- [ ] Define order domain and persistence
-- [ ] Define inventory domain and persistence
-- [ ] Define catalog domain and persistence
-- [ ] Define payments integration
-- [ ] Implement notifications delivery and retry policy
-- [ ] Build mobile application screens
-- [ ] Decide whether and where MongoDB connectivity is required
+Scope to confirm with client before building; customisations come in step 2.
+
+- [ ] Write module spec: entities, statuses, flows (reference: Clickpost)
+- [ ] Order intake: create/import orders (manual, CSV, API), order + line items persistence
+- [ ] Courier partners: courier master, serviceability by pincode, credentials per courier
+- [ ] Courier allocation rules engine (cost, SLA, zone, priority)
+- [ ] Shipment creation: AWB, labels, manifests, pickup scheduling
+- [ ] Tracking: status sync from couriers, unified status model, tracking page
+- [ ] Notifications on status change (via notification-service)
+- [ ] NDR management (non-delivery actions, re-attempts)
+- [ ] RTO and returns / reverse pickup
+- [ ] Order management UI in `platform-web` `/orders`
+
+## Step 1 — other modules (after Order Management)
+
+- [ ] Warehouse Management (Unicommerce-style): catalog/SKUs, inventory by location, GRN, pick/pack/dispatch
+- [ ] Accounting (Zoho Books-style): chart of accounts, invoices, bills, payments, GST, ledgers, reports
+- [ ] Reconciliation portal: waiting for client reference
+- [ ] Analytics & Intelligence: base reporting skeleton (full build is step 5)
+
+## Later steps
+
+- [ ] Step 2: client customisations per module
+- [ ] Step 3: interlink modules (events/clients for order → warehouse → accounting → reconciliation → analytics)
+- [ ] Step 4: external portal integrations with API keys (Amazon, Flipkart, Shiprocket, Shopify, …), per-portal data mapping and receipts
+- [ ] Step 5: intelligence portal reporting
+- [ ] Step 6: AI learning in the intelligence portal
+
+## Platform backlog
+
+- [ ] Real authentication, users/roles, JWT policy
+- [ ] Notification delivery and retry policy
+- [ ] Decide whether and where MongoDB is needed
+- [ ] Mobile app screens (`app/mobile/oms-mobile-flutter`)
