@@ -18,39 +18,58 @@ abstract class BaseServiceClient {
   }
 }
 @Injectable()
-export class OrderApiServiceClient extends BaseServiceClient {
+export class OrderManagementServiceClient extends BaseServiceClient {
   constructor(http: HttpService, config: ConfigService) {
     super(http, config);
   }
   health(headers: Record<string, string>): Promise<HealthResponse> {
-    return this.getHealth(this.config.getOrThrow<AppConfig>('app').orderApiServiceUrl, headers);
+    return this.getHealth(
+      this.config.getOrThrow<AppConfig>('app').orderManagementServiceUrl,
+      headers,
+    );
   }
 }
 @Injectable()
-export class InventoryApiServiceClient extends BaseServiceClient {
+export class WarehouseManagementServiceClient extends BaseServiceClient {
   constructor(http: HttpService, config: ConfigService) {
     super(http, config);
   }
   health(headers: Record<string, string>): Promise<HealthResponse> {
-    return this.getHealth(this.config.getOrThrow<AppConfig>('app').inventoryApiServiceUrl, headers);
+    return this.getHealth(
+      this.config.getOrThrow<AppConfig>('app').warehouseManagementServiceUrl,
+      headers,
+    );
   }
 }
 @Injectable()
-export class CatalogApiServiceClient extends BaseServiceClient {
+export class ReconciliationServiceClient extends BaseServiceClient {
   constructor(http: HttpService, config: ConfigService) {
     super(http, config);
   }
   health(headers: Record<string, string>): Promise<HealthResponse> {
-    return this.getHealth(this.config.getOrThrow<AppConfig>('app').catalogApiServiceUrl, headers);
+    return this.getHealth(
+      this.config.getOrThrow<AppConfig>('app').reconciliationServiceUrl,
+      headers,
+    );
+    return this.getHealth(this.config.getOrThrow<AppConfig>('app').analyticsServiceUrl, headers);
   }
 }
 @Injectable()
-export class PaymentApiServiceClient extends BaseServiceClient {
+export class AnalyticsServiceClient extends BaseServiceClient {
   constructor(http: HttpService, config: ConfigService) {
     super(http, config);
   }
   health(headers: Record<string, string>): Promise<HealthResponse> {
-    return this.getHealth(this.config.getOrThrow<AppConfig>('app').paymentApiServiceUrl, headers);
+    return this.getHealth(this.config.getOrThrow<AppConfig>('app').analyticsServiceUrl, headers);
+  }
+}
+@Injectable()
+export class AccountingServiceClient extends BaseServiceClient {
+  constructor(http: HttpService, config: ConfigService) {
+    super(http, config);
+  }
+  health(headers: Record<string, string>): Promise<HealthResponse> {
+    return this.getHealth(this.config.getOrThrow<AppConfig>('app').accountingServiceUrl, headers);
   }
 }
 @Injectable()

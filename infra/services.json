@@ -13,47 +13,58 @@
       }
     },
     {
-      "name": "order-api-service",
-      "dir": "app/backend/order-api-service",
-      "image_repo": "oms-management/order-api-service",
-      "port_env": "ORDER_API_SERVICE_PORT",
+      "name": "order-management-service",
+      "dir": "app/backend/order-management-service",
+      "image_repo": "oms-management/order-management-service",
+      "port_env": "ORDER_MANAGEMENT_SERVICE_PORT",
       "container_port": 80,
       "names": {
-        "qa": "order-api-service-qa",
-        "prod": "order-api-service-prod"
+        "qa": "order-management-service-qa",
+        "prod": "order-management-service-prod"
       }
     },
     {
-      "name": "inventory-api-service",
-      "dir": "app/backend/inventory-api-service",
-      "image_repo": "oms-management/inventory-api-service",
-      "port_env": "INVENTORY_API_SERVICE_PORT",
+      "name": "warehouse-management-service",
+      "dir": "app/backend/warehouse-management-service",
+      "image_repo": "oms-management/warehouse-management-service",
+      "port_env": "WAREHOUSE_MANAGEMENT_SERVICE_PORT",
       "container_port": 80,
       "names": {
-        "qa": "inventory-api-service-qa",
-        "prod": "inventory-api-service-prod"
+        "qa": "warehouse-management-service-qa",
+        "prod": "warehouse-management-service-prod"
       }
     },
     {
-      "name": "catalog-api-service",
-      "dir": "app/backend/catalog-api-service",
-      "image_repo": "oms-management/catalog-api-service",
-      "port_env": "CATALOG_API_SERVICE_PORT",
+      "name": "reconciliation-service",
+      "dir": "app/backend/reconciliation-service",
+      "image_repo": "oms-management/reconciliation-service",
+      "port_env": "RECONCILIATION_SERVICE_PORT",
       "container_port": 80,
       "names": {
-        "qa": "catalog-api-service-qa",
-        "prod": "catalog-api-service-prod"
+        "qa": "reconciliation-service-qa",
+        "prod": "reconciliation-service-prod"
       }
     },
     {
-      "name": "payment-api-service",
-      "dir": "app/backend/payment-api-service",
-      "image_repo": "oms-management/payment-api-service",
-      "port_env": "PAYMENT_API_SERVICE_PORT",
+      "name": "analytics-service",
+      "dir": "app/backend/analytics-service",
+      "image_repo": "oms-management/analytics-service",
+      "port_env": "ANALYTICS_SERVICE_PORT",
       "container_port": 80,
       "names": {
-        "qa": "payment-api-service-qa",
-        "prod": "payment-api-service-prod"
+        "qa": "analytics-service-qa",
+        "prod": "analytics-service-prod"
+      }
+    },
+    {
+      "name": "accounting-service",
+      "dir": "app/backend/accounting-service",
+      "image_repo": "oms-management/accounting-service",
+      "port_env": "ACCOUNTING_SERVICE_PORT",
+      "container_port": 80,
+      "names": {
+        "qa": "accounting-service-qa",
+        "prod": "accounting-service-prod"
       }
     },
     {
@@ -90,25 +101,14 @@
       }
     },
     {
-      "name": "oms-admin-web",
-      "dir": "app/frontend/oms-admin-web",
-      "image_repo": "oms-management/oms-admin-web",
+      "name": "platform-web",
+      "dir": "app/frontend/platform-web",
+      "image_repo": "oms-management/platform-web",
       "port_env": "PORT",
       "container_port": 80,
       "names": {
-        "qa": "oms-admin-web-qa",
-        "prod": "oms-admin-web-prod"
-      }
-    },
-    {
-      "name": "oms-ops-web",
-      "dir": "app/frontend/oms-ops-web",
-      "image_repo": "oms-management/oms-ops-web",
-      "port_env": "PORT",
-      "container_port": 80,
-      "names": {
-        "qa": "oms-ops-web-qa",
-        "prod": "oms-ops-web-prod"
+        "qa": "platform-web-qa",
+        "prod": "platform-web-prod"
       }
     }
   ]

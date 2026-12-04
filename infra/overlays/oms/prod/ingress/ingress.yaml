@@ -12,5 +12,5 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: oms-ops-web
+                name: platform-web
                 port: { number: 80 }

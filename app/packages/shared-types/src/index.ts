@@ -10,10 +10,11 @@ export interface HealthResponse {
 
 export type ServiceName =
   | 'auth-service'
-  | 'order-api-service'
-  | 'inventory-api-service'
-  | 'catalog-api-service'
-  | 'payment-api-service'
+  | 'order-management-service'
+  | 'warehouse-management-service'
+  | 'reconciliation-service'
+  | 'analytics-service'
+  | 'accounting-service'
   | 'notification-service'
   | 'cron-scheduler'
   | 'log-tracer';
