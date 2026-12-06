@@ -2,7 +2,7 @@
 
 Personal work log for Gaurav Shukla. Task IDs match the live tracker (https://claude.ai/artifact/4YnzG8Fbf2KzbbWazCCLb8). Team-wide status stays in `PROGRESS.md`.
 
-Last updated: 2026-12-06 · Branch: `gaurav-feat` (snapshot branch `gaurav-development-phase-1`)
+Last updated: 2026-12-06 · Branch: `gaurav-feat` (snapshot branch `gaurav-development-phase-1`) · Rule: backend and frontend go in separate PRs
 
 ## Done
 
@@ -32,6 +32,13 @@ Last updated: 2026-12-06 · Branch: `gaurav-feat` (snapshot branch `gaurav-devel
 | G-P4 | Order and line-item database tables          | 2026-12-06 | `order-management-service/src/orders/entities/`, `src/database/migrations/1765008000000-*` |
 | G-P5 | Login and roles design note                  | 2026-12-06 | `docs/platform/login-and-roles.md`                                                         |
 
+### Sprint 2 (7–9 Dec)
+
+| ID   | Task                                                   | Completed  | Where                                                   |
+| ---- | ------------------------------------------------------ | ---------- | ------------------------------------------------------- |
+| G-P6 | Order intake API: create, list, view, cancel (backend) | 2026-12-06 | `order-management-service/src/orders/` — PR #3 (merged) |
+| G-P8 | Create order and order detail screens (frontend)       | 2026-12-06 | `platform-web/src/orders/` — PR #4                      |
+
 G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts and re-runs against local PostgreSQL.
 
 ## Pending
@@ -41,7 +48,10 @@ G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts 
 - [ ] Client sign-off on OMS spec parts 1–2 (send `docs/order-management/`).
 - [ ] Align the shipment status table in spec part 1 with Satyam's final list (S-P1) and status mapping (S-P2).
 - [ ] Check Nisha's courier partner model (N-P1) and NDR reasons (N-P4) against spec part 1 sections 5 and 7.
-- [ ] Merge the `gaurav-feat` → `development` PR.
+- [x] PR #2 (Sprint 1 docs + tables) and PR #3 (order intake API) merged into `development`.
+- [ ] Merge PR #4 (orders screens, frontend).
+- [ ] Replace the temporary recent-orders table on `/orders` with Nisha's orders list (N-P5) once it lands.
+- [ ] Restyle the orders screens to the new design when it is shared.
 
 ### Open decisions (from the spec docs)
 
@@ -54,7 +64,9 @@ G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts 
 
 ### Next work (backlog, not yet assigned in the tracker)
 
-- [ ] B-1 Order intake: manual, CSV and API — builds on the G-P4 tables.
+- [ ] **G-P7** Bulk order import from CSV (backend) — Sprint 2, due 9 Dec.
+- [ ] **G-P9** CSV order upload screen (frontend) — Sprint 2, due 9 Dec.
+- [ ] Rest of B-1: channel order sync (Shopify/Amazon — roadmap step 4).
 - [ ] B-14 Real authentication and roles build — from the G-P5 design.
 - [ ] Shipment, tracking-event and NDR tables (spec part 1 sections 3, 4, 6, 7) once the spec is signed off.
 - [ ] Assign owners and dates for the next sprint; add the Design section to the tracker.
