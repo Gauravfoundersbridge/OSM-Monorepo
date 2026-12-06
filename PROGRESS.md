@@ -64,9 +64,16 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P5** `docs/platform/login-and-roles.md`: organisations, users, memberships, roles/permissions (`module:resource:action`), built-in roles, JWT RS256 15 min + rotating refresh 7 days, API keys, JWKS verification in services.
 - Open questions are listed at the end of each spec doc (split shipments, hold reasons, auto-RTO deadline, SSO/2FA).
 
+### 2026-12-06 — Gaurav Sprint 2 start (G-P6, G-P8)
+
+- Sprint 2 (7–9 Dec) added to the tracker: G-P6/G-P7 backend, G-P8/G-P9 frontend. Team rule: work on `gaurav-feat`, **backend and frontend in separate PRs**.
+- **G-P6** (PR #3, merged): orders API in order-management-service — `POST /orders`, `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`; tenant from `x-organisation-id` header until B-14; validation errors return `errors[]`. See the service README.
+- **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
+- Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
+
 ### Next session — start here
 
-1. Merge the `gaurav-feat` → `development` PR; share spec parts 1–2 with the client for sign-off.
+1. Merge PR #4; share spec parts 1–2 with the client for sign-off. Then G-P7 (CSV import API) and G-P9 (CSV upload screen).
 2. Align the shipment status table in spec part 1 with S-P1 once Satyam finishes it.
 3. Decide the Trivy RBAC exception, then plan the dependency-upgrade PR (S-P5 impact check feeds it).
 4. Assign owners and dates to backlog items for the next sprint; add the Design section to the tracker.
