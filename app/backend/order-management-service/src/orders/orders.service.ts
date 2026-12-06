@@ -143,6 +143,73 @@ export class OrdersService {
     return { items, total, page: query.page, pageSize: query.pageSize };
   }
 
+  async stats(organisationId: string): Promise<OrderStats> {
+    const scoped = () =>
+      this.orders
+        .createQueryBuilder('o')
+        .where('o.organisation_id = :organisationId', { organisationId });
+    const [statusRows, paymentRows, money, dailyRows] = await Promise.all([
+      scoped()
+        .select('o.status', 'key')
+        .addSelect('COUNT(*)::int', 'count')
+        .groupBy('o.status')
+        .getRawMany<{ key: string; count: number }>(),
+      scoped()
+        .select('o.payment_mode', 'key')
+        .addSelect('COUNT(*)::int', 'count')
+        .groupBy('o.payment_mode')
+        .getRawMany<{ key: string; count: number }>(),
+      scoped()
+        .select(
+          `COALESCE(SUM(o.total_amount) FILTER (WHERE o.status <> 'cancelled'), 0)::text`,
+          'booked',
+        )
+        .addSelect(`COUNT(*) FILTER (WHERE o.status <> 'cancelled')::int`, 'active')
+        .addSelect(
+          `COALESCE(SUM(o.cod_amount) FILTER (WHERE o.status NOT IN ('delivered','rto','cancelled')), 0)::text`,
+          'codPending',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE (o.ordered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date)::int`,
+          'today',
+        )
+        .getRawOne<{ booked: string; active: number; codPending: string; today: number }>(),
+      scoped()
+        .select(`to_char((o.ordered_at AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD')`, 'date')
+        .addSelect('COUNT(*)::int', 'orders')
+        .addSelect(
+          `COALESCE(SUM(o.total_amount) FILTER (WHERE o.status <> 'cancelled'), 0)::text`,
+          'value',
+        )
+        .andWhere(
+          `o.ordered_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '13 days') AT TIME ZONE 'Asia/Kolkata'`,
+        )
+        .groupBy('1')
+        .getRawMany<{ date: string; orders: number; value: string }>(),
+    ]);
+    const byStatus = Object.fromEntries(statusRows.map((r) => [r.key, Number(r.count)]));
+    const byPaymentMode = Object.fromEntries(paymentRows.map((r) => [r.key, Number(r.count)]));
+    const totalOrders = statusRows.reduce((sum, r) => sum + Number(r.count), 0);
+    const booked = Number(money?.booked ?? 0);
+    const active = Number(money?.active ?? 0);
+    const dailyByDate = new Map(dailyRows.map((r) => [r.date, r]));
+    const daily = lastDaysIst(14).map((date) => ({
+      date,
+      orders: Number(dailyByDate.get(date)?.orders ?? 0),
+      value: Number(dailyByDate.get(date)?.value ?? 0).toFixed(2),
+    }));
+    return {
+      totalOrders,
+      byStatus,
+      byPaymentMode,
+      bookedValue: booked.toFixed(2),
+      codPendingValue: Number(money?.codPending ?? 0).toFixed(2),
+      averageOrderValue: (active ? booked / active : 0).toFixed(2),
+      ordersToday: Number(money?.today ?? 0),
+      daily,
+    };
+  }
+
   async findOne(organisationId: string, id: string): Promise<Order> {
     const order = await this.orders.findOne({
       where: { id, organisationId },
@@ -168,9 +235,33 @@ export class OrdersService {
   }
 }
 
+/** YYYY-MM-DD for the last `count` days in India time, oldest first. */
+function lastDaysIst(count: number, now = new Date()): string[] {
+  const istToday = new Date(now.getTime() + 330 * 60_000);
+  return Array.from({ length: count }, (_, i) => {
+    const day = new Date(istToday);
+    day.setUTCDate(istToday.getUTCDate() - (count - 1 - i));
+    return day.toISOString().slice(0, 10);
+  });
+}
+
 function generateOrderNumber(): string {
   const random = Math.floor(Math.random() * 36 ** 4)
     .toString(36)
     .padStart(4, '0');
   return `ORD-${Date.now().toString(36)}-${random}`.toUpperCase();
+}
+
+export interface OrderStats {
+  totalOrders: number;
+  byStatus: Record<string, number>;
+  byPaymentMode: Record<string, number>;
+  /** Value of orders that are not cancelled. */
+  bookedValue: string;
+  /** COD amount on orders not yet delivered, returned or cancelled. */
+  codPendingValue: string;
+  averageOrderValue: string;
+  ordersToday: number;
+  /** Order counts for the last 14 days (oldest first), by IST calendar day. */
+  daily: { date: string; orders: number; value: string }[];
 }
