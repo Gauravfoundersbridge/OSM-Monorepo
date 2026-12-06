@@ -1,41 +1,21 @@
-import { Fragment } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
-import { platformModules } from './modules';
-import { AdminPage } from './pages/AdminPage';
-import { HealthPage } from './pages/HealthPage';
-import { LoginPage } from './pages/LoginPage';
-import { ModulePage } from './pages/ModulePage';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from './layout/AppShell';
 import { OrdersSection } from './orders/OrdersSection';
+import { HealthPage } from './pages/HealthPage';
 
+/**
+ * Only shipped features are routed. Other modules (warehouse, accounting, reconciliation,
+ * analytics) and login are added here as they are built.
+ */
 export function App(): JSX.Element {
   return (
-    <>
-      <nav>
-        <Link to="/">Login</Link>
-        {platformModules.map((module) => (
-          <Fragment key={module.path}>
-            {' · '}
-            <Link to={module.path}>{module.title}</Link>
-          </Fragment>
-        ))}
-        {' · '}
-        <Link to="/admin">Admin</Link> · <Link to="/health">Health</Link>
-      </nav>
-      <Routes>
-        <Route path="/" element={<LoginPage />} />
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<Navigate to="/orders" replace />} />
         <Route path="/orders/*" element={<OrdersSection />} />
-        {platformModules
-          .filter((module) => module.path !== '/orders')
-          .map((module) => (
-            <Route
-              key={module.path}
-              path={`${module.path}/*`}
-              element={<ModulePage module={module} />}
-            />
-          ))}
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/health" element={<HealthPage />} />
-      </Routes>
-    </>
+        <Route path="/system-health" element={<HealthPage />} />
+        <Route path="*" element={<Navigate to="/orders" replace />} />
+      </Route>
+    </Routes>
   );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cancelOrder, errorMessages, getOrder } from './api';
-import { ErrorList } from './OrdersHome';
+import { ErrorList } from '../components/ErrorList';
+import { StatusBadge } from '../components/StatusBadge';
 import { formatInr } from './totals';
-import { CANCELLABLE_STATUSES, Order, STATUS_LABELS } from './types';
+import { CANCELLABLE_STATUSES, Order } from './types';
 
 export function OrderDetailPage(): JSX.Element {
   const { id = '' } = useParams();
@@ -41,10 +42,20 @@ export function OrderDetailPage(): JSX.Element {
   const address = order?.shippingAddress;
 
   return (
-    <main className="orders">
-      <div className="toolbar">
-        <h1>{order ? `Order ${order.orderNumber}` : 'Order'}</h1>
-        <Link to="/orders">Back to orders</Link>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{order ? `Order ${order.orderNumber}` : 'Order'}</h1>
+          {order && (
+            <p>
+              {order.channel.toUpperCase()} order · placed{' '}
+              {new Date(order.orderedAt).toLocaleString('en-IN')}
+            </p>
+          )}
+        </div>
+        <Link className="button" to="/orders/all">
+          Back to orders
+        </Link>
       </div>
       {errors.length > 0 && <ErrorList errors={errors} />}
       {!order && errors.length === 0 && <p className="muted">Loading…</p>}
@@ -52,7 +63,7 @@ export function OrderDetailPage(): JSX.Element {
         <>
           <section className="card">
             <div className="toolbar">
-              <span className={`badge ${order.status}`}>{STATUS_LABELS[order.status]}</span>
+              <StatusBadge status={order.status} />
               {canCancel && !showCancel && (
                 <button type="button" className="danger" onClick={() => setShowCancel(true)}>
                   Cancel order
@@ -89,15 +100,15 @@ export function OrderDetailPage(): JSX.Element {
                 {order.cancellationReason ? ` — ${order.cancellationReason}` : ''}
               </p>
             )}
-            <div className="grid">
+            <div className="detail-grid row-gap">
               <div>
-                <h2>Customer</h2>
+                <h3>Customer</h3>
                 <div>{order.customerName}</div>
                 <div className="muted">{order.customerPhone}</div>
                 {order.customerEmail && <div className="muted">{order.customerEmail}</div>}
               </div>
               <div>
-                <h2>Ship to</h2>
+                <h3>Ship to</h3>
                 {address && (
                   <>
                     <div>{address.line1}</div>
@@ -109,10 +120,12 @@ export function OrderDetailPage(): JSX.Element {
                 )}
               </div>
               <div>
-                <h2>Order</h2>
-                <div>Placed {new Date(order.orderedAt).toLocaleString('en-IN')}</div>
+                <h3>Payment</h3>
+                <div>{order.paymentMode === 'cod' ? 'Cash on delivery' : 'Prepaid'}</div>
                 <div className="muted">
-                  {order.paymentMode === 'cod' ? 'Cash on delivery' : 'Prepaid'} · {order.channel}
+                  {order.paymentMode === 'cod'
+                    ? `Collect ${formatInr(order.codAmount)}`
+                    : `Paid ${formatInr(order.totalAmount)}`}
                 </div>
               </div>
             </div>
@@ -190,6 +203,6 @@ export function OrderDetailPage(): JSX.Element {
           )}
         </>
       )}
-    </main>
+    </>
   );
 }

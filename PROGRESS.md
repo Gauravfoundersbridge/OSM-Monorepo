@@ -71,9 +71,15 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
 
+### 2026-12-06 — G-P7, G-P9, dashboard
+
+- **G-P7** (PR #5, backend): `GET /orders/import/template`, `POST /orders/import` (multipart CSV, per-order report, idempotent re-upload), `GET /orders/stats` (dashboard figures). Own CSV parser, no new dependency.
+- **G-P9 + dashboard** (frontend PR after #5): app shell with sidebar listing only shipped features (Orders dashboard, All orders, Create order, Import CSV, System health); dashboard with KPIs, orders-per-day chart, payment mix, status breakdown, recent orders; all-orders page with search/filters/pagination in the URL; CSV import page; design tokens with light/dark in `src/styles/app.css` (ready for the new design). Unbuilt modules removed from navigation.
+- System health page moved to `/system-health` (`/health` is the static container probe file).
+
 ### Next session — start here
 
-1. Merge PR #4; share spec parts 1–2 with the client for sign-off. Then G-P7 (CSV import API) and G-P9 (CSV upload screen).
+1. Merge PR #5 then the frontend PR; share spec parts 1–2 with the client for sign-off.
 2. Align the shipment status table in spec part 1 with S-P1 once Satyam finishes it.
 3. Decide the Trivy RBAC exception, then plan the dependency-upgrade PR (S-P5 impact check feeds it).
 4. Assign owners and dates to backlog items for the next sprint; add the Design section to the tracker.

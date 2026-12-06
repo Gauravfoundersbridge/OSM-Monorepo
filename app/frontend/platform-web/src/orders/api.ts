@@ -1,9 +1,18 @@
 import axios from 'axios';
 import { apiClient } from '../api/client';
-import { CreateOrderInput, Order, OrderPage, OrderStatus } from './types';
+import {
+  CreateOrderInput,
+  ImportSummary,
+  Order,
+  OrderPage,
+  OrderStats,
+  OrderStatus,
+  PaymentMode,
+} from './types';
 
 export interface ListOrdersParams {
   status?: OrderStatus;
+  paymentMode?: PaymentMode;
   search?: string;
   page?: number;
   pageSize?: number;
@@ -23,6 +32,27 @@ export async function getOrder(id: string): Promise<Order> {
 
 export async function cancelOrder(id: string, reason: string): Promise<Order> {
   return (await apiClient.post<Order>(`/orders/${id}/cancel`, { reason })).data;
+}
+
+export async function getOrderStats(): Promise<OrderStats> {
+  return (await apiClient.get<OrderStats>('/orders/stats')).data;
+}
+
+export async function importOrdersCsv(file: File): Promise<ImportSummary> {
+  const form = new FormData();
+  form.append('file', file);
+  return (await apiClient.post<ImportSummary>('/orders/import', form, { timeout: 60000 })).data;
+}
+
+/** Downloads the CSV template through the API client so tenant headers are sent. */
+export async function downloadImportTemplate(): Promise<void> {
+  const response = await apiClient.get<Blob>('/orders/import/template', { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'orders-import-template.csv';
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 /** Turns the backend's standard error shape into readable messages. */

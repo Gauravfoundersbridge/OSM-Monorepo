@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createOrder, errorMessages } from './api';
-import { ErrorList } from './OrdersHome';
+import { ErrorList } from '../components/ErrorList';
 import { formatInr, previewTotals } from './totals';
 import { CreateOrderInput, OrderLineInput, PaymentMode } from './types';
 
@@ -101,10 +101,15 @@ export function CreateOrderPage(): JSX.Element {
   }
 
   return (
-    <main className="orders">
-      <div className="toolbar">
-        <h1>Create order</h1>
-        <Link to="/orders">Back to orders</Link>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Create order</h1>
+          <p>Manual order entry. Totals are calculated as you type.</p>
+        </div>
+        <Link className="button" to="/orders/all">
+          Cancel
+        </Link>
       </div>
       {errors.length > 0 && <ErrorList errors={errors} />}
       <form onSubmit={submit}>
@@ -368,6 +373,6 @@ export function CreateOrderPage(): JSX.Element {
           </button>
         </div>
       </form>
-    </main>
+    </>
   );
 }
