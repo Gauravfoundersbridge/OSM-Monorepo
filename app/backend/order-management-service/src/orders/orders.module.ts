@@ -6,6 +6,7 @@ import { ClientsModule } from '../clients/clients.module';
 import { Order } from './entities/order.entity';
 import { OrderLine } from './entities/order-line.entity';
 import { OrdersService } from './orders.service';
+import { OrderImportService } from './import/order-import.service';
 @Module({
   imports: [
     ClientsModule,
@@ -13,6 +14,6 @@ import { OrdersService } from './orders.service';
     TypeOrmModule.forFeature([Order, OrderLine]),
   ],
   controllers: [OrdersController],
-  providers: [OrdersService],
+  providers: [OrdersService, OrderImportService],
 })
 export class OrdersModule {}
