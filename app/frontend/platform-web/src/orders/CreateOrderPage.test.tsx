@@ -84,9 +84,28 @@ describe('CreateOrderPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create order' }));
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'customerPhone must be a 10-digit Indian mobile',
+        'Mobile must be a 10-digit Indian mobile',
       ),
     );
+  });
+
+  it('accepts a mobile typed with +91 and spaces', async () => {
+    renderPage();
+    fillForm();
+    type('Mobile', '+91 98765 43210');
+    fireEvent.click(screen.getByRole('button', { name: 'Create order' }));
+    await screen.findByText('detail page');
+    expect(calls[0].customerPhone).toBe('9876543210');
+  });
+
+  it('stops before sending when the mobile is wrong and says why', async () => {
+    renderPage();
+    fillForm();
+    type('Mobile', '12345');
+    fireEvent.click(screen.getByRole('button', { name: 'Create order' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mobile must be a 10-digit');
+    expect(screen.getByRole('status')).toHaveTextContent('Please fix 1 problem');
+    expect(calls).toEqual([]);
   });
 
   it('adds and removes item rows', () => {

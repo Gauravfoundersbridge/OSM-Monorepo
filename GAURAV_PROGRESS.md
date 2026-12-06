@@ -34,10 +34,13 @@ Last updated: 2026-12-06 · Branch: `gaurav-feat` (snapshot branch `gaurav-devel
 
 ### Sprint 2 (7–9 Dec)
 
-| ID   | Task                                                   | Completed  | Where                                                   |
-| ---- | ------------------------------------------------------ | ---------- | ------------------------------------------------------- |
-| G-P6 | Order intake API: create, list, view, cancel (backend) | 2026-12-06 | `order-management-service/src/orders/` — PR #3 (merged) |
-| G-P8 | Create order and order detail screens (frontend)       | 2026-12-06 | `platform-web/src/orders/` — PR #4                      |
+| ID    | Task                                                    | Completed  | Where                                                                                        |
+| ----- | ------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
+| G-P6  | Order intake API: create, list, view, cancel (backend)  | 2026-12-06 | `order-management-service/src/orders/` — PR #3 (merged)                                      |
+| G-P8  | Create order and order detail screens (frontend)        | 2026-12-06 | `platform-web/src/orders/` — PR #4                                                           |
+| G-P7  | Bulk order import from CSV + order stats API (backend)  | 2026-12-06 | `order-management-service/src/orders/import/`, `GET /orders/stats` — PR #5                   |
+| G-P9  | CSV order upload screen (frontend)                      | 2026-12-06 | `platform-web/src/orders/ImportOrdersPage.tsx` — frontend PR after #5                        |
+| G-P10 | Orders dashboard, app shell, all-orders page (frontend) | 2026-12-06 | `platform-web/src/layout/`, `DashboardPage.tsx`, `OrdersListPage.tsx` — frontend PR after #5 |
 
 G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts and re-runs against local PostgreSQL.
 
@@ -49,8 +52,9 @@ G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts 
 - [ ] Align the shipment status table in spec part 1 with Satyam's final list (S-P1) and status mapping (S-P2).
 - [ ] Check Nisha's courier partner model (N-P1) and NDR reasons (N-P4) against spec part 1 sections 5 and 7.
 - [x] PR #2 (Sprint 1 docs + tables) and PR #3 (order intake API) merged into `development`.
-- [ ] Merge PR #4 (orders screens, frontend).
-- [ ] Replace the temporary recent-orders table on `/orders` with Nisha's orders list (N-P5) once it lands.
+- [x] PR #4 (orders screens) merged.
+- [ ] Merge PR #5 (CSV import + stats, backend), then the dashboard frontend PR.
+- [ ] Align the all-orders page (`/orders/all`) with Nisha's N-P5 list layout.
 - [ ] Restyle the orders screens to the new design when it is shared.
 
 ### Open decisions (from the spec docs)
@@ -64,9 +68,12 @@ G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts 
 
 ### Next work (backlog, not yet assigned in the tracker)
 
-- [ ] **G-P7** Bulk order import from CSV (backend) — Sprint 2, due 9 Dec.
-- [ ] **G-P9** CSV order upload screen (frontend) — Sprint 2, due 9 Dec.
 - [ ] Rest of B-1: channel order sync (Shopify/Amazon — roadmap step 4).
 - [ ] B-14 Real authentication and roles build — from the G-P5 design.
 - [ ] Shipment, tracking-event and NDR tables (spec part 1 sections 3, 4, 6, 7) once the spec is signed off.
 - [ ] Assign owners and dates for the next sprint; add the Design section to the tracker.
+
+### Demo (local)
+
+- Web: http://localhost:3000 → Orders dashboard. 28 demo orders seeded for the dev organisation over the last 14 days (2 cancelled).
+- Demo CSVs: `~/Desktop/osm-demo/demo-orders-valid.csv` (3 orders) and `demo-orders-with-errors.csv` (1 valid, 2 with errors).

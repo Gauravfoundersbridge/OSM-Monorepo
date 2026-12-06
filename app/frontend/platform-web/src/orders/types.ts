@@ -112,3 +112,33 @@ export interface OrderPage {
   page: number;
   pageSize: number;
 }
+
+export interface OrderStats {
+  totalOrders: number;
+  byStatus: Partial<Record<OrderStatus, number>>;
+  byPaymentMode: Partial<Record<PaymentMode, number>>;
+  bookedValue: string;
+  codPendingValue: string;
+  averageOrderValue: string;
+  ordersToday: number;
+  daily: { date: string; orders: number; value: string }[];
+}
+
+export type ImportOutcome = 'created' | 'duplicate' | 'failed';
+
+export interface ImportedOrderResult {
+  orderNumber: string;
+  lines: number[];
+  outcome: ImportOutcome;
+  orderId?: string;
+  errors?: string[];
+}
+
+export interface ImportSummary {
+  totalRows: number;
+  totalOrders: number;
+  created: number;
+  duplicates: number;
+  failed: number;
+  results: ImportedOrderResult[];
+}
