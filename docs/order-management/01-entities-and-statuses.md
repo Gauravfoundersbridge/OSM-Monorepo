@@ -29,11 +29,11 @@ One customer order received from a channel or created manually.
 | `status`                                            | enum          | Order status (below)                                                              |
 | `payment_mode`                                      | enum          | `prepaid`, `cod`                                                                  |
 | `currency`                                          | char(3)       | Default `INR`                                                                     |
-| `subtotal_amount`                                   | numeric(12,2) | Sum of line totals                                                                |
+| `subtotal_amount`                                   | numeric(12,2) | Σ quantity × unit_price (before discounts and tax)                                |
 | `shipping_amount`                                   | numeric(12,2) |                                                                                   |
-| `discount_amount`                                   | numeric(12,2) |                                                                                   |
+| `discount_amount`                                   | numeric(12,2) | Line discounts + order-level discount                                             |
 | `tax_amount`                                        | numeric(12,2) |                                                                                   |
-| `total_amount`                                      | numeric(12,2) | subtotal + shipping + tax − discount                                              |
+| `total_amount`                                      | numeric(12,2) | subtotal − discount + tax + shipping                                              |
 | `cod_amount`                                        | numeric(12,2) | Amount to collect; 0 when prepaid                                                 |
 | `customer_name`, `customer_phone`, `customer_email` | varchar       | Buyer contact                                                                     |
 | `shipping_address`                                  | jsonb         | `{ line1, line2, landmark, city, state, pincode, country }`                       |
