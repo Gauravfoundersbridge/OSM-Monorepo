@@ -5,8 +5,16 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 ## Where we are
 
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
-- **Current state:** Repository restructured into the five-module layout. All services are still skeletons (health + dependency ping only). No business entities yet.
-- **Next action:** Write the Order Management module spec (entities, statuses, flows modelled on Clickpost), get sign-off, then build order intake in `order-management-service`.
+- **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
+- **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
+- **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
+
+## Project tracker (source of truth for tasks, owners, dates)
+
+- **Live sheet:** https://claude.ai/artifact/4YnzG8Fbf2KzbbWazCCLb8 — tabs: **Tasks** (all tasks with owner, status, start, deadline, description, phase), **Summary** (progress by person/module/roadmap), **Daily Updates** (per-day log for sprint tasks).
+- Task IDs: `G-D*` done by Gaurav, `G-P*`/`N-P*`/`S-P*` sprint tasks, `B-*` backlog (no owner/dates yet).
+- Update the sheet's Status column as work moves; keep `TASKS.md` in step for repo-level tracking.
+- Shared with the team and Suraj on 2026-12-04 (access is set in the sheet's Share menu). A Design section (Chaudhary) is planned to be added.
 
 ## Service map (after restructure)
 
@@ -44,3 +52,21 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
   - `prebuild` removed `dist` but kept `.tsbuildinfo`, so incremental rebuilds emitted partial output; `prebuild`/`clean` now remove `.tsbuildinfo` too.
 - Fixed CI `trivy-config` findings (pre-existing): every k8s deployment now runs non-root with a read-only root filesystem, no privilege escalation, all capabilities dropped, RuntimeDefault seccomp and an `emptyDir` at `/tmp`. Containers listen on 8080 (non-root cannot bind 80); Services still expose 80, so in-cluster URLs are unchanged. `platform-web` uses `nginxinc/nginx-unprivileged` and writes `env.js` to `/tmp`.
 - Verified: build, typecheck, lint, tests, prettier pass; all 9 backend services boot and answer `/health`; `ping-dependency` and order `ping-chain` (HTTP + Redis queue) succeed.
+- PR #1 (`development` → `main`) merged. CI still reports pre-existing `npm-audit`/`osv-scanner` failures (open question 6) and one `trivy-config` finding: KSV-0056 on the deployer RBAC role, which needs create/update on Services/Ingresses for `kubectl apply -k`. Pending decision: tighten the role (drop delete and pod writes) and record a reviewed `.trivyignore` exception.
+- Created the live project tracker (link above) with 12 completed tasks, the Sprint 1 plan (15 tasks, deadlines 4–6 Dec) and the 23-item backlog; shared with the team.
+
+### 2026-12-06 — Gaurav Sprint 1 (G-P2…G-P5)
+
+- Synced: `main` (local was 3 behind origin), `development` and `gaurav-feat` all fast-forwarded to `551812b` (PR #1 merge) and pushed. Created `gaurav-development-phase-1` from `gaurav-feat`. `nisha-feat`/`satyam-feat` remotes have no commits beyond main yet.
+- **G-P2** `docs/order-management/01-entities-and-statuses.md`: order, order line, shipment, shipment line, courier partner (ref N-P1), tracking event, NDR case; order status list + transitions; draft standard shipment statuses (to align with S-P1).
+- **G-P3** `docs/order-management/02-end-to-end-flow.md`: intake → validation/hold → allocation → AWB/manifest/pickup → tracking → delivered / NDR → RTO, exceptions, client sign-off checklist.
+- **G-P4** `order-management-service`: `Order`/`OrderLine` TypeORM entities (`src/orders/entities/`), reversible migration `src/database/migrations/1765008000000-CreateOrdersAndOrderLines.ts`, CLI data source `src/database/data-source.ts`, scripts `migration:run|revert|show` (run after `npm run build`, env from the shell). Verified up → down → up against local Postgres 18; migration unit test added.
+- **G-P5** `docs/platform/login-and-roles.md`: organisations, users, memberships, roles/permissions (`module:resource:action`), built-in roles, JWT RS256 15 min + rotating refresh 7 days, API keys, JWKS verification in services.
+- Open questions are listed at the end of each spec doc (split shipments, hold reasons, auto-RTO deadline, SSO/2FA).
+
+### Next session — start here
+
+1. Merge the `gaurav-feat` → `development` PR; share spec parts 1–2 with the client for sign-off.
+2. Align the shipment status table in spec part 1 with S-P1 once Satyam finishes it.
+3. Decide the Trivy RBAC exception, then plan the dependency-upgrade PR (S-P5 impact check feeds it).
+4. Assign owners and dates to backlog items for the next sprint; add the Design section to the tracker.

@@ -13,8 +13,8 @@ Roadmap order is defined in `CLAUDE.md` (steps 1–6). Tick items as they merge 
 
 Scope to confirm with client before building; customisations come in step 2.
 
-- [ ] Write module spec: entities, statuses, flows (reference: Clickpost)
-- [ ] Order intake: create/import orders (manual, CSV, API), order + line items persistence
+- [x] Write module spec: entities, statuses, flows (reference: Clickpost) — `docs/order-management/` (awaiting client sign-off)
+- [ ] Order intake: create/import orders (manual, CSV, API), order + line items persistence (tables + migration done, G-P4)
 - [ ] Courier partners: courier master, serviceability by pincode, credentials per courier
 - [ ] Courier allocation rules engine (cost, SLA, zone, priority)
 - [ ] Shipment creation: AWB, labels, manifests, pickup scheduling
@@ -41,7 +41,7 @@ Scope to confirm with client before building; customisations come in step 2.
 
 ## Platform backlog
 
-- [ ] Real authentication, users/roles, JWT policy
+- [ ] Real authentication, users/roles, JWT policy (design: `docs/platform/login-and-roles.md`)
 - [ ] Notification delivery and retry policy
 - [ ] Decide whether and where MongoDB is needed
 - [ ] Mobile app screens (`app/mobile/oms-mobile-flutter`)
