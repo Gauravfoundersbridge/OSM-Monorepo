@@ -32,6 +32,13 @@ describe('DashboardPage', () => {
           id: 'o-1',
           orderNumber: 'ORD-1',
           customerName: 'Asha Verma',
+          customerPhone: '9876543210',
+          shippingAddress: {
+            line1: '12 MG Road',
+            city: 'Pune',
+            state: 'Maharashtra',
+            pincode: '411001',
+          },
           orderedAt: '2026-12-06T10:00:00.000Z',
           paymentMode: 'cod',
           status: 'new',
@@ -49,6 +56,7 @@ describe('DashboardPage', () => {
     );
     expect(await screen.findByText('₹1,500.00')).toBeInTheDocument();
     expect(screen.getByText('₹900.00')).toBeInTheDocument();
+    expect(screen.getByText('Pune, Maharashtra')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Orders per day/ })).toBeInTheDocument();
     expect(screen.getByText('Cancelled')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'ORD-1' })).toHaveAttribute('href', '/orders/o-1');

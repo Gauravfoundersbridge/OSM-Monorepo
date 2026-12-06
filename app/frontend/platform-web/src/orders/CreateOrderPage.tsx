@@ -1,9 +1,15 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createOrder, errorMessages } from './api';
 import { ErrorList } from '../components/ErrorList';
 import { formatInr, previewTotals } from './totals';
 import { CreateOrderInput, OrderLineInput, PaymentMode } from './types';
+import {
+  friendlyServerMessage,
+  normalizePhone,
+  normalizePincode,
+  validateOrder,
+} from './validation';
 
 interface LineDraft {
   key: number;
@@ -59,6 +65,12 @@ export function CreateOrderPage(): JSX.Element {
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // Bring problems into view: the submit button sits far below the error banner.
+  useEffect(() => {
+    if (errors.length) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [errors]);
 
   const totals = useMemo(
     () => previewTotals(lines.map(toLineInput), num(shipping), num(discount)),
@@ -73,29 +85,34 @@ export function CreateOrderPage(): JSX.Element {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setErrors([]);
-    setSaving(true);
     const input: CreateOrderInput = {
       paymentMode,
       customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
+      customerPhone: normalizePhone(customerPhone),
       customerEmail: customerEmail.trim() || undefined,
       shippingAddress: {
         line1: address.line1.trim(),
         line2: address.line2.trim() || undefined,
         city: address.city.trim(),
         state: address.state.trim(),
-        pincode: address.pincode.trim(),
+        pincode: normalizePincode(address.pincode),
       },
       shippingAmount: num(shipping),
       discountAmount: num(discount),
       notes: notes.trim() || undefined,
       lines: lines.map(toLineInput),
     };
+    const problems = validateOrder(input);
+    if (problems.length) {
+      setErrors(problems);
+      return;
+    }
+    setSaving(true);
     try {
       const order = await createOrder(input);
       navigate(`/orders/${order.id}`);
     } catch (error) {
-      setErrors(errorMessages(error));
+      setErrors(errorMessages(error).map(friendlyServerMessage));
       setSaving(false);
     }
   }
@@ -111,7 +128,7 @@ export function CreateOrderPage(): JSX.Element {
           Cancel
         </Link>
       </div>
-      {errors.length > 0 && <ErrorList errors={errors} />}
+      <div ref={errorRef}>{errors.length > 0 && <ErrorList errors={errors} />}</div>
       <form onSubmit={submit}>
         <section className="card">
           <h2>Customer</h2>
@@ -129,7 +146,7 @@ export function CreateOrderPage(): JSX.Element {
               <input
                 required
                 inputMode="tel"
-                placeholder="10-digit mobile"
+                placeholder="98765 43210"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
               />
@@ -365,8 +382,10 @@ export function CreateOrderPage(): JSX.Element {
         </section>
 
         <div className="toolbar">
-          <span className="muted">
-            Totals are recalculated by the server when the order is saved.
+          <span className={errors.length ? 'danger' : 'muted'} role="status">
+            {errors.length
+              ? `Please fix ${errors.length} ${errors.length === 1 ? 'problem' : 'problems'} listed at the top.`
+              : 'Totals are recalculated by the server when the order is saved.'}
           </span>
           <button type="submit" className="primary" disabled={saving}>
             {saving ? 'Saving…' : 'Create order'}

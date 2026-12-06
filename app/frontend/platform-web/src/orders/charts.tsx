@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatInr } from './totals';
 
 interface DailyPoint {
@@ -7,9 +7,8 @@ interface DailyPoint {
   value: string;
 }
 
-const W = 640;
-const H = 220;
-const PAD = { top: 12, right: 8, bottom: 26, left: 32 };
+const H = 240;
+const PAD = { top: 12, right: 8, bottom: 26, left: 52 };
 
 function niceMax(value: number): number {
   if (value <= 4) return 4;
@@ -21,32 +20,72 @@ function niceMax(value: number): number {
 const dayLabel = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
-/** Orders per day: single series, so no legend; hover shows count and value. */
-export function DailyOrdersChart({ data }: { data: DailyPoint[] }): JSX.Element {
+export type DailyMetric = 'orders' | 'value';
+
+const compactInr = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/**
+ * One metric per day (orders or booked value) — never both on two axes. Single series,
+ * so no legend; hover shows count and value.
+ */
+export function DailyOrdersChart({
+  data,
+  metric = 'orders',
+}: {
+  data: DailyPoint[];
+  metric?: DailyMetric;
+}): JSX.Element {
   const [hover, setHover] = useState<number | null>(null);
-  const max = niceMax(Math.max(0, ...data.map((d) => d.orders)));
+  // Render at the container's real pixel width so text and bars keep their size at any width.
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(760);
+  useLayoutEffect(() => {
+    if (box.current?.clientWidth) setW(Math.max(280, box.current.clientWidth));
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) =>
+      setW(Math.max(280, Math.round(entry.contentRect.width))),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const valueOf = (d: DailyPoint) => (metric === 'orders' ? d.orders : Number(d.value));
+  const max = niceMax(Math.max(0, ...data.map(valueOf)));
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
   const slot = innerW / Math.max(data.length, 1);
-  const barW = Math.min(28, slot * 0.6);
+  const barW = Math.min(36, slot * 0.55);
   const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
   const ticks = [0, max / 4, max / 2, (3 * max) / 4, max];
   const active = hover === null ? null : data[hover];
 
   return (
-    <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Orders per day, last 14 days">
+    <div className="chart" ref={box}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        width={W}
+        height={H}
+        role="img"
+        aria-label={`${metric === 'orders' ? 'Orders' : 'Booked value'} per day, last 14 days`}
+      >
         {ticks.map((t) => (
           <g key={t}>
             <line className="grid-line" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
             <text className="axis-label" x={PAD.left - 8} y={y(t) + 4} textAnchor="end">
-              {Number.isInteger(t) ? t : t.toFixed(1)}
+              {metric === 'value' ? compactInr.format(t) : Number.isInteger(t) ? t : t.toFixed(1)}
             </text>
           </g>
         ))}
         {data.map((d, i) => {
           const cx = PAD.left + slot * i + slot / 2;
-          const h = Math.max(0, y(0) - y(d.orders));
+          const h = Math.max(0, y(0) - y(valueOf(d)));
           const r = Math.min(4, h / 2, barW / 2);
           const x = cx - barW / 2;
           const top = y(0) - h;
@@ -81,7 +120,7 @@ export function DailyOrdersChart({ data }: { data: DailyPoint[] }): JSX.Element 
           className="tooltip"
           style={{
             left: `${((PAD.left + slot * hover + slot / 2) / W) * 100}%`,
-            top: `${(Math.max(y(active.orders) - 8, 8) / H) * 100}%`,
+            top: `${(Math.max(y(valueOf(active)) - 8, 8) / H) * 100}%`,
           }}
         >
           <b>{dayLabel(active.date)}</b>
