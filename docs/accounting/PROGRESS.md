@@ -21,17 +21,15 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- B0 + B1 code is in the working tree on `satyam-feat`, **uncommitted**, waiting for review → one commit → PR into `development`.
-- Verified in the cloud workspace: build, lint, typecheck, prettier, all unit tests (30 Books), 18 Postgres integration scenarios, migration up/down/up.
-- On the Windows machine dependencies were **not installed yet** (no `node_modules`) → `rimraf`/`typeorm` not found. Fix: `npm ci` at repo root (see NOTES.md → Local setup).
+- B0 + B1 core committed and pushed on `satyam-feat` (`210f87b`), verified on Windows with `try-books.ps1`.
+- B1 completion (Zoho parity) is on branch **`satyam-books-b1-be`**, **uncommitted**: account types, reference/notes, clone, bulk, balances, ledger lookups, journal templates, recurring journals; migration `1765353600000-BooksLedgerParity`. Checklist `02-b1-parity.md`. Verified in the cloud workspace: 36 unit + 25 integration tests, migration up/down/up, lint/typecheck/prettier, service boots.
 
 ## Next steps (in order)
 
-1. `npm ci` at repo root on Windows; `npm run build -w accounting-service`; `npm test -w accounting-service`.
-2. Start Postgres (`docker compose -f infra/docker/docker-compose.yml up -d oms-postgres`), run `migration:run`.
-3. Review B0+B1, commit (`feat(accounting): books ledger core (B0+B1)`), PR into `development`.
-4. B2 tax engine: `src/tax/` — GST registrations table, `TaxService.computeGst` (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess, rounding), TDS sections + thresholds + lower-deduction certificates, TCS 206C(1H); rate tables versioned by effective date; heavy unit tests for Founders Bridge review.
-5. Then B3 sales (needs approval for Playwright/ExcelJS/CSV parser first).
+1. On Windows: `npm run build -w accounting-service`, `$env:POSTGRES_PASSWORD=...; npm run migration:run -w accounting-service`, restart the service, run `try-books.ps1` (now also covers templates, recurring journals and balances).
+2. Commit on `satyam-books-b1-be` (`feat(accounting): B1 Zoho parity ...`), push, merge into `satyam-feat`.
+3. Branch `satyam-books-b1-fe` from `satyam-feat`: B1 screens in `platform-web` `/accounting` — company switcher, chart of accounts (tree + balances), manual journals (list, form with line grid, detail, reverse, clone), templates, recurring journals, periods, posting exceptions, trial balance, general ledger. Separate PR from the backend (team rule).
+4. Then B2 tax engine on `satyam-books-b2-be`.
 
 ## Open questions (waiting on lead/client)
 
@@ -41,6 +39,11 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
 
 ## Session log
+
+### 2026-12-09 (later)
+
+- Windows setup done (Node 22.23.4, Docker Postgres, `npm ci`); fixed stale build cache (`tsconfig.build.json`), password mismatch; `try-books.ps1` passes on Windows. B0+B1 committed and pushed (`210f87b`).
+- Agreed branching per phase (ADR-B008). Built B1 completion on `satyam-books-b1-be` (see above).
 
 ### 2026-12-09
 

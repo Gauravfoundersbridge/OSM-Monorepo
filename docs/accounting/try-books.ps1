@@ -98,5 +98,32 @@ Step '11. General ledger of Bank'
 $gl = Call GET "/books/reports/general-ledger?entityId=$eid&accountId=$($id['1100'])&from=2026-04-01&to=2027-03-31"
 $gl.rows | Format-Table journalDate, journalNo, narration, @{n='Dr';e={Rs $_.debitPaise}}, @{n='Cr';e={Rs $_.creditPaise}}, @{n='Balance';e={Rs $_.balancePaise}} -AutoSize
 
+Step '12. Chart of accounts with balances (Zoho view)'
+$withBal = Call GET "/books/accounts?entityId=$eid&withBalances=true&asOf=2027-03-31"
+$withBal | Where-Object { $_.balancePaise -ne 0 } | Format-Table code, name, @{n='Balance (Dr+)';e={Rs $_.balancePaise}} -AutoSize
+
+Step '13. Journal template: salary with amounts filled in when used'
+$tpl = Call POST '/books/journal-templates' @{ entityId = $eid; name = 'Monthly salary'; narration = 'Salary for the month'
+  lines = @( (Line '6700' 0 0), (Line '1100' 0 0) ) }
+$sal = Call POST "/books/journal-templates/$($tpl.id)/use" @{ journalDate = '2026-04-30'; post = $true
+  amounts = @( @{ debitPaise = 6000000; creditPaise = 0 }, @{ debitPaise = 0; creditPaise = 6000000 } ) }
+"Template '$($tpl.name)' -> $($sal.journalNo) $($sal.narration) Rs $(Rs $sal.totalDebitPaise)"
+
+Step '14. Recurring journal: warehouse rent on the last day of every month, auto-posted'
+$rec = Call POST '/books/recurring-journals' @{ entityId = $eid; name = 'Warehouse rent'; frequency = 'monthly'
+  startDate = '2026-07-31'; endDate = '2027-03-31'; autoPost = $true
+  journal = @{ narration = 'Warehouse rent'; lines = @( (Line '6710' 2000000 0), (Line '1100' 0 2000000) ) } }
+"Profile '$($rec.name)' next run $($rec.nextRunDate)"
+$run = Call POST '/books/recurring-journals/run-due' @{ asOf = '2026-09-30' }
+"Run up to 2026-09-30: posted=$($run.posted) drafts=$($run.drafts) failed=$($run.failed)   (Jul 31, Aug 31, Sep 30)"
+$again = Call POST '/books/recurring-journals/run-due' @{ asOf = '2026-09-30' }
+"Run again: posted=$($again.posted) (never twice for the same date)"
+$detail = Call GET "/books/recurring-journals/$($rec.id)"
+"Next run: $($detail.nextRunDate)  runs so far: $($detail.runsCount)"
+
+Step '15. Ledger lookups other modules use'
+$amz = Call GET "/books/ledger/balance?entityId=$eid&account=marketplace_receivable.amazon"
+"Amazon receivable ($($amz.code)) balance today: Rs $(Rs $amz.balancePaise) $($amz.side)"
+
 Write-Host ''
 Write-Host "Done. Entity id: $eid" -ForegroundColor Green

@@ -13,6 +13,7 @@ import { JournalsService } from '../ledger/journals.service';
 import {
   AccountsController,
   JournalsController,
+  LedgerController,
   PeriodsController,
 } from '../ledger/ledger.controller';
 import { NumberingService } from '../ledger/numbering.service';
@@ -22,6 +23,14 @@ import { InboxEvent, PostingException, PostingRule } from '../posting/posting.en
 import { PostingService } from '../posting/posting.service';
 import { ReportsController } from '../reports/reports.controller';
 import { ReportsService } from '../reports/reports.service';
+import { LedgerQueryService } from '../ledger/ledger-query.service';
+import {
+  JournalTemplatesController,
+  RecurringJournalsController,
+} from '../recurring/recurring.controller';
+import { JournalTemplate, RecurringProfile, RecurringRun } from '../recurring/recurring.entities';
+import { RecurringScheduler } from '../recurring/recurring.scheduler';
+import { RecurringService } from '../recurring/recurring.service';
 
 /** Every `books.*` table, for TypeORM and the CLI data source. */
 export const BOOKS_ENTITIES = [
@@ -37,11 +46,14 @@ export const BOOKS_ENTITIES = [
   PostingRule,
   InboxEvent,
   PostingException,
+  JournalTemplate,
+  RecurringProfile,
+  RecurringRun,
 ];
 
 /**
- * Books (Spec 3): ledger core in Phase B1. Areas stay in their own folders
- * (legal-entities, ledger, posting, reports); later phases add tax, sales, purchases,
+ * Books (Spec 3): ledger core (B1). Areas stay in their own folders
+ * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
 @Module({
@@ -53,6 +65,9 @@ export const BOOKS_ENTITIES = [
     JournalsController,
     PostingController,
     ReportsController,
+    LedgerController,
+    JournalTemplatesController,
+    RecurringJournalsController,
   ],
   providers: [
     OrgContext,
@@ -63,7 +78,10 @@ export const BOOKS_ENTITIES = [
     JournalsService,
     PostingService,
     ReportsService,
+    LedgerQueryService,
+    RecurringService,
+    RecurringScheduler,
   ],
-  exports: [JournalsService, AccountsService, PeriodsService, PostingService],
+  exports: [JournalsService, AccountsService, PeriodsService, PostingService, LedgerQueryService],
 })
 export class BooksModule {}

@@ -1,6 +1,8 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsDateString,
+  IsIn,
   IsEnum,
   IsInt,
   IsOptional,
@@ -52,4 +54,7 @@ export class ListAccountsQuery {
   isActive?: boolean;
   /** Matches code or name. */
   @IsOptional() @IsString() @MaxLength(100) search?: string;
+  /** Adds `balancePaise` (debit-positive) to each account, as on the Zoho chart of accounts. */
+  @IsOptional() @IsIn(['true', 'false']) withBalances?: 'true' | 'false';
+  @IsOptional() @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) asOf?: string;
 }

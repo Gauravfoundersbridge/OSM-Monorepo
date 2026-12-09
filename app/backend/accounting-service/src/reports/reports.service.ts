@@ -1,6 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException } from '../common/books-errors';
 import { toPaise } from '../common/money';
@@ -9,24 +7,8 @@ import { LegalEntity } from '../legal-entities/legal-entity.entity';
 import { Account } from '../ledger/entities/account.entity';
 import { ACCOUNT_GROUP, AccountGroup, AccountType } from '../ledger/entities/ledger.enums';
 import { fiscalYearFor } from '../ledger/fiscal-calendar';
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-export class TrialBalanceQuery {
-  @IsUUID() entityId!: string;
-  @IsDateString({ strict: true }) @Matches(DATE) from!: string;
-  @IsDateString({ strict: true }) @Matches(DATE) to!: string;
-  @IsOptional() @IsIn(['true', 'false']) includeZero?: 'true' | 'false';
-}
-
-export class GeneralLedgerQuery {
-  @IsUUID() entityId!: string;
-  @IsUUID() accountId!: string;
-  @IsDateString({ strict: true }) @Matches(DATE) from!: string;
-  @IsDateString({ strict: true }) @Matches(DATE) to!: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5000) pageSize = 500;
-}
+import { GeneralLedgerQuery, TrialBalanceQuery } from './reports.dto';
+export { GeneralLedgerQuery, TrialBalanceQuery };
 
 export interface TrialBalanceRow {
   accountId: string;

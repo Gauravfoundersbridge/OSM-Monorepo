@@ -8,13 +8,16 @@
  */
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { BOOKS_ENTITIES, BooksModule } from '../src/books/books.module';
-import { CreateBooksLedgerCore1765267200000 } from '../src/database/migrations/1765267200000-CreateBooksLedgerCore';
+import { appConfig } from '../src/config/config';
+import { BOOKS_MIGRATIONS } from '../src/database/migrations';
 import { HttpExceptionFilter } from '../src/exceptions/http-exception.filter';
+import { RecurringService } from '../src/recurring/recurring.service';
 
 const url = process.env.BOOKS_IT_DATABASE_URL;
 const suite = url ? describe : describe.skip;
@@ -78,11 +81,12 @@ suite('Books ledger core (PostgreSQL)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
+        ConfigModule.forRoot({ isGlobal: true, load: [appConfig], ignoreEnvFile: true }),
         TypeOrmModule.forRoot({
           type: 'postgres',
           url,
           entities: BOOKS_ENTITIES,
-          migrations: [CreateBooksLedgerCore1765267200000],
+          migrations: BOOKS_MIGRATIONS,
           migrationsTableName: 'books_typeorm_migrations',
           synchronize: false,
         }),
@@ -625,6 +629,276 @@ suite('Books ledger core (PostgreSQL)', () => {
         ),
       ),
     ).rejects.toThrow('row-level security');
+  });
+
+  describe('B1 completion: Zoho parity', () => {
+    it('offers every Zoho account type and accepts the new ones', async () => {
+      const types = await api().get('/books/ledger/account-types').expect(200);
+      expect(types.body).toHaveLength(27);
+      expect(types.body).toContainEqual({
+        value: 'payment_clearing',
+        label: 'Payment Clearing Account',
+        group: 'asset',
+      });
+      const created = await api()
+        .post('/books/accounts', {
+          entityId,
+          code: '1120',
+          name: 'Razorpay clearing',
+          accountType: 'payment_clearing',
+        })
+        .expect(201);
+      expect(created.body.accountType).toBe('payment_clearing');
+      await api()
+        .post('/books/accounts', {
+          entityId,
+          code: '2950',
+          name: 'DTL',
+          accountType: 'deferred_tax_liability',
+          parentId: acct['2900'],
+        })
+        .expect(201);
+    });
+
+    it('keeps reference number and notes, and finds journals by reference', async () => {
+      const j = await api()
+        .post('/books/journals', {
+          ...journal('2026-10-05', [
+            ['6730', 75000, 0],
+            ['1100', 0, 75000],
+          ]),
+          referenceNo: 'CA-FEE-OCT',
+          notes: 'Quarterly retainer',
+          post: true,
+        })
+        .expect(201);
+      expect(j.body).toMatchObject({ referenceNo: 'CA-FEE-OCT', notes: 'Quarterly retainer' });
+      const found = await api()
+        .get(`/books/journals?entityId=${entityId}&search=CA-FEE`)
+        .expect(200);
+      expect(found.body.items.map((x: Json) => x.id)).toEqual([j.body.id]);
+    });
+
+    it('clones a journal into a draft, then bulk-posts and bulk-deletes drafts item by item', async () => {
+      const original = await api()
+        .post('/books/journals', {
+          ...journal('2026-10-06', [
+            ['6720', 1500, 0],
+            ['1100', 0, 1500],
+          ]),
+          post: true,
+        })
+        .expect(201);
+      const clone = await api()
+        .post(`/books/journals/${original.body.id}/clone`, { journalDate: '2026-10-07' })
+        .expect(201);
+      expect(clone.body).toMatchObject({
+        status: 'draft',
+        journalDate: '2026-10-07',
+        sourceKind: 'manual',
+      });
+      expect(clone.body.lines.map((l: Json) => [l.accountCode, l.debitPaise])).toEqual([
+        ['6720', 1500],
+        ['1100', 0],
+      ]);
+      const unbalanced = await api()
+        .post(
+          '/books/journals',
+          journal('2026-10-07', [
+            ['6720', 10, 0],
+            ['1100', 0, 9],
+          ]),
+        )
+        .expect(201);
+      const missing = randomUUID();
+      const posted = await api()
+        .post('/books/journals/bulk/post', { ids: [clone.body.id, unbalanced.body.id, missing] })
+        .expect(200);
+      expect(posted.body.map((r: Json) => r.ok)).toEqual([true, false, false]);
+      expect(posted.body[0].journalNo).toMatch(/^JV\/26-27\//);
+      expect(posted.body[1].error).toContain('journal.unbalanced');
+      const deleted = await api()
+        .post('/books/journals/bulk/delete', { ids: [unbalanced.body.id, clone.body.id] })
+        .expect(200);
+      expect(deleted.body.map((r: Json) => r.ok)).toEqual([true, false]);
+    });
+
+    it('shows balances on the chart of accounts and answers balance lookups by key', async () => {
+      const tb = await api()
+        .get(`/books/reports/trial-balance?entityId=${entityId}&from=2026-04-01&to=2027-03-31`)
+        .expect(200);
+      const bankTb = tb.body.rows.find((r: Json) => r.code === '1100');
+      const list = await api()
+        .get(`/books/accounts?entityId=${entityId}&withBalances=true&asOf=2027-03-31`)
+        .expect(200);
+      const bank = list.body.find((a: Json) => a.code === '1100');
+      expect(bank.balancePaise).toBe(bankTb.closingDebitPaise - bankTb.closingCreditPaise);
+      const amazon = await api()
+        .get(
+          `/books/ledger/balance?entityId=${entityId}&account=marketplace_receivable.amazon&asOf=2027-03-31`,
+        )
+        .expect(200);
+      expect(amazon.body).toMatchObject({ code: '1211', balancePaise: 354000, side: 'debit' });
+      const all = await api()
+        .get(
+          `/books/ledger/balance?entityId=${entityId}&account=1210&asOf=2027-03-31&includeSubAccounts=true`,
+        )
+        .expect(200);
+      expect(all.body.balancePaise).toBeGreaterThan(354000);
+      await api().get(`/books/ledger/balance?entityId=${entityId}&account=no_such_key`).expect(404);
+    });
+
+    it('lists open items of a control account by sub-ledger reference', async () => {
+      const line = (code: string, d: number, c: number, ref: string) => ({
+        accountId: acct[code],
+        debitPaise: d,
+        creditPaise: c,
+        subLedgerKind: 'settlement',
+        subLedgerId: ref,
+      });
+      for (const lines of [
+        [
+          line('1216', 100000, 0, 'AJ-1'),
+          { accountId: acct['4020'], debitPaise: 0, creditPaise: 100000 },
+        ],
+        [
+          line('1216', 50000, 0, 'AJ-2'),
+          { accountId: acct['4020'], debitPaise: 0, creditPaise: 50000 },
+        ],
+        [
+          { accountId: acct['1100'], debitPaise: 100000, creditPaise: 0 },
+          line('1216', 0, 100000, 'AJ-1'),
+        ],
+      ])
+        await api()
+          .post('/books/journals', { entityId, journalDate: '2026-10-10', lines, post: true })
+          .expect(201);
+      const open = await api()
+        .get(
+          `/books/ledger/open-items?entityId=${entityId}&account=marketplace_receivable.ajio&asOf=2026-10-31`,
+        )
+        .expect(200);
+      expect(open.body.totalNetPaise).toBe(50000);
+      expect(open.body.items).toEqual([
+        expect.objectContaining({
+          subLedgerKind: 'settlement',
+          subLedgerId: 'AJ-2',
+          netPaise: 50000,
+          lines: 1,
+        }),
+      ]);
+    });
+
+    it('creates journals from templates, filling amounts left blank', async () => {
+      const t = await api()
+        .post('/books/journal-templates', {
+          entityId,
+          name: 'Monthly salary',
+          narration: 'Salary for the month',
+          lines: [
+            { accountId: acct['6700'], debitPaise: 0, creditPaise: 0 },
+            { accountId: acct['1100'], debitPaise: 0, creditPaise: 0 },
+          ],
+        })
+        .expect(201);
+      await api()
+        .post('/books/journal-templates', { entityId, name: 'monthly SALARY', lines: t.body.lines })
+        .expect(409);
+      await api()
+        .post(`/books/journal-templates/${t.body.id}/use`, { journalDate: '2026-10-31' })
+        .expect(422);
+      const used = await api()
+        .post(`/books/journal-templates/${t.body.id}/use`, {
+          journalDate: '2026-10-31',
+          amounts: [
+            { debitPaise: 9000000, creditPaise: 0 },
+            { debitPaise: 0, creditPaise: 9000000 },
+          ],
+          post: true,
+        })
+        .expect(201);
+      expect(used.body).toMatchObject({
+        status: 'posted',
+        narration: 'Salary for the month',
+        sourceId: t.body.id,
+      });
+    });
+
+    it('runs recurring journals on schedule, once per date, as drafts when the period is soft-closed', async () => {
+      const rent = await api()
+        .post('/books/recurring-journals', {
+          entityId,
+          name: 'Warehouse rent',
+          frequency: 'monthly',
+          startDate: '2026-10-31',
+          endDate: '2027-01-31',
+          autoPost: true,
+          journal: {
+            narration: 'Warehouse rent',
+            lines: [
+              { accountId: acct['6710'], debitPaise: 4000000, creditPaise: 0 },
+              { accountId: acct['1100'], debitPaise: 0, creditPaise: 4000000 },
+            ],
+          },
+        })
+        .expect(201);
+      expect(rent.body).toMatchObject({ nextRunDate: '2026-10-31', status: 'active' });
+      await api()
+        .post('/books/recurring-journals', {
+          entityId,
+          name: 'Broken',
+          frequency: 'monthly',
+          startDate: '2026-10-01',
+          journal: {
+            lines: [
+              { accountId: acct['6710'], debitPaise: 1, creditPaise: 0 },
+              { accountId: acct['1100'], debitPaise: 0, creditPaise: 2 },
+            ],
+          },
+        })
+        .expect(422);
+
+      const periods = await api().get(`/books/periods?entityId=${entityId}`).expect(200);
+      const november = periods.body.find((p: Json) => p.name === '2026-11');
+      await api().post(`/books/periods/${november.id}/soft-close`).expect(200);
+
+      const first = await api()
+        .post('/books/recurring-journals/run-due', { asOf: '2026-12-15' })
+        .expect(200);
+      expect(first.body).toEqual({ profiles: 1, posted: 1, drafts: 1, failed: 0 });
+      const again = await api()
+        .post('/books/recurring-journals/run-due', { asOf: '2026-12-15' })
+        .expect(200);
+      expect(again.body).toEqual({ profiles: 0, posted: 0, drafts: 0, failed: 0 });
+
+      const detail = await api().get(`/books/recurring-journals/${rent.body.id}`).expect(200);
+      expect(detail.body).toMatchObject({
+        runsCount: 2,
+        lastRunDate: '2026-11-30',
+        nextRunDate: '2026-12-31',
+      });
+      expect(detail.body.runs.map((r: Json) => [r.runDate, r.outcome])).toEqual([
+        ['2026-11-30', 'draft'],
+        ['2026-10-31', 'posted'],
+      ]);
+      expect(detail.body.runs[0].message).toContain('period.soft_closed');
+      await api().post(`/books/periods/${november.id}/reopen`, { reason: 'Test over' }).expect(200);
+
+      // The nightly scheduler scans every organisation, then runs each in its own context.
+      const scheduled = await app.get(RecurringService).runDueAll('2027-01-05');
+      expect(scheduled).toMatchObject({ profiles: 1, posted: 1 });
+      await api().post(`/books/recurring-journals/${rent.body.id}/pause`).expect(200);
+      await api().post(`/books/recurring-journals/${rent.body.id}/pause`).expect(422);
+      const resumed = await api()
+        .post(`/books/recurring-journals/${rent.body.id}/resume`)
+        .expect(200);
+      expect(resumed.body.status).toMatch(/active|completed/);
+      await api().post(`/books/recurring-journals/${rent.body.id}/stop`).expect(200);
+      const journals = await api()
+        .get(`/books/journals?entityId=${entityId}&sourceKind=recurring`)
+        .expect(200);
+      expect(journals.body.total).toBe(3);
+    });
   });
 });
 

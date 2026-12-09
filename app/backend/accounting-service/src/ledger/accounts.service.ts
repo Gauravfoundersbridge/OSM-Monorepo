@@ -149,26 +149,31 @@ export class AccountsService {
 
   /**
    * Finds the account a posting rule names: by system key (falling back from
-   * `a.b.c` to `a.b` to `a`), then by code. Inactive accounts never match.
+   * `a.b.c` to `a.b` to `a`), then by code. Inactive accounts never match. `exact` turns
+   * off the fallback and includes inactive accounts (for lookups, not postings).
    */
   async resolve(
     manager: EntityManager,
     organisationId: string,
     entityId: string,
     ref: string,
+    options: { exact?: boolean } = {},
   ): Promise<Account | null> {
     const candidates: string[] = [];
-    for (let key = ref; key; key = key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : '')
+    for (let key = ref; key; key = key.includes('.') ? key.slice(0, key.lastIndexOf('.')) : '') {
       candidates.push(key);
-    const rows = await manager
+      if (options.exact) break;
+    }
+    const qb = manager
       .getRepository(Account)
       .createQueryBuilder('a')
-      .where('a.organisationId = :organisationId AND a.entityId = :entityId AND a.isActive', {
+      .where('a.organisationId = :organisationId AND a.entityId = :entityId', {
         organisationId,
         entityId,
       })
-      .andWhere('(a.systemKey IN (:...candidates) OR a.code = :ref)', { candidates, ref })
-      .getMany();
+      .andWhere('(a.systemKey IN (:...candidates) OR a.code = :ref)', { candidates, ref });
+    if (!options.exact) qb.andWhere('a.isActive');
+    const rows = await qb.getMany();
     for (const key of candidates) {
       const hit = rows.find((a) => a.systemKey === key);
       if (hit) return hit;

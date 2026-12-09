@@ -30,6 +30,8 @@ Scope to confirm with client before building; customisations come in step 2.
 - [ ] Accounting (Zoho Books-style, Spec 3; plan in `docs/accounting/README.md`, owner Satyam)
   - [x] B0 foundation: `books` schema, RLS, paise money, numbering, legal entities
   - [x] B1 ledger core: chart of accounts, journals, periods and locks, posting engine, trial balance, general ledger
+  - [x] B1 Zoho parity (backend): account types, templates, recurring journals, clone/bulk, balances, ledger lookups
+  - [ ] B1 screens in `platform-web` `/accounting`
   - [ ] B2 tax engine: GST, TDS, TCS, GST registrations
   - [ ] B3 sales: contacts, items, invoices, credit notes, payments received, statements, PDFs
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox

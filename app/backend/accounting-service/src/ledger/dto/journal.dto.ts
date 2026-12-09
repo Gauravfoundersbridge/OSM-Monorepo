@@ -40,6 +40,8 @@ export class CreateJournalDto {
   @IsUUID() entityId!: string;
   @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) journalDate!: string;
   @IsOptional() @IsString() @MaxLength(2000) narration?: string;
+  @IsOptional() @IsString() @MaxLength(64) referenceNo?: string;
+  @IsOptional() @IsString() @MaxLength(4000) notes?: string;
   @IsOptional() @IsEnum(JournalType) type?: JournalType;
   @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
   @IsOptional() @Matches(/^\d{1,10}(\.\d{1,8})?$/) exchangeRate?: string;
@@ -70,8 +72,24 @@ export class ListJournalsQuery {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;
   @IsOptional() @IsUUID() accountId?: string;
-  /** Matches journal number or narration. */
+  /** Matches journal number, reference number or narration. */
   @IsOptional() @IsString() @MaxLength(100) search?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) pageSize = 50;
+}
+
+export class CloneJournalDto {
+  /** Date of the new draft; defaults to the original date. */
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  journalDate?: string;
+}
+
+export class BulkJournalIdsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  ids!: string[];
 }

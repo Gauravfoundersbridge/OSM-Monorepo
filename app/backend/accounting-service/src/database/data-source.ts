@@ -2,12 +2,10 @@ import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { BOOKS_ENTITIES } from '../books/books.module';
 import { appConfig } from '../config/config';
-import { CreateBooksLedgerCore1765267200000 } from './migrations/1765267200000-CreateBooksLedgerCore';
+import { BOOKS_MIGRATIONS } from './migrations';
 
 /** Used by the TypeORM CLI (`npm run migration:run`) against the built `dist/`. */
 const settings = appConfig();
-
-export const BOOKS_MIGRATIONS = [CreateBooksLedgerCore1765267200000];
 
 export default new DataSource({
   type: 'postgres',

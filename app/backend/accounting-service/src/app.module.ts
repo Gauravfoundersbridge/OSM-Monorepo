@@ -11,6 +11,7 @@ import { ServiceAuthGuard } from './clients/service-auth.guard';
 import { AuditInterceptor } from './clients/audit.interceptor';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BooksModule } from './books/books.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { BooksModule } from './books/books.module';
     HealthModule,
     ServiceModule,
     BooksModule,
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

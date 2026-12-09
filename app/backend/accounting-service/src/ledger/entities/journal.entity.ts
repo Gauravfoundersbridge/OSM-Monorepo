@@ -40,6 +40,10 @@ export class Journal {
   postingRuleId!: string | null;
   @Column({ name: 'rule_version', type: 'integer', nullable: true }) ruleVersion!: number | null;
   @Column({ type: 'text', nullable: true }) narration!: string | null;
+  /** Zoho "Reference#": the user's own reference (voucher no., agreement, bill no.). */
+  @Column({ name: 'reference_no', type: 'varchar', length: 64, nullable: true })
+  referenceNo!: string | null;
+  @Column({ type: 'text', nullable: true }) notes!: string | null;
   @Column({ type: 'char', length: 3 }) currency!: string;
   @Column({ name: 'exchange_rate', type: 'numeric', precision: 18, scale: 8 })
   exchangeRate!: string;

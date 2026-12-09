@@ -20,6 +20,14 @@ export enum AccountType {
   CostOfGoodsSold = 'cost_of_goods_sold',
   Expense = 'expense',
   OtherExpense = 'other_expense',
+  // Zoho Books India types added in B1 completion (migration 1765353600000).
+  PaymentClearing = 'payment_clearing',
+  IntangibleAsset = 'intangible_asset',
+  NonCurrentAsset = 'non_current_asset',
+  DeferredTaxAsset = 'deferred_tax_asset',
+  OtherLiability = 'other_liability',
+  NonCurrentLiability = 'non_current_liability',
+  DeferredTaxLiability = 'deferred_tax_liability',
 }
 
 export type AccountGroup = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
@@ -45,6 +53,44 @@ export const ACCOUNT_GROUP: Record<AccountType, AccountGroup> = {
   [AccountType.CostOfGoodsSold]: 'expense',
   [AccountType.Expense]: 'expense',
   [AccountType.OtherExpense]: 'expense',
+  [AccountType.PaymentClearing]: 'asset',
+  [AccountType.IntangibleAsset]: 'asset',
+  [AccountType.NonCurrentAsset]: 'asset',
+  [AccountType.DeferredTaxAsset]: 'asset',
+  [AccountType.OtherLiability]: 'liability',
+  [AccountType.NonCurrentLiability]: 'liability',
+  [AccountType.DeferredTaxLiability]: 'liability',
+};
+
+/** Display names as Zoho Books (India) shows them, for screens and exports. */
+export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
+  [AccountType.Bank]: 'Bank',
+  [AccountType.Cash]: 'Cash',
+  [AccountType.AccountsReceivable]: 'Accounts Receivable',
+  [AccountType.OtherCurrentAsset]: 'Other Current Asset',
+  [AccountType.Stock]: 'Stock',
+  [AccountType.FixedAsset]: 'Fixed Asset',
+  [AccountType.OtherAsset]: 'Other Asset',
+  [AccountType.InputTax]: 'Input Tax',
+  [AccountType.PaymentClearing]: 'Payment Clearing Account',
+  [AccountType.IntangibleAsset]: 'Intangible Asset',
+  [AccountType.NonCurrentAsset]: 'Non Current Asset',
+  [AccountType.DeferredTaxAsset]: 'Deferred Tax Asset',
+  [AccountType.AccountsPayable]: 'Accounts Payable',
+  [AccountType.CreditCard]: 'Credit Card',
+  [AccountType.OtherCurrentLiability]: 'Other Current Liability',
+  [AccountType.LongTermLiability]: 'Long Term Liability',
+  [AccountType.OtherLiability]: 'Other Liability',
+  [AccountType.NonCurrentLiability]: 'Non Current Liability',
+  [AccountType.DeferredTaxLiability]: 'Deferred Tax Liability',
+  [AccountType.OutputTax]: 'Output Tax',
+  [AccountType.TdsPayable]: 'TDS Payable',
+  [AccountType.Equity]: 'Equity',
+  [AccountType.Income]: 'Income',
+  [AccountType.OtherIncome]: 'Other Income',
+  [AccountType.CostOfGoodsSold]: 'Cost Of Goods Sold',
+  [AccountType.Expense]: 'Expense',
+  [AccountType.OtherExpense]: 'Other Expense',
 };
 
 /** Assets and expenses carry debit balances; liabilities, equity and income credit. */
