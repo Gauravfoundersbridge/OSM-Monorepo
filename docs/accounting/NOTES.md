@@ -68,6 +68,10 @@ npm run test:int -w accounting-service
 
 With `API_DOCUMENTATION=true` in `app/backend/accounting-service/.env`, open **http://localhost:3006/api-docs** (JSON: `/api-docs-json`). Endpoints are grouped by Zoho area (Legal entities, Chart of accounts, Manual journals, …). In "Try it out" fill the `x-organisation-id` header (dev tenant `00000000-0000-4000-8000-000000000001`). Field docs come from the DTOs automatically (Nest swagger CLI plugin in `nest-cli.json`), so request classes must live in `*.dto.ts` files and responses in `*.entity.ts` / `*.entities.ts`.
 
+## Tax engine (B2)
+
+Law tables live in `app/backend/accounting-service/src/tax/rules/*.ts`, one row per change with `from`/`to` and its legal basis. To change a rate or limit: close the current row (`to: day before`), add a new row, add a test in the matching `*.spec.ts`. Company data (GSTINs, rate list, certificates, TAN) is in `books.gst_registrations`, `tax_rates`, `tax_settings`, `tds_certificates`; TDS register in `tds_deductions`. Walk-through: `docs\accounting\try-tax.ps1`. Details: `04-b2-tax.md`.
+
 ## Running the screens
 
 ```powershell
