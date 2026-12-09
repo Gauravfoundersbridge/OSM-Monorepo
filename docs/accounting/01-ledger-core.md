@@ -9,6 +9,7 @@ Spec 3 §4 (ledger core), §9 (posting engine), §10 (data model), §16 (trial b
 - **Journals** — manual drafts (editable, deletable), posting with a gapless number per entity per fiscal year (`JV/26-27/000001`), reversal (a linked reversing journal; the original becomes `reversed`). Lines carry party, tax code, GST registration, location, cost centre, sub-ledger reference (invoice, settlement, AWB, GRN) and free dimensions.
 - **Periods** — fiscal years April–March (configurable start month), monthly periods: `open` → `soft_closed` → `locked`; reopening needs a reason; every change is in the append-only `period_events`.
 - **Posting engine** — versioned rules turn events into journals; one event, one journal; idempotent on event id; failures become exceptions (never a suspense plug) that can be replayed or ignored; rules can be simulated against sample or recent events before saving; `*.reversed` events reverse the original event's journal.
+- **B1 completion (Zoho parity)** — all 27 Zoho account types, journal reference number and notes, clone, bulk post/delete, chart of accounts with balances, journal templates, recurring journals (nightly at 00:30 IST, auto-post or draft; a run into a soft-closed or locked month is saved as a draft), balance and open-items lookups. Checklist: `02-b1-parity.md`.
 - **Reports** — trial balance (opening, debit, credit, closing; P&L accounts restart each fiscal year with prior profit in retained earnings) and general ledger with running balance.
 
 ## Rules that hold

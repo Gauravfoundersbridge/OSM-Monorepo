@@ -7,7 +7,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
 - **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
 - **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
-`- **Accounting (Books, Satyam, `satyam-feat`):** ledger core built (B0 + B1, 2026-12-09) — see `docs/accounting/`. Next: B2 tax engine.
+- **Accounting (Books, Satyam, `satyam-feat`):** ledger core built and pushed (B0 + B1, 2026-12-09); B1 Zoho-parity backend on `satyam-books-b1-be`; next B1 screens, then B2 tax engine — see `docs/accounting/PROGRESS.md`.
 - **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
 
 ## Project tracker (source of truth for tasks, owners, dates)

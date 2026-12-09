@@ -64,6 +64,10 @@ $env:BOOKS_IT_DATABASE_URL="postgres://books_it:books_it@localhost:5432/oms_book
 npm run test:int -w accounting-service
 ```
 
+## Branches
+
+`satyam-feat` is the Books integration branch. Each phase gets its own branch from it (`satyam-books-b1-be`, `satyam-books-b1-fe`, `satyam-books-b2-be`, …), merged back after review; `satyam-feat` → `development` by PR.
+
 ## Gotchas
 
 - OneDrive folder: if `npm ci` is slow or fails with EPERM, pause OneDrive sync for the repo (node_modules is huge) or move the repo outside OneDrive.

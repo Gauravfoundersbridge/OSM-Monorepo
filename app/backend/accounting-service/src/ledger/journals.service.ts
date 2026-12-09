@@ -26,6 +26,8 @@ export interface JournalInput {
   entityId: string;
   journalDate: string;
   narration?: string | null;
+  referenceNo?: string | null;
+  notes?: string | null;
   type?: JournalType;
   sourceKind: JournalSource;
   sourceId?: string | null;
@@ -55,6 +57,13 @@ export interface JournalPage {
 export interface JournalLineView extends JournalLine {
   accountCode: string;
   accountName: string;
+}
+
+export interface BulkResult {
+  id: string;
+  ok: boolean;
+  journalNo?: string | null;
+  error?: string;
 }
 
 export interface JournalView extends Journal {
@@ -96,7 +105,7 @@ export class JournalsService {
       const input = this.fromDto(dto);
       if (input.entityId !== existing.entityId)
         throw new BusinessRuleException('journal.entity_change', 'A journal cannot move entity');
-      await this.assertLines(manager, organisationId, input.entityId, input.lines, {
+      await this.validateLines(manager, organisationId, input.entityId, input.lines, {
         requireBalance: false,
       });
       const period = await this.requirePeriod(
@@ -110,6 +119,8 @@ export class JournalsService {
         journalDate: input.journalDate,
         periodId: period.id,
         narration: input.narration ?? null,
+        referenceNo: input.referenceNo ?? null,
+        notes: input.notes ?? null,
         type: input.type ?? JournalType.Journal,
         currency: input.currency ?? 'INR',
         exchangeRate: input.exchangeRate ?? '1',
@@ -151,6 +162,63 @@ export class JournalsService {
     });
   }
 
+  /** Zoho "Clone": a new manual draft with the same lines (any source, any status). */
+  clone(
+    organisationId: string,
+    id: string,
+    journalDate: string | undefined,
+    actor: string,
+  ): Promise<JournalView> {
+    return this.run(organisationId, async (manager) => {
+      const original = await this.view(manager, organisationId, id);
+      const draft = await this.writeDraft(
+        manager,
+        organisationId,
+        {
+          entityId: original.entityId,
+          journalDate: journalDate ?? original.journalDate,
+          narration: original.narration,
+          referenceNo: original.referenceNo,
+          notes: original.notes,
+          type: original.type === JournalType.Automatic ? JournalType.Journal : original.type,
+          sourceKind: JournalSource.Manual,
+          currency: original.currency,
+          exchangeRate: original.exchangeRate,
+          lines: original.lines.map((l) => this.lineInput(l)),
+        },
+        actor,
+      );
+      return this.view(manager, organisationId, draft.id);
+    });
+  }
+
+  /** Posts several drafts; each one succeeds or fails on its own. */
+  async bulkPost(organisationId: string, ids: string[], actor: string): Promise<BulkResult[]> {
+    const results: BulkResult[] = [];
+    for (const id of [...new Set(ids)]) {
+      try {
+        const posted = await this.post(organisationId, id, actor);
+        results.push({ id, ok: true, journalNo: posted.journalNo });
+      } catch (error) {
+        results.push({ id, ok: false, error: describe(error) });
+      }
+    }
+    return results;
+  }
+
+  async bulkDelete(organisationId: string, ids: string[]): Promise<BulkResult[]> {
+    const results: BulkResult[] = [];
+    for (const id of [...new Set(ids)]) {
+      try {
+        await this.remove(organisationId, id);
+        results.push({ id, ok: true });
+      } catch (error) {
+        results.push({ id, ok: false, error: describe(error) });
+      }
+    }
+    return results;
+  }
+
   get(organisationId: string, id: string): Promise<JournalView> {
     return this.orgContext.run(organisationId, (manager) => this.view(manager, organisationId, id));
   }
@@ -170,7 +238,7 @@ export class JournalsService {
       if (query.from) qb.andWhere('j.journalDate >= :from', { from: query.from });
       if (query.to) qb.andWhere('j.journalDate <= :to', { to: query.to });
       if (query.search)
-        qb.andWhere('(j.journalNo ILIKE :s OR j.narration ILIKE :s)', {
+        qb.andWhere('(j.journalNo ILIKE :s OR j.referenceNo ILIKE :s OR j.narration ILIKE :s)', {
           s: `%${escapeLike(query.search)}%`,
         });
       if (query.accountId)
@@ -269,13 +337,14 @@ export class JournalsService {
 
   // ---------- internals ----------
 
-  private async writeDraft(
+  /** Saves a draft journal in the caller's transaction (templates, recurring runs). */
+  async writeDraft(
     manager: EntityManager,
     organisationId: string,
     input: JournalInput,
     actor: string,
   ): Promise<Journal> {
-    await this.assertLines(manager, organisationId, input.entityId, input.lines, {
+    await this.validateLines(manager, organisationId, input.entityId, input.lines, {
       requireBalance: false,
     });
     const period = await this.requirePeriod(
@@ -299,6 +368,8 @@ export class JournalsService {
         postingRuleId: input.postingRuleId ?? null,
         ruleVersion: input.ruleVersion ?? null,
         narration: input.narration ?? null,
+        referenceNo: input.referenceNo ?? null,
+        notes: input.notes ?? null,
         currency: input.currency ?? 'INR',
         exchangeRate: input.exchangeRate ?? '1',
         status: JournalStatus.Draft,
@@ -326,7 +397,7 @@ export class JournalsService {
     const lines = await manager.find(JournalLine, {
       where: { journalId: journal.id, organisationId },
     });
-    await this.assertLines(
+    await this.validateLines(
       manager,
       organisationId,
       journal.entityId,
@@ -406,7 +477,7 @@ export class JournalsService {
       await manager.insert(JournalLine, rows.slice(i, i + 500));
   }
 
-  private async assertLines(
+  async validateLines(
     manager: EntityManager,
     organisationId: string,
     entityId: string,
@@ -483,6 +554,8 @@ export class JournalsService {
       entityId: dto.entityId,
       journalDate: dto.journalDate,
       narration: dto.narration ?? null,
+      referenceNo: dto.referenceNo ?? null,
+      notes: dto.notes ?? null,
       type: dto.type ?? JournalType.Journal,
       sourceKind: JournalSource.Manual,
       currency: dto.currency,
@@ -514,6 +587,10 @@ export class JournalsService {
       throw mapLedgerError(error);
     });
   }
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : 'Unknown error';
 }
 
 /** Maps `books.*` trigger messages and unique violations to stable API errors. */

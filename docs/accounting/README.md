@@ -34,6 +34,10 @@ Follows Spec 3 §18, adapted to this repo's service architecture. Each phase shi
 
 **ADR-B006 — Own schema and migrations table.** Everything is in schema `books`; migrations are tracked in `books_typeorm_migrations`, so accounting and order-management migrations never interfere in the shared `oms` database.
 
+**ADR-B008 — Branches per phase.** Each phase is built on its own branch cut from `satyam-feat` (`satyam-books-b1-be`, `satyam-books-b1-fe`, …), reviewed and merged back into `satyam-feat`; `satyam-feat` then goes to `development` by PR.
+
+**ADR-B009 — Scheduler scan policy.** The nightly recurring-journal job must find due profiles across organisations, which forced RLS forbids. A second, read-only policy on `books.recurring_profiles` applies only while the job's transaction sets `app.scheduler_scan = 'on'`; every profile is then run inside its own organisation's context. Turn the job off per environment with `BOOKS_SCHEDULER_ENABLED=false`.
+
 **ADR-B007 — Partitioning deferred to B8.** Spec 3 §10 partitions `journals`/`journal_lines` by month. Lines already carry `journal_date` for it; the partitioning migration lands with the performance test in B8, when volumes justify the constraints it imposes.
 
 ## Open questions
