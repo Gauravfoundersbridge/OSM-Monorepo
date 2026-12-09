@@ -7,7 +7,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
 - **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
 - **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
-- **Accounting (Books, Satyam, `satyam-feat`):** ledger core built and pushed (B0 + B1, 2026-12-09); B1 Zoho-parity backend on `satyam-books-b1-be`; next B1 screens, then B2 tax engine — see `docs/accounting/PROGRESS.md`.
+- **Accounting (Books, Satyam, `satyam-feat`):** B0 + B1 backend merged (PR #7); B1 screens in `platform-web` `/accounting` on `satyam-books-b1-fe`; next B2 tax engine — see `docs/accounting/PROGRESS.md`.
 - **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
 
 ## Project tracker (source of truth for tasks, owners, dates)
@@ -71,6 +71,12 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P6** (PR #3, merged): orders API in order-management-service — `POST /orders`, `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`; tenant from `x-organisation-id` header until B-14; validation errors return `errors[]`. See the service README.
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
+
+### 2026-12-09 — Satyam: Accounting B1 screens
+
+- `platform-web` `/accounting` section (Zoho Books Accountant menu): setup, overview, chart of accounts, manual journals, templates, recurring journals, periods and locks, posting exceptions, trial balance, general ledger. Shared UI helpers in `src/shared/`; `accountingClient` with `ACCOUNTING_API_BASE_URL`. Details: `docs/accounting/03-b1-screens.md`.
+- Verified: 27 web tests, build, lint, typecheck, browser run against the real service.
+- Open: API gateway vs per-service URLs for the one platform; team OK on `src/shared/`.
 
 ### 2026-12-09 — Satyam: Accounting (Books) B0 + B1, ledger core
 

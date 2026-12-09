@@ -8,8 +8,8 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 | Phase | Scope                                                                     | Status              |
 | ----- | ------------------------------------------------------------------------- | ------------------- |
-| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities   | Done, not committed |
-| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL | Done, not committed |
+| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities   | Done, merged        |
+| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL | Done, merged (BE)   |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations                              | **Next**            |
 | B3    | Sales documents                                                           | —                   |
 | B4    | Purchases                                                                 | —                   |
@@ -17,19 +17,18 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                        | —                   |
 | B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally     | —                   |
 | B8    | Reports, auditor pack, acceptance tests, performance                      | —                   |
-| UI    | `platform-web` `/accounting` screens (start after B2 backend)             | —                   |
+| B1 UI | `platform-web` `/accounting` screens for B1 (`03-b1-screens.md`)          | Done, not committed |
 
 ## Exactly where it stopped
 
-- B0 + B1 core committed and pushed on `satyam-feat` (`210f87b`), verified on Windows with `try-books.ps1`.
-- B1 completion (Zoho parity) is on branch **`satyam-books-b1-be`**, **uncommitted**: account types, reference/notes, clone, bulk, balances, ledger lookups, journal templates, recurring journals; migration `1765353600000-BooksLedgerParity`. Checklist `02-b1-parity.md`. Verified in the cloud workspace: 36 unit + 25 integration tests, migration up/down/up, lint/typecheck/prettier, service boots.
+- B0 + B1 backend (incl. Zoho parity) merged into `satyam-feat` (PR #7, merge `1bfe1cb`).
+- B1 screens built on branch **`satyam-books-b1-fe`**, **uncommitted**: `platform-web` `src/accounting/`, `src/shared/`, `accountingClient`, `/accounting/*` route. Details and verification in `03-b1-screens.md`.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run build -w accounting-service`, `$env:POSTGRES_PASSWORD=...; npm run migration:run -w accounting-service`, restart the service, run `try-books.ps1` (now also covers templates, recurring journals and balances).
-2. Commit on `satyam-books-b1-be` (`feat(accounting): B1 Zoho parity ...`), push, merge into `satyam-feat`.
-3. Branch `satyam-books-b1-fe` from `satyam-feat`: B1 screens in `platform-web` `/accounting` — company switcher, chart of accounts (tree + balances), manual journals (list, form with line grid, detail, reverse, clone), templates, recurring journals, periods, posting exceptions, trial balance, general ledger. Separate PR from the backend (team rule).
-4. Then B2 tax engine on `satyam-books-b2-be`.
+1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, open http://localhost:3000/accounting and click through (setup → journal → reports).
+2. Commit on `satyam-books-b1-fe` (`feat(platform-web): accounting B1 screens`), push, PR into `satyam-feat`.
+3. B2 tax engine on `satyam-books-b2-be` (GST registrations, tax rates/groups, HSN/SAC, TDS sections, TCS), then its screens on `satyam-books-b2-fe`.
 
 ## Open questions (waiting on lead/client)
 
@@ -37,8 +36,14 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 2. Approval for new dependencies before B3: Playwright (PDFs), ExcelJS, CSV parser.
 3. Permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
+5. One-platform deployment: platform-web calls each service on its own URL (`ACCOUNTING_API_BASE_URL`); an API gateway/ingress path routing would remove per-service URLs — team decision.
+6. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-09 (evening)
+
+- Cross-checked B1 backend merge into `satyam-feat` (`1bfe1cb`). Built B1 screens on `satyam-books-b1-fe` (see `03-b1-screens.md`): 27 web tests, build/lint/typecheck, full browser run against the real service.
 
 ### 2026-12-09 (later)
 

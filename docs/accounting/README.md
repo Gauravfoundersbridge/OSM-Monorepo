@@ -1,6 +1,6 @@
 # Accounting (Books) — plan and decisions
 
-Handoff for new sessions: [`PROGRESS.md`](PROGRESS.md) (where we are, next steps) and [`NOTES.md`](NOTES.md) (how it works, setup, gotchas).
+Handoff for new sessions: [`PROGRESS.md`](PROGRESS.md) (where we are, next steps) and [`NOTES.md`](NOTES.md) (how it works, setup, gotchas). Phase notes: [`01-ledger-core.md`](01-ledger-core.md) (B1 API), [`02-b1-parity.md`](02-b1-parity.md) (Zoho parity), [`03-b1-screens.md`](03-b1-screens.md) (B1 screens).
 
 Module spec: **D2C OS Build Spec 3 — Books: Accounting** (client document, 7 Dec 2026), on top of Spec 0 (Platform Foundation). Reference product: Zoho Books, India edition. Service: `accounting-service` (port 3006). Owner: Satyam.
 

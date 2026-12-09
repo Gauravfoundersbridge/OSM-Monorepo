@@ -68,6 +68,15 @@ npm run test:int -w accounting-service
 
 With `API_DOCUMENTATION=true` in `app/backend/accounting-service/.env`, open **http://localhost:3006/api-docs** (JSON: `/api-docs-json`). Endpoints are grouped by Zoho area (Legal entities, Chart of accounts, Manual journals, …). In "Try it out" fill the `x-organisation-id` header (dev tenant `00000000-0000-4000-8000-000000000001`). Field docs come from the DTOs automatically (Nest swagger CLI plugin in `nest-cli.json`), so request classes must live in `*.dto.ts` files and responses in `*.entity.ts` / `*.entities.ts`.
 
+## Running the screens
+
+```powershell
+npm run start:dev -w accounting-service     # API on http://localhost:3006 (AUTH_DISABLED=true in its .env)
+npm run dev -w platform-web                 # http://localhost:3000/accounting
+```
+
+The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen list: `03-b1-screens.md`.
+
 ## Branches
 
 `satyam-feat` is the Books integration branch. Each phase gets its own branch from it (`satyam-books-b1-be`, `satyam-books-b1-fe`, `satyam-books-b2-be`, …), merged back after review; `satyam-feat` → `development` by PR.
