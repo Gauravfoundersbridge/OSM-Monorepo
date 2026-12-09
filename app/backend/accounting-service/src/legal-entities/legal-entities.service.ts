@@ -4,6 +4,7 @@ import { OrgContext } from '../common/org-context.service';
 import { AccountsService } from '../ledger/accounts.service';
 import { NumberingService } from '../ledger/numbering.service';
 import { PeriodsService } from '../ledger/periods.service';
+import { TaxRatesService } from '../tax/tax-rates.service';
 import { CreateLegalEntityDto } from './legal-entities.dto';
 import { LegalEntity } from './legal-entity.entity';
 
@@ -19,9 +20,10 @@ export class LegalEntitiesService {
     private readonly accounts: AccountsService,
     private readonly periods: PeriodsService,
     private readonly numbering: NumberingService,
+    private readonly taxRates: TaxRatesService,
   ) {}
 
-  /** Creates the entity with its chart, first fiscal year and numbering series in one go. */
+  /** Creates the entity with its chart, first fiscal year, numbering series and GST rates in one go. */
   create(
     organisationId: string,
     dto: CreateLegalEntityDto,
@@ -56,6 +58,7 @@ export class LegalEntitiesService {
           dto.booksBeginDate,
         );
         await this.numbering.seedDefaults(manager, organisationId, entity.id);
+        await this.taxRates.seedDefaults(manager, organisationId, entity.id, actor);
         return {
           ...entity,
           accountsSeeded,

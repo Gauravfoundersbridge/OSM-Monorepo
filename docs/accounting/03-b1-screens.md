@@ -18,7 +18,7 @@ One web app hosts every module (CLAUDE.md), so Books screens are a section of `a
 | Route                                  | Screen                                                                                                                 |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `/accounting` (no company yet)         | Set up your books: company, PAN/CIN, state, financial-year start, books start date. Creates the D2C chart and periods. |
-| `/accounting`                          | Overview: cash and bank, drafts waiting, open posting exceptions, recurring due, recent journals.                      |
+| `/accounting`                          | Overview: cash and bank, drafts waiting, open posting exceptions, recurring due, current period, report shortcuts.     |
 | `/accounting/accounts`                 | Chart of accounts tree by group with sub-accounts, balances rolled up, search, show inactive, new/edit account modal.  |
 | `/accounting/journals`                 | Manual journals: All/Draft/Posted/Reversed tabs with counts, filters, bulk post/delete with per-row result.            |
 | `/accounting/journals/new`, `:id/edit` | Journal form: line grid with live totals and difference, start from template, Save as Draft / Save and Post.           |

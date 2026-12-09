@@ -32,7 +32,8 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B1 ledger core: chart of accounts, journals, periods and locks, posting engine, trial balance, general ledger
   - [x] B1 Zoho parity (backend): account types, templates, recurring journals, clone/bulk, balances, ledger lookups
   - [x] B1 screens in `platform-web` `/accounting` (`docs/accounting/03-b1-screens.md`)
-  - [ ] B2 tax engine: GST, TDS, TCS, GST registrations
+  - [x] B2 tax engine backend: GST, TDS, TCS, GST registrations (`docs/accounting/04-b2-tax.md`)
+  - [ ] B2 screens in `platform-web` `/accounting`
   - [ ] B3 sales: contacts, items, invoices, credit notes, payments received, statements, PDFs
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox
   - [ ] B5 banking: statement import, rules, matching, reconciliation

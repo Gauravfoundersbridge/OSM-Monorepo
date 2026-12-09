@@ -31,6 +31,17 @@ import {
 import { JournalTemplate, RecurringProfile, RecurringRun } from '../recurring/recurring.entities';
 import { RecurringScheduler } from '../recurring/recurring.scheduler';
 import { RecurringService } from '../recurring/recurring.service';
+import { GstService } from '../tax/gst.service';
+import { GstController, TaxRatesController, TdsController } from '../tax/tax.controller';
+import {
+  GstRegistration,
+  TaxRate,
+  TaxSettings,
+  TdsCertificate,
+  TdsDeduction,
+} from '../tax/tax.entities';
+import { TaxRatesService } from '../tax/tax-rates.service';
+import { TdsService } from '../tax/tds.service';
 
 /** Every `books.*` table, for TypeORM and the CLI data source. */
 export const BOOKS_ENTITIES = [
@@ -49,10 +60,15 @@ export const BOOKS_ENTITIES = [
   JournalTemplate,
   RecurringProfile,
   RecurringRun,
+  GstRegistration,
+  TaxRate,
+  TaxSettings,
+  TdsCertificate,
+  TdsDeduction,
 ];
 
 /**
- * Books (Spec 3): ledger core (B1). Areas stay in their own folders
+ * Books (Spec 3): ledger core (B1) and tax engine (B2). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -68,6 +84,9 @@ export const BOOKS_ENTITIES = [
     LedgerController,
     JournalTemplatesController,
     RecurringJournalsController,
+    GstController,
+    TaxRatesController,
+    TdsController,
   ],
   providers: [
     OrgContext,
@@ -81,7 +100,18 @@ export const BOOKS_ENTITIES = [
     LedgerQueryService,
     RecurringService,
     RecurringScheduler,
+    TaxRatesService,
+    GstService,
+    TdsService,
   ],
-  exports: [JournalsService, AccountsService, PeriodsService, PostingService, LedgerQueryService],
+  exports: [
+    JournalsService,
+    AccountsService,
+    PeriodsService,
+    PostingService,
+    LedgerQueryService,
+    GstService,
+    TdsService,
+  ],
 })
 export class BooksModule {}
