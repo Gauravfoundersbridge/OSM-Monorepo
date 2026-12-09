@@ -401,6 +401,7 @@ services:
         required: false
     environment:
       API_BASE_URL: http://localhost:3002
+      ACCOUNTING_API_BASE_URL: http://localhost:3006
       AUTH_BASE_URL: http://localhost:3020
     ports: ['3000:8080']
     depends_on:

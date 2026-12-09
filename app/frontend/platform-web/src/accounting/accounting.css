@@ -1,0 +1,341 @@
+/* Accounting (Books) screens. Same palette as Orders; everything scoped under .accounting. */
+.accounting {
+  font-family: system-ui, sans-serif;
+  color: #1f2328;
+  font-size: 0.92rem;
+}
+main.accounting {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.accounting.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: calc(100vh - 40px);
+}
+.accounting .sidebar {
+  background: #f6f8fa;
+  border-right: 1px solid #d0d7de;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.accounting .sidebar nav {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+.accounting .sidebar h3 {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #57606a;
+  margin: 8px 8px 4px;
+}
+.accounting .sidebar a {
+  color: #1f2328;
+  text-decoration: none;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.accounting .sidebar a:hover {
+  background: #eaeef2;
+}
+.accounting .sidebar a.active {
+  background: #ddf4ff;
+  color: #0550ae;
+  font-weight: 600;
+}
+.accounting .sidebar .add-company {
+  font-size: 0.82rem;
+  color: #0969da;
+}
+.accounting .entity-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #57606a;
+}
+.accounting .content {
+  padding: 16px 24px;
+  min-width: 0;
+  max-width: 1200px;
+}
+.accounting h2 {
+  font-size: 1.02rem;
+  margin: 0 0 12px;
+}
+.accounting .card {
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: #fff;
+}
+.accounting .card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+.accounting .pad {
+  padding: 12px 16px 0;
+}
+.accounting .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.accounting .card.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.accounting .card.stat strong {
+  font-size: 1.4rem;
+}
+.accounting .card.attention {
+  border-color: #ff8182;
+}
+.accounting .group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 16px 4px;
+}
+.accounting .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.accounting .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.accounting label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: #57606a;
+  margin-bottom: 8px;
+}
+.accounting label.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.accounting input,
+.accounting select,
+.accounting textarea {
+  font: inherit;
+  color: #1f2328;
+  padding: 6px 8px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #fff;
+}
+.accounting input[type='checkbox'] {
+  padding: 0;
+}
+.accounting input:disabled {
+  background: #f6f8fa;
+  color: #57606a;
+}
+.accounting .pair {
+  display: flex;
+  gap: 6px;
+}
+.accounting .pair input {
+  width: 70px;
+}
+.accounting .pair select {
+  flex: 1;
+}
+.accounting .filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.accounting .filters input[type='search'] {
+  min-width: 240px;
+}
+.accounting .bulk {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+.accounting table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.accounting th,
+.accounting td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid #eaeef2;
+  vertical-align: top;
+}
+.accounting th {
+  color: #57606a;
+  font-weight: 600;
+  font-size: 0.82rem;
+  background: #f6f8fa;
+}
+.accounting .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.accounting .center {
+  text-align: center;
+}
+.accounting input.num {
+  width: 100%;
+}
+.accounting .lines td {
+  padding: 4px;
+}
+.accounting .lines select,
+.accounting .lines input {
+  width: 100%;
+}
+.accounting .total {
+  font-weight: 700;
+}
+.accounting .ok {
+  color: #116329;
+}
+.accounting .off {
+  color: #cf222e;
+  font-weight: 600;
+}
+.accounting .report .group-row td {
+  background: #f6f8fa;
+  font-weight: 600;
+}
+.accounting tr.grand td,
+.accounting tfoot .total {
+  font-weight: 700;
+  border-top: 2px solid #d0d7de;
+}
+.accounting tr.inactive td {
+  color: #8c959f;
+}
+.accounting .row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.accounting .row-actions > * {
+  margin-left: 6px;
+}
+.accounting .clip {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.accounting .small {
+  font-size: 0.8rem;
+}
+.accounting .muted {
+  color: #57606a;
+}
+.accounting .narration {
+  margin-top: 0;
+  font-size: 1rem;
+}
+.accounting .details dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.accounting .details dt {
+  color: #57606a;
+}
+.accounting .details dd {
+  margin: 0;
+}
+.accounting .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.accounting .notice {
+  background: #ddf4ff;
+  border: 1px solid #54aeff;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+.accounting .notice.warning {
+  background: #fff8c5;
+  border-color: #d4a72c;
+}
+.accounting .notice ul {
+  margin: 4px 0;
+}
+.accounting .table-wrap {
+  overflow-x: auto;
+}
+.accounting button,
+.accounting .button {
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid #d0d7de;
+  background: #f6f8fa;
+  color: #1f2328;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  white-space: nowrap;
+}
+.accounting .primary {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #fff;
+}
+.accounting .danger {
+  color: #cf222e;
+}
+.accounting button.link {
+  border: none;
+  background: none;
+  color: #0969da;
+  padding: 0;
+}
+.accounting button.icon {
+  padding: 2px 8px;
+}
+.accounting button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.accounting a {
+  color: #0969da;
+}
+@media (max-width: 760px) {
+  .accounting.layout {
+    grid-template-columns: 1fr;
+  }
+  .accounting .sidebar {
+    border-right: none;
+    border-bottom: 1px solid #d0d7de;
+  }
+  .accounting .content {
+    padding: 12px;
+  }
+}
