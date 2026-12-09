@@ -1,0 +1,79 @@
+# Books (Accounting) — working notes
+
+Running notes for the Books build: how it is put together, conventions, commands, gotchas. Plan and decisions: `README.md`. API and posting-rule format: `01-ledger-core.md`. Progress/handoff: `PROGRESS.md`.
+
+## Repo facts that matter
+
+- Monorepo, npm workspaces + Turborepo; Node 22 (`.nvmrc`); one root `package-lock.json`. Rules in root `CLAUDE.md` (one feature per reviewed commit, update `PROGRESS.md` every session, ask before new tools/deps or architecture changes).
+- Each backend is its own NestJS 10 service; TypeORM 0.3 + Postgres; class-validator DTOs; services talk over HTTP clients (`src/clients/`) and Bull. A module never reads another module's tables.
+- Tenant = `organisation_id`, sent as `x-organisation-id` header (until auth B-14). Actor = `x-user-id` header (else `system`).
+- Shared DB `oms`; Books uses schema `books` and migrations table `books_typeorm_migrations`.
+- Order-management (Gaurav) stores money as `numeric(12,2)` rupees; Books uses `bigint` paise — events into Books must carry paise.
+
+## Code map (`app/backend/accounting-service/src`)
+
+| Folder                  | What                                                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common/`               | `OrgContext` (transaction + `SET LOCAL app.organisation_id` for RLS), `OrganisationId`/`ActorId` decorators, paise money helpers, `BusinessRuleException` (422 with stable code) |
+| `database/`             | `data-source.ts` (TypeORM CLI), `migrations/1765267200000-CreateBooksLedgerCore.ts` (+ spec)                                                                                     |
+| `legal-entities/`       | Entity create = seed chart (116 accounts) + FY with 12 periods + `JV` series                                                                                                     |
+| `ledger/`               | Accounts, chart template, fiscal calendar, periods (open/soft_closed/locked), numbering (gapless, FOR UPDATE), journals (draft/post/reverse), pure journal rules                 |
+| `posting/`              | Pure template evaluator, rules (versioned), event inbox, exceptions, replay, simulate                                                                                            |
+| `reports/`              | Trial balance, general ledger                                                                                                                                                    |
+| `books/books.module.ts` | Wires everything; `BOOKS_ENTITIES` list                                                                                                                                          |
+
+Tests: `src/**/*.spec.ts` (unit, no DB); `test/books.int-spec.ts` (real Postgres, `BOOKS_IT_DATABASE_URL`, must be non-superuser).
+
+## Ledger rules (enforced in DB triggers too)
+
+- Posted journal must balance (base too), ≥2 lines, header totals match — deferred constraint trigger at commit.
+- Posted/reversed journals and lines are immutable; only posted → reversed (with `reversed_by_id`).
+- No posting into locked periods or outside period dates. Manual entries refused in soft-closed periods; automatic ones post with `is_late_posting`.
+- One event → one journal (unique `event_id`). Failures → `posting_exceptions` (never suspense); replay after fixing; locked period suggests the next open period's date.
+
+## Local setup (Windows, PowerShell)
+
+```powershell
+cd C:\Users\mishr\OneDrive\Documents\OSM-Monorepo
+nvm use 22            # or install Node 22.x; check: node -v
+npm ci                # installs ALL workspaces into root node_modules (fixes rimraf / typeorm not found)
+npm run build -w accounting-service
+npm test -w accounting-service
+```
+
+Database and migrations:
+
+```powershell
+copy infra\docker\.env.example infra\docker\.env      # set POSTGRES_PASSWORD
+docker compose -f infra/docker/docker-compose.yml up -d oms-postgres
+$env:POSTGRES_PASSWORD="<same password>"
+npm run migration:run -w accounting-service            # also migration:show / migration:revert
+copy app\backend\accounting-service\.env.example app\backend\accounting-service\.env   # set POSTGRES_PASSWORD, AUTH_DISABLED=true
+npm run start:dev -w accounting-service                # http://localhost:3006/books/entities
+```
+
+Integration tests need a throw-away DB and a **non-superuser** role (the Docker `oms` user is superuser, which bypasses RLS):
+
+```sql
+CREATE ROLE books_it LOGIN PASSWORD 'books_it';
+CREATE DATABASE oms_books_it OWNER books_it;
+```
+
+```powershell
+$env:BOOKS_IT_DATABASE_URL="postgres://books_it:books_it@localhost:5432/oms_books_it"
+npm run test:int -w accounting-service
+```
+
+## Gotchas
+
+- OneDrive folder: if `npm ci` is slow or fails with EPERM, pause OneDrive sync for the repo (node_modules is huge) or move the repo outside OneDrive.
+- Line endings: Windows git uses CRLF (`core.autocrlf=true`); files may show modified only by line endings — `git diff --ignore-cr-at-eol` to check.
+- VS Code "Cannot find module 'typeorm'" = dependencies not installed; after `npm ci` run "TypeScript: Restart TS Server".
+- `migration:run` reads env vars from the shell, not from `.env` (same as OMS).
+
+- `Cannot find module ...dist\main` on `start:dev`: stale TypeScript build cache. Fixed 2026-12-09 by keeping the build cache inside `dist` (`tsconfig.build.json` → `tsBuildInfoFile`), so `deleteOutDir` clears both. Other services still have the old setting.
+- `password authentication failed for user "oms"`: `infra/docker/.env`, the service `.env` and `$env:POSTGRES_PASSWORD` must all hold the same password, and Postgres only takes the password when its volume is first created — after changing it run `docker compose -f infra/docker/docker-compose.yml down -v` and `up -d` again (wipes local data).
+
+## Prompt to restart a session
+
+> I'm Satyam, building the Books (accounting) module of D2C OS in OSM-Monorepo (`app/backend/accounting-service`, branch `satyam-feat`). Read `CLAUDE.md`, `docs/accounting/PROGRESS.md`, `docs/accounting/NOTES.md`, `docs/accounting/README.md` and `docs/accounting/01-ledger-core.md`, then continue with the next step in PROGRESS.md. Specs 0–4 PDFs attached.

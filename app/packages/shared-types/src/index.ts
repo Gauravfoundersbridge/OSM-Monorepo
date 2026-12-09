@@ -18,3 +18,21 @@ export type ServiceName =
   | 'notification-service'
   | 'cron-scheduler'
   | 'log-tracer';
+
+/**
+ * Domain event envelope shared by every module (Spec 0 §8). Accounting posts journals from
+ * these (`POST /books/posting/events`); step 3 interlinking sends the same shape over Bull.
+ * Money inside `data` is always whole paise.
+ */
+export interface DomainEvent<TData = Record<string, unknown>> {
+  id: string;
+  /** `<module>.<entity>.<past-tense verb>`, e.g. `oms.order.invoiced`. */
+  type: string;
+  version?: number;
+  organisation_id?: string;
+  /** Legal entity whose books the event affects. */
+  entity_id: string;
+  occurred_at: string;
+  aggregate?: { kind: string; id: string };
+  data: TData;
+}

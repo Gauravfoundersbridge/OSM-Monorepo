@@ -19,7 +19,11 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "prettier:write": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "prettier:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
-    "clean": "rimraf dist coverage .turbo .tsbuildinfo"
+    "clean": "rimraf dist coverage .turbo .tsbuildinfo",
+    "test:int": "jest --config ./test/jest-int.json --runInBand",
+    "migration:run": "typeorm migration:run -d dist/database/data-source.js",
+    "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
+    "migration:show": "typeorm migration:show -d dist/database/data-source.js"
   },
   "dependencies": {
     "@nestjs/axios": "^3.1.3",

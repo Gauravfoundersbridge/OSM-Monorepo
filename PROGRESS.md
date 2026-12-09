@@ -7,6 +7,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
 - **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
 - **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
+`- **Accounting (Books, Satyam, `satyam-feat`):** ledger core built (B0 + B1, 2026-12-09) — see `docs/accounting/`. Next: B2 tax engine.
 - **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
 
 ## Project tracker (source of truth for tasks, owners, dates)
@@ -70,6 +71,17 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P6** (PR #3, merged): orders API in order-management-service — `POST /orders`, `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`; tenant from `x-organisation-id` header until B-14; validation errors return `errors[]`. See the service README.
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
+
+### 2026-12-09 — Satyam: Accounting (Books) B0 + B1, ledger core
+
+- Client sent the full build specs (Spec 0 Platform Foundation, Spec 1 OMS, Spec 2 WMS, Spec 3 Books, Spec 4 Recon). Satyam owns Spec 3 (Books). Plan, phases B0–B8 and decisions (ADR-B001…B007) in `docs/accounting/README.md`.
+- `satyam-feat` was behind `main`; fast-forwarded to `development` (`2bdcdbc`) before starting.
+- **B0** in `accounting-service`: schema `books` (own migrations table `books_typeorm_migrations`), forced row-level security on every table keyed by `app.organisation_id` (`OrgContext` sets it per transaction), tenant from `x-organisation-id` like OMS, money as `bigint` paise, gapless numbering, Books-local legal entities.
+- **B1** ledger core: D2C chart template (116 accounts incl. all control accounts), journals (draft → posted → reversed) with database-enforced balance/immutability/locked periods, fiscal years and periods with soft close/lock/reopen, posting engine (versioned rules, exceptions, replay, simulation, `*.reversed`), trial balance and general ledger. API and rule format: `docs/accounting/01-ledger-core.md`.
+- `@oms/shared-types`: added the `DomainEvent` envelope. `accounting-service` exception filter now returns validation `errors[]` (same as OMS).
+- Verified: build, typecheck, lint, prettier, all workspace tests (30 Books unit tests); migration up → down → up on Postgres 16; 18 integration scenarios (`npm run test:int -w accounting-service`, needs `BOOKS_IT_DATABASE_URL` and a non-superuser role) incl. RLS isolation, concurrent numbering and trigger guards; service boots and answers `/books/*`.
+- Open (see docs/accounting/README.md): GSP and AA provider choice; approval for Playwright/ExcelJS/CSV parser before B3; permissions once auth issues tokens.
+- Next: B2 tax engine (GST, TDS, TCS) with GST registrations, then B3 sales documents. Screens for `/accounting` after the B2 backend.
 
 ### Next session — start here
 

@@ -27,7 +27,17 @@ Scope to confirm with client before building; customisations come in step 2.
 ## Step 1 — other modules (after Order Management)
 
 - [ ] Warehouse Management (Unicommerce-style): catalog/SKUs, inventory by location, GRN, pick/pack/dispatch
-- [ ] Accounting (Zoho Books-style): chart of accounts, invoices, bills, payments, GST, ledgers, reports
+- [ ] Accounting (Zoho Books-style, Spec 3; plan in `docs/accounting/README.md`, owner Satyam)
+  - [x] B0 foundation: `books` schema, RLS, paise money, numbering, legal entities
+  - [x] B1 ledger core: chart of accounts, journals, periods and locks, posting engine, trial balance, general ledger
+  - [ ] B2 tax engine: GST, TDS, TCS, GST registrations
+  - [ ] B3 sales: contacts, items, invoices, credit notes, payments received, statements, PDFs
+  - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox
+  - [ ] B5 banking: statement import, rules, matching, reconciliation
+  - [ ] B6 GST outputs: e-invoice, e-way bill, GSTR-1/3B, 2B reconciliation, TDS returns data
+  - [ ] B7 automatic postings from OMS/WMS/Recon events, control tie-outs, period close, opening balances, Tally
+  - [ ] B8 report catalogue, auditor pack, acceptance scenarios, performance
+  - [ ] Accounting screens in `platform-web` `/accounting`
 - [ ] Reconciliation portal: waiting for client reference
 - [ ] Analytics & Intelligence: base reporting skeleton (full build is step 5)
 
