@@ -18,9 +18,31 @@ async function bootstrap(): Promise<void> {
   if (config.apiDocumentation) {
     const options = new DocumentBuilder()
       .setTitle(`${config.serviceName} API`)
+      .setDescription(
+        'Books (accounting). Every /books endpoint needs the x-organisation-id header (tenant, until login lands); ' +
+          'x-user-id is recorded as the actor. Money is in paise (whole numbers). Docs: docs/accounting/.',
+      )
       .setVersion('0.1.0')
+      .addGlobalParameters(
+        {
+          name: 'x-organisation-id',
+          in: 'header',
+          required: false,
+          description: 'Tenant (organisation) UUID; required by /books endpoints',
+          schema: { type: 'string', example: '00000000-0000-4000-8000-000000000001' },
+        },
+        {
+          name: 'x-user-id',
+          in: 'header',
+          required: false,
+          description: 'Acting user, recorded on postings (default: system)',
+          schema: { type: 'string', example: 'satyam' },
+        },
+      )
       .build();
-    SwaggerModule.setup('api-docs', app, SwaggerModule.createDocument(app, options));
+    SwaggerModule.setup('api-docs', app, SwaggerModule.createDocument(app, options), {
+      swaggerOptions: { persistAuthorization: true, docExpansion: 'none', tagsSorter: 'alpha' },
+    });
   }
   await app.listen(config.port, '0.0.0.0');
 }

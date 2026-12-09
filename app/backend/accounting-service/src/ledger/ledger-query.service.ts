@@ -1,42 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Type } from 'class-transformer';
-import {
-  IsDateString,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
 import { EntityManager } from 'typeorm';
 import { toPaise } from '../common/money';
 import { OrgContext } from '../common/org-context.service';
 import { LegalEntity } from '../legal-entities/legal-entity.entity';
 import { AccountsService } from './accounts.service';
+import { BalanceQuery, OpenItemsQuery } from './dto/ledger-query.dto';
+export { BalanceQuery, OpenItemsQuery };
 import { Account } from './entities/account.entity';
 import { ACCOUNT_GROUP } from './entities/ledger.enums';
 import { fiscalYearFor } from './fiscal-calendar';
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export class BalanceQuery {
-  @IsUUID() entityId!: string;
-  /** Account id, code or system key (`marketplace_receivable.amazon`). */
-  @IsString() @MaxLength(64) account!: string;
-  @IsOptional() @IsDateString({ strict: true }) @Matches(DATE) asOf?: string;
-  @IsOptional() @IsIn(['true', 'false']) includeSubAccounts?: 'true' | 'false';
-}
-
-export class OpenItemsQuery extends BalanceQuery {
-  @IsOptional() @IsString() @MaxLength(32) subLedgerKind?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500) pageSize = 100;
-}
 
 export interface AccountBalance {
   accountId: string;

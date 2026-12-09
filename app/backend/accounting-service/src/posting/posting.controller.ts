@@ -1,3 +1,4 @@
+import { ApiTags } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -24,6 +25,7 @@ import {
 import { PostingException, PostingRule } from './posting.entities';
 import { ExceptionPage, IngestResult, PostingService, SimulationResult } from './posting.service';
 
+@ApiTags('Books · Automatic posting')
 @Controller('books/posting')
 export class PostingController {
   constructor(private readonly posting: PostingService) {}

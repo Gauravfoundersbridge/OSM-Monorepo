@@ -1,3 +1,4 @@
+import { ApiTags } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -26,6 +27,7 @@ import {
 import { JournalTemplate, RecurringProfile } from './recurring.entities';
 import { RecurringProfileView, RecurringService, RunSummary } from './recurring.service';
 
+@ApiTags('Books · Journal templates')
 @Controller('books/journal-templates')
 export class JournalTemplatesController {
   constructor(private readonly recurring: RecurringService) {}
@@ -82,6 +84,7 @@ export class JournalTemplatesController {
   }
 }
 
+@ApiTags('Books · Recurring journals')
 @Controller('books/recurring-journals')
 export class RecurringJournalsController {
   constructor(private readonly recurring: RecurringService) {}

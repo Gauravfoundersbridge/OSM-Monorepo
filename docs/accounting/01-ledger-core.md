@@ -26,6 +26,8 @@ Spec 3 §4 (ledger core), §9 (posting engine), §10 (data model), §16 (trial b
 
 ## API (all need `x-organisation-id`; `x-user-id` is recorded as the actor until auth lands)
 
+Interactive docs: `http://localhost:3006/api-docs` when `API_DOCUMENTATION=true`.
+
 | Method and path                                                                               | Purpose                                                             |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `POST /books/entities`, `GET /books/entities`, `GET /books/entities/:id`                      | Legal entities (create seeds chart, FY, numbering)                  |

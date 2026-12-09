@@ -1,3 +1,4 @@
+import { ApiTags } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -11,10 +12,15 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { IsDateString, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { ActorId, OrganisationId } from '../common/organisation-id.decorator';
 import { AccountsService } from './accounts.service';
 import { CreateAccountDto, ListAccountsQuery, UpdateAccountDto } from './dto/account.dto';
+import {
+  CreateFiscalYearDto,
+  EntityQuery,
+  PeriodActionDto,
+  ReopenPeriodDto,
+} from './dto/period.dto';
 import {
   BulkJournalIdsDto,
   CloneJournalDto,
@@ -36,27 +42,9 @@ import {
 } from './ledger-query.service';
 import { ACCOUNT_TYPE_LABEL, ACCOUNT_GROUP, AccountType } from './entities/ledger.enums';
 
-class EntityQuery {
-  @IsUUID() entityId!: string;
-  @IsOptional() @IsUUID() fiscalYearId?: string;
-}
-
-class CreateFiscalYearDto {
-  @IsUUID() entityId!: string;
-  /** Any date inside the fiscal year to create. */
-  @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) containing!: string;
-}
-
-class PeriodActionDto {
-  @IsOptional() @IsString() @MaxLength(500) reason?: string;
-}
-
-class ReopenPeriodDto {
-  @IsString() @MaxLength(500) reason!: string;
-}
-
 export type AccountRow = Account & { balancePaise?: number };
 
+@ApiTags('Books · Chart of accounts')
 @Controller('books/accounts')
 export class AccountsController {
   constructor(
@@ -105,6 +93,7 @@ export class AccountsController {
   }
 }
 
+@ApiTags('Books · Fiscal years and periods')
 @Controller('books')
 export class PeriodsController {
   constructor(private readonly periods: PeriodsService) {}
@@ -161,6 +150,7 @@ export class PeriodsController {
   }
 }
 
+@ApiTags('Books · Manual journals')
 @Controller('books/journals')
 export class JournalsController {
   constructor(private readonly journals: JournalsService) {}
@@ -252,6 +242,7 @@ export class JournalsController {
 }
 
 /** Spec 3 LedgerQuery over HTTP, for other modules and screens. */
+@ApiTags('Books · Ledger lookups')
 @Controller('books/ledger')
 export class LedgerController {
   constructor(private readonly ledger: LedgerQueryService) {}

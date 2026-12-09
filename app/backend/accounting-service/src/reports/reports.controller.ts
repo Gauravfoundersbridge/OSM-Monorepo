@@ -1,3 +1,4 @@
+import { ApiTags } from '@nestjs/swagger';
 import { Controller, Get, Query } from '@nestjs/common';
 import { OrganisationId } from '../common/organisation-id.decorator';
 import {
@@ -8,6 +9,7 @@ import {
   TrialBalanceQuery,
 } from './reports.service';
 
+@ApiTags('Books · Reports')
 @Controller('books/reports')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
