@@ -42,6 +42,25 @@ Design note: `03-phase-1-foundation-and-order-spine.md`.
 - [x] P1-18 Every module screen in the web app with spec layout (§3, §6–§8)
 - [x] P1-19 Order edits: header, lines, shipping address; exceptions queue (§5.2, §11)
 
+## Phase 2 tasks
+
+Design note: `04-phase-2-couriers-rates-serviceability.md`. Started and built 10 Dec 2026.
+
+Verified: backend 268 unit tests, oms-domain 280 (11 hand-computed rate cases), web 54; typecheck, lint clean; 2 migrations up → down → up; demo seed `npm run seed:couriers -w order-management-service` (Delhivery, Bluedart Air, Xpressbees, Shiprocket → Ekart; 4 active rate cards; 740 coverage rows; 1 block + 1 prefer override); live quote Delhi→Mumbai 1.2 kg COD ₹1,500 on Delhivery = ₹211.79, equal to the hand calculation (freight ₹129 + fuel ₹15.48 + COD ₹35 + GST ₹32.31); tenant leak check 24 endpoints, 0 leaks.
+
+Phase 2 gaps left open: CSV only (xlsx approval); no live courier API test / serviceability sync until P3 (Delhivery) and P8; aggregator child accounts need their own pickup-location registration (seed registers only direct accounts); rate grid edits base + additional step only (extra middle slabs via CSV); serviceability coverage report ignores overrides; COD checkbox alignment on the serviceability lookup.
+
+- [x] P2-01 Design note: tables, calculation rules, APIs, acceptance (§8.4–8.6, §9, §10, §11)
+- [x] P2-02 Zone engine: standard scheme A–E, custom zone rules, pincode-prefix fallback (§8.5)
+- [x] P2-03 Rate calculator: volumetric/chargeable weight, slabs, COD fee, fuel, GST, RTO, reverse; hand-computed tests (§8.5, §10, §16 #12)
+- [x] P2-04 Courier provider catalogue + courier accounts: modes, services, encrypted credentials, test, pickup location registration (§8.4)
+- [x] P2-05 Rate cards: versioned, slabs + zone rules, activate/clone, CSV import (§8.5) — Excel needs approval
+- [x] P2-06 `POST /v1/shipping/rates` comparing every serviceable courier (§8.5, §11)
+- [x] P2-07 Serviceability: coverage per account/mode, CSV import, lookup, overrides (block/prefer), coverage report (§8.6)
+- [x] P2-08 Web: courier accounts + add wizard, rate cards + grid + calculator, serviceability lookup/overrides/coverage, courier options on order record
+- [x] P2-09 Demo data: courier accounts, realistic rate cards, serviceability for seeded pincodes
+- [x] P2-10 Tests: calculator acceptance, single active card, overrides, tenant leak for new endpoints
+
 Later phases' tasks: see the live tracker sheet (https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU) and the phase plan doc (https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL).
 
 ## Phase 1 notes (10 Dec 2026)

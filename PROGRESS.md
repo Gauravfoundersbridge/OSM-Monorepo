@@ -101,9 +101,14 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - 7 new migrations (`1765370000000` … `1765370600000`) verified up → down → up. Seeds: `seed:master`, `backfill:customers`, `seed:lifecycle`. Tenant leak check: `check:tenant-leak` (0 leaks).
 - Checks: backend 201 tests, oms-domain 209, web 42; typecheck, lint, prettier clean. Details and open gaps: `docs/order-management/TRACKER.md` "Phase 1 notes", `GAURAV_PROGRESS.md`.
 
+### 2026-12-10 (evening) — Phase 2 started (Gaurav)
+
+- Phase 2 = couriers, rate cards, serviceability (spec §8.4–8.6). Design note `docs/order-management/04-phase-2-couriers-rates-serviceability.md`; tasks P2-01…P2-10 in `docs/order-management/TRACKER.md`.
+- **Built and committed locally the same evening (10/10):** zone engine + rate calculator in `@oms/oms-domain`, courier accounts (encrypted credentials, aggregators), versioned rate cards with CSV import, `POST /v1/shipping/rates`, serviceability with overrides and coverage report, web courier accounts / rate cards / rate calculator / serviceability screens, courier options on the order record. Migrations `1765380000000`, `1765380100000`. Demo: `npm run seed:couriers -w order-management-service`. New env: `COURIER_CREDENTIALS_KEY` (required in production).
+
 ### Next session — start here
 
 1. Start: `brew services start postgresql@18 redis`, then `npm run start:dev -w order-management-service` + `npm run dev -w platform-web`. Web http://localhost:3000. New DB? run `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle` (all `-w order-management-service`).
 2. Phase 1 is committed locally on `gaurav-feat`, not pushed (client demo hold). Push / PR decision pending.
-3. Next: Phase 2 — couriers, rate cards, serviceability (§8.4–8.6). Tracker: `docs/order-management/TRACKER.md`.
+3. Next: Phase 3 — shipping core and Delhivery (§6.2–6.4, §13): shipments, AWB, labels, pickups, manifests. Tracker: `docs/order-management/TRACKER.md`. New DB also needs `seed:couriers`.
 4. Decisions needed: xlsx library approval; India Post pincode master source; production `CUSTOMER_HASH_PEPPER`.

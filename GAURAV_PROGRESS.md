@@ -2,7 +2,7 @@
 
 Personal work log for Gaurav Shukla. Task IDs match the live tracker (https://claude.ai/artifact/4YnzG8Fbf2KzbbWazCCLb8). Team-wide status stays in `PROGRESS.md`.
 
-Last updated: 2026-12-10 (Phase 1 push) · **Status: Phase 1 built (19/19) and committed locally, not pushed; next Phase 2** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
+Last updated: 2026-12-10 (Phase 1 push) · **Status: Phase 1 built (19/19) and committed locally, not pushed · Phase 2 (couriers, rate cards, serviceability) built 10 Dec (10/10), committed locally · next Phase 3** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
 
 ## ClickPost parity — core modules vs. what we have (checked 10 Dec 2026)
 
@@ -13,9 +13,9 @@ Source: spec §1 parity checklist (Build Spec 1 p.1–3) + ClickPost's public pr
 | 1   | Order intake: one list, manual / CSV / API orders           | §5, §9        | P1         | ✅ create, list, cancel, CSV import, stats · ✅ status tabs + counts, bulk actions, saved views, import v2 with mapping |
 | 2   | Order status machine + timeline + audit                     | §4, §9, §12   | P1         | ✅ 12-state machine, history + outbox (P1-03) · ✅ timeline, notes, tags, holds, edits, event dispatcher                |
 | 3   | Master data: pickup locations, SKUs, pincodes, customers    | §7.5, §9, §13 | P1         | ✅ locations, SKUs, pincode master (169 seeded), customers with masked PII                                              |
-| 4   | Courier integrations (Delhivery, Bluedart, Xpressbees…)     | §8.4, §13     | P2, P3, P8 | 🖥️ couriers screen · ⬜ connectors                                                                                      |
-| 5   | Rate cards + rate calculator                                | §8.5          | P2         | 🖥️ screen · ⬜ backend                                                                                                  |
-| 6   | Serviceability by pincode / payment mode / weight           | §8.6          | P2         | 🖥️ screen · ⬜ backend (pincode master arrives in P1-09)                                                                |
+| 4   | Courier integrations (Delhivery, Bluedart, Xpressbees…)     | §8.4, §13     | P2, P3, P8 | ✅ courier accounts, encrypted credentials, aggregators + sub-couriers · ⬜ live connectors (P3 Delhivery, P8 rest)     |
+| 5   | Rate cards + rate calculator                                | §8.5          | P2         | ✅ versioned rate cards, slab grid, CSV import, rate calculator (hand-verified)                                         |
+| 6   | Serviceability by pincode / payment mode / weight           | §8.6          | P2         | ✅ coverage per courier/mode, CSV import, lookup, block/prefer overrides, coverage report                               |
 | 7   | Courier allocation rules engine (cost, SLA, performance)    | §6.1, §8.7    | P5         | 🖥️ screen · ⬜ backend                                                                                                  |
 | 8   | Shipment creation: AWB, label, pickup, manifest             | §6.2–6.4      | P3         | 🖥️ screens · ⬜ backend (shipment status machine with ClickPost codes ✅ in `@oms/oms-domain`)                          |
 | 9   | Unified tracking + branded tracking page + notifications    | §6.5          | P4         | 🖥️ screen · ⬜ backend                                                                                                  |
@@ -27,7 +27,7 @@ Source: spec §1 parity checklist (Build Spec 1 p.1–3) + ClickPost's public pr
 | 15  | Analytics: courier performance, ops dashboard, reports      | §7.6, §15     | P10        | ✅ basic orders dashboard · ⬜ courier performance, reports                                                             |
 | 16  | Channels (Shopify, Amazon, Flipkart…) + inventory sync      | §8.1–8.3, §13 | P10        | 🖥️ screens · ⬜ connectors                                                                                              |
 
-**Coverage today (end of 10 Dec):** 3 of 16 modules have working backend + screens (order intake, status spine, master data/customers); 11 are screens with sample data only; analytics has the basic dashboard. Phase 1 is the base the remaining 11 build on: tables, status machines, events, list helper.
+**Coverage today (end of 10 Dec, after Phase 2):** 6 of 16 ClickPost modules have working backend + screens (order intake, status spine, master data/customers, courier accounts, rate cards + calculator, serviceability); 9 are screens with sample data only; analytics has the basic dashboard. Replica effort done ≈ 37% (P1 20 + P2 11 of 83.5 estimated days).
 
 > **9 Dec update:** the M0–M13 milestones below were replaced by a **10-phase plan** that covers the whole spec (P1–P8 = ClickPost replica, P9–P10 = rest). Live phase/task tracker: `docs/order-management/TRACKER.md` · sheet https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU · phase plan doc https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL. Sections 0–7 stay as background.
 
@@ -287,6 +287,13 @@ Not committed yet (about 50 files). Suggested commits: startup fix · oms-domain
 Demo data: `npm run seed:lifecycle -w order-management-service` moves demo orders through confirm / hold / cancel / notes / exceptions via the real API (now 32 received, 26 confirmed, 14 on hold, 20 cancelled, 7 exceptions).
 Found and fixed during live testing: Shopify "Payment Method = Shopify Payments" was rejected by import v2; now read as prepaid.
 Open items and spec gaps: see "Phase 1 notes" in `docs/order-management/TRACKER.md`.
+
+### Phase 2 — couriers, rate cards, serviceability (started 10 Dec)
+
+Design note `docs/order-management/04-phase-2-couriers-rates-serviceability.md` (P2-01 done); tasks P2-01…P2-10 in `TRACKER.md`. Built in parallel: zone engine + rate calculator in `@oms/oms-domain` (P2-02/03), courier accounts with encrypted credentials + rate cards + `/v1/shipping/rates` (P2-04/05/06), serviceability with overrides and coverage (P2-07), web courier screens + calculator + courier options on the order record (P2-08), demo couriers seed (P2-09).
+Also fixed the Phase 1 gap: orders list now returns `lineCount` / `unitCount` (Items column).
+
+**Phase 2 result (10 Dec):** all 10 tasks built and verified — see "Phase 2 tasks" in `TRACKER.md` for checks and open gaps. Try it: Courier accounts, Rate cards, Rate calculator, Serviceability in the sidebar; "Courier options" on any order. Live quote check: Delhi→Mumbai 1.2 kg COD ₹1,500 on Delhivery = ₹211.79, same as by hand. Fixed during integration: aggregator parent (Shiprocket) was quoted with "no coverage" (now only its child couriers quote); service now refuses to start in production without `COURIER_CREDENTIALS_KEY`.
 
 ### Start here next session
 
