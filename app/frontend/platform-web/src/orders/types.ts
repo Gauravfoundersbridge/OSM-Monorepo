@@ -1,37 +1,64 @@
+/** Order statuses (Build Spec 1 §4; mirrors @oms/oms-domain). */
 export type OrderStatus =
-  | 'new'
+  | 'received'
+  | 'pending_confirmation'
+  | 'confirmed'
   | 'on_hold'
-  | 'ready_to_ship'
-  | 'courier_assigned'
-  | 'pickup_scheduled'
+  | 'allocated'
+  | 'packed'
   | 'shipped'
-  | 'partially_delivered'
   | 'delivered'
   | 'rto'
+  | 'returned'
+  | 'completed'
   | 'cancelled';
 
-export type PaymentMode = 'prepaid' | 'cod';
+export type PaymentMode = 'cod' | 'prepaid' | 'credit' | 'partial';
+export type PaymentStatus = 'pending' | 'paid' | 'partially_paid' | 'refunded';
+export type LineStatus =
+  'open' | 'allocated' | 'packed' | 'shipped' | 'delivered' | 'cancelled' | 'returned';
 
+/** Statuses the order status machine lets an order be cancelled from (packed needs a WMS unpack). */
 export const CANCELLABLE_STATUSES: OrderStatus[] = [
-  'new',
+  'received',
+  'pending_confirmation',
+  'confirmed',
   'on_hold',
-  'ready_to_ship',
-  'courier_assigned',
-  'pickup_scheduled',
+  'allocated',
 ];
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
-  new: 'New',
+  received: 'Received',
+  pending_confirmation: 'Pending confirmation',
+  confirmed: 'Confirmed',
   on_hold: 'On hold',
-  ready_to_ship: 'Ready to ship',
-  courier_assigned: 'Courier assigned',
-  pickup_scheduled: 'Pickup scheduled',
+  allocated: 'Allocated',
+  packed: 'Packed',
   shipped: 'Shipped',
-  partially_delivered: 'Partially delivered',
   delivered: 'Delivered',
   rto: 'RTO',
+  returned: 'Returned',
+  completed: 'Completed',
   cancelled: 'Cancelled',
 };
+
+export const PAYMENT_LABELS: Record<PaymentMode, string> = {
+  cod: 'COD',
+  prepaid: 'Prepaid',
+  credit: 'Credit',
+  partial: 'Partial',
+};
+
+export const CANCEL_REASONS = [
+  ['customer_request', 'Customer asked to cancel'],
+  ['duplicate', 'Duplicate order'],
+  ['address_unserviceable', 'Address not serviceable'],
+  ['payment_failed', 'Payment failed'],
+  ['out_of_stock', 'Out of stock'],
+  ['fraud_suspected', 'Fraud suspected'],
+  ['other', 'Other'],
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number][0];
 
 export interface Address {
   line1: string;
@@ -69,40 +96,58 @@ export interface CreateOrderInput {
 
 export interface OrderLine {
   id: string;
-  lineNumber: number;
+  lineNo: number;
   sku: string;
-  name: string;
+  titleSnapshot: string;
   hsnCode: string | null;
-  quantity: number;
-  unitPrice: string;
-  discountAmount: string;
+  status: LineStatus;
+  qtyOrdered: number;
+  qtyCancelled: number;
+  qtyShipped: number;
+  qtyDelivered: number;
+  qtyReturned: number;
+  unitPricePaise: number;
+  discountPaise: number;
   taxRate: string;
-  taxAmount: string;
-  lineTotal: string;
+  taxPaise: number;
+  lineTotalPaise: number;
 }
 
+/** Order as the API returns it; money in paise (₹1 = 100). */
 export interface Order {
   id: string;
-  orderNumber: string;
+  orderNo: string;
   channel: string;
   channelOrderId: string | null;
+  source: string;
   status: OrderStatus;
+  orderDate: string;
   paymentMode: PaymentMode;
+  paymentStatus: PaymentStatus;
   currency: string;
-  subtotalAmount: string;
-  shippingAmount: string;
-  discountAmount: string;
-  taxAmount: string;
-  totalAmount: string;
-  codAmount: string;
+  subtotalPaise: number;
+  discountPaise: number;
+  shippingChargedPaise: number;
+  codChargePaise: number;
+  giftwrapPaise: number;
+  taxPaise: number;
+  totalPaise: number;
+  paidPaise: number;
+  codToCollectPaise: number;
   customerName: string;
   customerPhone: string;
   customerEmail: string | null;
   shippingAddress: Address;
-  orderedAt: string;
+  priority: boolean;
+  isB2b: boolean;
+  isGift: boolean;
+  tags: string[];
+  exceptions: string[];
   cancelledAt: string | null;
-  cancellationReason: string | null;
+  cancelReasonCode: string | null;
+  cancelNote: string | null;
   notes: string | null;
+  version: number;
   lines?: OrderLine[];
 }
 
@@ -117,17 +162,17 @@ export interface OrderStats {
   totalOrders: number;
   byStatus: Partial<Record<OrderStatus, number>>;
   byPaymentMode: Partial<Record<PaymentMode, number>>;
-  bookedValue: string;
-  codPendingValue: string;
-  averageOrderValue: string;
+  bookedPaise: number;
+  codPendingPaise: number;
+  averageOrderPaise: number;
   ordersToday: number;
-  daily: { date: string; orders: number; value: string }[];
+  daily: { date: string; orders: number; valuePaise: number }[];
 }
 
 export type ImportOutcome = 'created' | 'duplicate' | 'failed';
 
 export interface ImportedOrderResult {
-  orderNumber: string;
+  orderNo: string;
   lines: number[];
   outcome: ImportOutcome;
   orderId?: string;

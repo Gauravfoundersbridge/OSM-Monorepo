@@ -1,21 +1,85 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { DashboardIcon, ListIcon, MenuIcon, PlusIcon, PulseIcon, UploadIcon } from './icons';
+import { SCREENS } from '../oms/screens';
+import {
+  AlertIcon,
+  ChartIcon,
+  DashboardIcon,
+  GearIcon,
+  ListIcon,
+  MenuIcon,
+  PlugIcon,
+  PlusIcon,
+  PulseIcon,
+  ReturnIcon,
+  RouteIcon,
+  RupeeIcon,
+  TruckIcon,
+  UploadIcon,
+  UsersIcon,
+} from './icons';
 
-/** Only shipped features appear here; modules are added as they are built. */
-const NAV = [
+type NavItem = { to: string; label: string; icon: () => JSX.Element; end: boolean };
+
+/** Full OMS module map (Build Spec 1 §3). Screens fill with data phase by phase. */
+const NAV: { label: string; items: NavItem[] }[] = [
   {
-    label: 'Order Management',
+    label: 'Orders',
     items: [
       { to: '/orders', label: 'Dashboard', icon: DashboardIcon, end: true },
       { to: '/orders/all', label: 'All orders', icon: ListIcon, end: false },
       { to: '/orders/new', label: 'Create order', icon: PlusIcon, end: true },
-      { to: '/orders/import', label: 'Import CSV', icon: UploadIcon, end: true },
+      { to: '/orders/import', label: 'Bulk import', icon: UploadIcon, end: true },
     ],
   },
   {
-    label: 'Platform',
-    items: [{ to: '/system-health', label: 'System health', icon: PulseIcon, end: true }],
+    label: 'Shipping',
+    items: [
+      { to: '/orders/shipments', label: 'Shipments', icon: TruckIcon, end: true },
+      { to: '/orders/shipments/manifests', label: 'Manifests', icon: ListIcon, end: true },
+      { to: '/orders/shipments/pickups', label: 'Pickups', icon: TruckIcon, end: true },
+    ],
+  },
+  {
+    label: 'After delivery',
+    items: [
+      { to: '/orders/ndr', label: 'NDR', icon: AlertIcon, end: true },
+      { to: '/orders/returns', label: 'Returns', icon: ReturnIcon, end: true },
+      { to: '/orders/returns/rto', label: 'RTO', icon: ReturnIcon, end: true },
+      { to: '/orders/refunds', label: 'Refunds', icon: RupeeIcon, end: true },
+      { to: '/orders/customers', label: 'Customers', icon: UsersIcon, end: true },
+    ],
+  },
+  {
+    label: 'Couriers',
+    items: [
+      { to: '/orders/couriers', label: 'Courier accounts', icon: TruckIcon, end: true },
+      { to: '/orders/couriers/rate-cards', label: 'Rate cards', icon: RupeeIcon, end: true },
+      {
+        to: '/orders/couriers/serviceability',
+        label: 'Serviceability',
+        icon: RouteIcon,
+        end: true,
+      },
+      { to: '/orders/couriers/rules', label: 'Allocation rules', icon: RouteIcon, end: true },
+      { to: '/orders/couriers/performance', label: 'Performance', icon: ChartIcon, end: true },
+    ],
+  },
+  {
+    label: 'Channels',
+    items: [
+      { to: '/orders/channels', label: 'Connections', icon: PlugIcon, end: true },
+      { to: '/orders/channels/listings', label: 'Listings', icon: ListIcon, end: true },
+      { to: '/orders/channels/inventory', label: 'Inventory sync', icon: RouteIcon, end: true },
+    ],
+  },
+  {
+    label: 'Admin',
+    items: [
+      { to: '/orders/reports', label: 'Reports', icon: ChartIcon, end: true },
+      { to: '/orders/settings', label: 'Order settings', icon: GearIcon, end: true },
+      { to: '/system-health', label: 'System health', icon: PulseIcon, end: true },
+    ],
   },
 ];
 
@@ -23,7 +87,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/orders\/?$/, 'Dashboard'],
   [/^\/orders\/all/, 'All orders'],
   [/^\/orders\/new/, 'Create order'],
-  [/^\/orders\/import/, 'Import CSV'],
+  [/^\/orders\/import/, 'Bulk import'],
+  ...SCREENS.map((s): [RegExp, string] => [new RegExp(`^/orders/${s.path}/?$`), s.title]),
   [/^\/orders\/[^/]+/, 'Order details'],
   [/^\/system-health/, 'System health'],
 ];

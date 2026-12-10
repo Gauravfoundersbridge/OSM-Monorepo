@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorList } from '../components/ErrorList';
 import { StatusBadge } from '../components/StatusBadge';
 import { errorMessages, listOrders } from './api';
-import { formatInr } from './totals';
-import { OrderPage, OrderStatus, PaymentMode, STATUS_LABELS } from './types';
+import { formatPaise } from './totals';
+import { OrderPage, OrderStatus, PAYMENT_LABELS, PaymentMode, STATUS_LABELS } from './types';
 
 const PAGE_SIZE = 20;
 
@@ -146,7 +146,7 @@ export function OrdersListPage(): JSX.Element {
                   <tr key={order.id}>
                     <td>
                       <Link className="mono" to={`/orders/${order.id}`}>
-                        {order.orderNumber}
+                        {order.orderNo}
                       </Link>
                     </td>
                     <td className="muted">{order.channel.toUpperCase()}</td>
@@ -156,17 +156,17 @@ export function OrdersListPage(): JSX.Element {
                       {order.shippingAddress.city} · {order.shippingAddress.pincode}
                     </td>
                     <td className="muted">
-                      {new Date(order.orderedAt).toLocaleDateString('en-IN', {
+                      {new Date(order.orderDate).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                       })}
                     </td>
-                    <td>{order.paymentMode === 'cod' ? 'COD' : 'Prepaid'}</td>
+                    <td>{PAYMENT_LABELS[order.paymentMode]}</td>
                     <td>
                       <StatusBadge status={order.status} />
                     </td>
-                    <td className="num">{formatInr(order.totalAmount)}</td>
+                    <td className="num">{formatPaise(order.totalPaise)}</td>
                   </tr>
                 ))}
               </tbody>

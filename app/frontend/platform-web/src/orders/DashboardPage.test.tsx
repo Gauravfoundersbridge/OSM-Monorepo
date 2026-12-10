@@ -15,22 +15,22 @@ describe('DashboardPage', () => {
   it('shows live KPIs, status breakdown and recent orders', async () => {
     vi.mocked(api.getOrderStats).mockResolvedValue({
       totalOrders: 3,
-      byStatus: { new: 2, cancelled: 1 },
+      byStatus: { received: 2, cancelled: 1 },
       byPaymentMode: { cod: 2, prepaid: 1 },
-      bookedValue: '1500.00',
-      codPendingValue: '900.00',
-      averageOrderValue: '750.00',
+      bookedPaise: 150000,
+      codPendingPaise: 90000,
+      averageOrderPaise: 75000,
       ordersToday: 1,
       daily: [
-        { date: '2026-12-05', orders: 2, value: '900.00' },
-        { date: '2026-12-06', orders: 1, value: '600.00' },
+        { date: '2026-12-05', orders: 2, valuePaise: 90000 },
+        { date: '2026-12-06', orders: 1, valuePaise: 60000 },
       ],
     });
     vi.mocked(api.listOrders).mockResolvedValue({
       items: [
         {
           id: 'o-1',
-          orderNumber: 'ORD-1',
+          orderNo: 'ORD-1',
           customerName: 'Asha Verma',
           customerPhone: '9876543210',
           shippingAddress: {
@@ -39,10 +39,10 @@ describe('DashboardPage', () => {
             state: 'Maharashtra',
             pincode: '411001',
           },
-          orderedAt: '2026-12-06T10:00:00.000Z',
+          orderDate: '2026-12-06T10:00:00.000Z',
           paymentMode: 'cod',
-          status: 'new',
-          totalAmount: '600.00',
+          status: 'received',
+          totalPaise: 60000,
         } as never,
       ],
       total: 1,

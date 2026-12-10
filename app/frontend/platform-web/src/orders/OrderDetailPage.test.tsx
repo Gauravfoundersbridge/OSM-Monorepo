@@ -14,39 +14,56 @@ vi.mock('./api', async (importOriginal) => ({
 
 const order: Order = {
   id: 'o-1',
-  orderNumber: 'ORD-1',
+  orderNo: 'ORD-1',
   channel: 'manual',
   channelOrderId: null,
-  status: 'new',
+  source: 'manual',
+  status: 'received',
+  orderDate: '2026-12-06T10:00:00.000Z',
   paymentMode: 'cod',
+  paymentStatus: 'pending',
   currency: 'INR',
-  subtotalAmount: '500.00',
-  shippingAmount: '60.00',
-  discountAmount: '0.00',
-  taxAmount: '90.00',
-  totalAmount: '650.00',
-  codAmount: '650.00',
+  subtotalPaise: 50000,
+  discountPaise: 0,
+  shippingChargedPaise: 6000,
+  codChargePaise: 0,
+  giftwrapPaise: 0,
+  taxPaise: 9000,
+  totalPaise: 65000,
+  paidPaise: 0,
+  codToCollectPaise: 65000,
   customerName: 'Asha Verma',
   customerPhone: '9876543210',
   customerEmail: null,
   shippingAddress: { line1: '12 MG Road', city: 'Pune', state: 'MH', pincode: '411001' },
-  orderedAt: '2026-12-06T10:00:00.000Z',
+  priority: false,
+  isB2b: false,
+  isGift: false,
+  tags: [],
+  exceptions: [],
   cancelledAt: null,
-  cancellationReason: null,
+  cancelReasonCode: null,
+  cancelNote: null,
   notes: null,
+  version: 1,
   lines: [
     {
       id: 'l-1',
-      lineNumber: 1,
+      lineNo: 1,
       sku: 'MUG-1',
-      name: 'Mug',
+      titleSnapshot: 'Mug',
       hsnCode: null,
-      quantity: 2,
-      unitPrice: '250.00',
-      discountAmount: '0.00',
+      status: 'open',
+      qtyOrdered: 2,
+      qtyCancelled: 0,
+      qtyShipped: 0,
+      qtyDelivered: 0,
+      qtyReturned: 0,
+      unitPricePaise: 25000,
+      discountPaise: 0,
       taxRate: '18.00',
-      taxAmount: '90.00',
-      lineTotal: '590.00',
+      taxPaise: 9000,
+      lineTotalPaise: 59000,
     },
   ],
 };
@@ -68,6 +85,7 @@ describe('OrderDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Order ORD-1' })).toBeInTheDocument();
     expect(screen.getByText('MUG-1')).toBeInTheDocument();
     expect(screen.getByText('Collect on delivery')).toBeInTheDocument();
+    expect(screen.getAllByText('₹650.00').length).toBeGreaterThan(0);
   });
 
   it('cancels with a reason', async () => {
@@ -75,7 +93,8 @@ describe('OrderDetailPage', () => {
     vi.mocked(api.cancelOrder).mockResolvedValue({
       ...order,
       status: 'cancelled',
-      cancellationReason: 'customer request',
+      cancelReasonCode: 'customer_request',
+      cancelNote: 'called support',
       lines: undefined,
     });
     renderPage();
@@ -83,11 +102,16 @@ describe('OrderDetailPage', () => {
     const confirm = screen.getByRole('button', { name: 'Confirm cancel' });
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Reason for cancelling'), {
-      target: { value: 'customer request' },
+      target: { value: 'customer_request' },
+    });
+    fireEvent.change(screen.getByLabelText('Note (optional)'), {
+      target: { value: 'called support' },
     });
     fireEvent.click(confirm);
-    expect(await screen.findByText(/customer request/)).toBeInTheDocument();
-    expect(api.cancelOrder).toHaveBeenCalledWith('o-1', 'customer request');
+    expect(
+      await screen.findByText(/— Customer asked to cancel \(called support\)/),
+    ).toBeInTheDocument();
+    expect(api.cancelOrder).toHaveBeenCalledWith('o-1', 'customer_request', 'called support');
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
     expect(screen.getByText('MUG-1')).toBeInTheDocument();
   });

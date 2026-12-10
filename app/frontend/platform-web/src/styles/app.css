@@ -125,6 +125,7 @@ a:hover {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
 }
 .brand {
   display: flex;
@@ -486,20 +487,22 @@ th.num {
   border-radius: 50%;
   background: currentColor;
 }
-.badge.new,
-.badge.ready_to_ship,
-.badge.courier_assigned,
-.badge.pickup_scheduled,
+.badge.received,
+.badge.confirmed,
+.badge.allocated,
+.badge.packed,
 .badge.shipped {
   background: var(--info-bg);
   color: var(--info);
 }
-.badge.on_hold {
+.badge.on_hold,
+.badge.pending_confirmation,
+.badge.returned {
   background: var(--warn-bg);
   color: var(--warn);
 }
 .badge.delivered,
-.badge.partially_delivered,
+.badge.completed,
 .badge.created {
   background: var(--good-bg);
   color: var(--good);
@@ -1057,6 +1060,154 @@ td.strong {
   justify-content: center;
 }
 
-.table-wrap td {
+.table-wrap td.num,
+.table-wrap td:first-child,
+.table-wrap td .badge {
+  white-space: nowrap;
+}
+
+/* OMS module screens (spec layout, filled phase by phase) */
+.phase-pill {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.status-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  margin: -4px 0 12px;
+}
+.status-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 8px 12px;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.status-tabs button.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.status-tabs .count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.filter-chip {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.bulk-bar button {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.table-wrap th.check {
+  width: 32px;
+}
+.provider-grid,
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.provider-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.provider-head small,
+.group-card small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.provider-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 12px;
+}
+.provider-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.group-card {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: default;
+}
+.group-card:disabled {
+  opacity: 1;
+}
+.sample-banner {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-radius: 8px;
+  padding: 8px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.table-wrap td.check {
+  width: 32px;
+}
+.badge.ok {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.provider-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.provider-stats dt {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.provider-stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.module-table td {
   white-space: nowrap;
 }

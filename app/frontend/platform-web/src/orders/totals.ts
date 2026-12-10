@@ -44,3 +44,6 @@ export function previewTotals(
 
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 export const formatInr = (value: number | string): string => inr.format(Number(value));
+
+/** Whole paise (as the API sends money) → "₹1,234.50". */
+export const formatPaise = (paise: number): string => inr.format(paise / 100);

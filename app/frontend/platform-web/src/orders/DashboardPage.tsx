@@ -5,18 +5,22 @@ import { StatusBadge } from '../components/StatusBadge';
 import { ListIcon, PlusIcon, UploadIcon } from '../layout/icons';
 import { errorMessages, getOrderStats, listOrders } from './api';
 import { DailyMetric, DailyOrdersChart, HorizontalBars } from './charts';
-import { formatInr } from './totals';
+import { formatInr, formatPaise } from './totals';
 import { Order, OrderStats, OrderStatus, STATUS_LABELS } from './types';
 
+/** Spec order lifecycle (§4), in pipeline order. */
 const PIPELINE: OrderStatus[] = [
-  'new',
+  'received',
+  'pending_confirmation',
+  'confirmed',
   'on_hold',
-  'ready_to_ship',
-  'courier_assigned',
-  'pickup_scheduled',
+  'allocated',
+  'packed',
   'shipped',
   'delivered',
   'rto',
+  'returned',
+  'completed',
   'cancelled',
 ];
 
@@ -61,10 +65,12 @@ export function DashboardPage(): JSX.Element {
   const paymentTotal = cod + prepaid;
   const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
   const ordersWow = stats ? weekOverWeek(stats, (d) => d.orders) : null;
-  const valueWow = stats ? weekOverWeek(stats, (d) => Number(d.value)) : null;
+  const valueWow = stats ? weekOverWeek(stats, (d) => d.valuePaise) : null;
   const periodTotal =
-    stats?.daily.reduce((sum, d) => sum + (metric === 'orders' ? d.orders : Number(d.value)), 0) ??
-    0;
+    stats?.daily.reduce(
+      (sum, d) => sum + (metric === 'orders' ? d.orders : d.valuePaise / 100),
+      0,
+    ) ?? 0;
   const cancelled = stats?.byStatus.cancelled ?? 0;
 
   return (
@@ -97,21 +103,21 @@ export function DashboardPage(): JSX.Element {
         />
         <Kpi
           label="Booked value"
-          value={stats ? formatInr(stats.bookedValue) : '—'}
+          value={stats ? formatPaise(stats.bookedPaise) : '—'}
           tone="green"
           icon={<RupeeIcon />}
           foot={valueWow && <Delta change={valueWow.change} suffix="value, last 7 days" />}
         />
         <Kpi
           label="Average order value"
-          value={stats ? formatInr(stats.averageOrderValue) : '—'}
+          value={stats ? formatPaise(stats.averageOrderPaise) : '—'}
           tone="violet"
           icon={<CartIcon />}
           foot={<span className="faint">Excludes cancelled orders</span>}
         />
         <Kpi
           label="COD to collect"
-          value={stats ? formatInr(stats.codPendingValue) : '—'}
+          value={stats ? formatPaise(stats.codPendingPaise) : '—'}
           tone="orange"
           icon={<WalletIcon />}
           foot={<span className="faint">{cod} COD orders open</span>}
@@ -251,7 +257,7 @@ export function DashboardPage(): JSX.Element {
                     <tr key={order.id}>
                       <td>
                         <Link className="mono" to={`/orders/${order.id}`}>
-                          {order.orderNumber}
+                          {order.orderNo}
                         </Link>
                       </td>
                       <td>
@@ -262,7 +268,7 @@ export function DashboardPage(): JSX.Element {
                         {order.shippingAddress.city}, {order.shippingAddress.state}
                       </td>
                       <td className="muted">
-                        {new Date(order.orderedAt).toLocaleString('en-IN', {
+                        {new Date(order.orderDate).toLocaleString('en-IN', {
                           day: 'numeric',
                           month: 'short',
                           hour: 'numeric',
@@ -273,7 +279,7 @@ export function DashboardPage(): JSX.Element {
                       <td>
                         <StatusBadge status={order.status} />
                       </td>
-                      <td className="num strong">{formatInr(order.totalAmount)}</td>
+                      <td className="num strong">{formatPaise(order.totalPaise)}</td>
                     </tr>
                   ))}
                 </tbody>

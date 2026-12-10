@@ -19,9 +19,9 @@ describe('ImportOrdersPage', () => {
       duplicates: 0,
       failed: 1,
       results: [
-        { orderNumber: 'WEB-1', lines: [2, 3], outcome: 'created', orderId: 'o-1' },
+        { orderNo: 'WEB-1', lines: [2, 3], outcome: 'created', orderId: 'o-1' },
         {
-          orderNumber: 'WEB-2',
+          orderNo: 'WEB-2',
           lines: [4],
           outcome: 'failed',
           errors: ['customerPhone must be a 10-digit Indian mobile'],

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatInr } from './totals';
+import { formatPaise } from './totals';
 
 interface DailyPoint {
   date: string;
   orders: number;
-  value: string;
+  valuePaise: number;
 }
 
 const H = 240;
@@ -56,7 +56,7 @@ export function DailyOrdersChart({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const valueOf = (d: DailyPoint) => (metric === 'orders' ? d.orders : Number(d.value));
+  const valueOf = (d: DailyPoint) => (metric === 'orders' ? d.orders : d.valuePaise / 100);
   const max = niceMax(Math.max(0, ...data.map(valueOf)));
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
@@ -124,7 +124,8 @@ export function DailyOrdersChart({
           }}
         >
           <b>{dayLabel(active.date)}</b>
-          {active.orders} {active.orders === 1 ? 'order' : 'orders'} · {formatInr(active.value)}
+          {active.orders} {active.orders === 1 ? 'order' : 'orders'} ·{' '}
+          {formatPaise(active.valuePaise)}
         </div>
       )}
     </div>

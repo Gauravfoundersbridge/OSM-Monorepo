@@ -3,14 +3,15 @@ import { Link, useParams } from 'react-router-dom';
 import { cancelOrder, errorMessages, getOrder } from './api';
 import { ErrorList } from '../components/ErrorList';
 import { StatusBadge } from '../components/StatusBadge';
-import { formatInr } from './totals';
-import { CANCELLABLE_STATUSES, Order } from './types';
+import { formatPaise } from './totals';
+import { CANCEL_REASONS, CANCELLABLE_STATUSES, CancelReason, Order, PAYMENT_LABELS } from './types';
 
 export function OrderDetailPage(): JSX.Element {
   const { id = '' } = useParams();
   const [order, setOrder] = useState<Order | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<CancelReason | ''>('');
+  const [note, setNote] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
 
@@ -28,7 +29,8 @@ export function OrderDetailPage(): JSX.Element {
     setErrors([]);
     setCancelling(true);
     try {
-      const updated = await cancelOrder(id, reason.trim());
+      if (!reason) return;
+      const updated = await cancelOrder(id, reason, note.trim() || undefined);
       setOrder((current) => (current ? { ...current, ...updated, lines: current.lines } : updated));
       setShowCancel(false);
     } catch (error) {
@@ -45,11 +47,11 @@ export function OrderDetailPage(): JSX.Element {
     <>
       <div className="page-head">
         <div>
-          <h1>{order ? `Order ${order.orderNumber}` : 'Order'}</h1>
+          <h1>{order ? `Order ${order.orderNo}` : 'Order'}</h1>
           {order && (
             <p>
               {order.channel.toUpperCase()} order · placed{' '}
-              {new Date(order.orderedAt).toLocaleString('en-IN')}
+              {new Date(order.orderDate).toLocaleString('en-IN')}
             </p>
           )}
         </div>
@@ -74,7 +76,21 @@ export function OrderDetailPage(): JSX.Element {
               <div className="grid">
                 <label>
                   Reason for cancelling
-                  <input value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <select
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value as CancelReason | '')}
+                  >
+                    <option value="">Choose a reason</option>
+                    {CANCEL_REASONS.map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Note (optional)
+                  <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
                 </label>
                 <div className="toolbar">
                   <button type="button" onClick={() => setShowCancel(false)}>
@@ -83,7 +99,7 @@ export function OrderDetailPage(): JSX.Element {
                   <button
                     type="button"
                     className="primary"
-                    disabled={cancelling || reason.trim() === ''}
+                    disabled={cancelling || reason === ''}
                     onClick={confirmCancel}
                   >
                     {cancelling ? 'Cancelling…' : 'Confirm cancel'}
@@ -97,7 +113,10 @@ export function OrderDetailPage(): JSX.Element {
                 {order.cancelledAt
                   ? ` on ${new Date(order.cancelledAt).toLocaleString('en-IN')}`
                   : ''}
-                {order.cancellationReason ? ` — ${order.cancellationReason}` : ''}
+                {order.cancelReasonCode
+                  ? ` — ${CANCEL_REASONS.find(([code]) => code === order.cancelReasonCode)?.[1] ?? order.cancelReasonCode}`
+                  : ''}
+                {order.cancelNote ? ` (${order.cancelNote})` : ''}
               </p>
             )}
             <div className="detail-grid row-gap">
@@ -121,11 +140,15 @@ export function OrderDetailPage(): JSX.Element {
               </div>
               <div>
                 <h3>Payment</h3>
-                <div>{order.paymentMode === 'cod' ? 'Cash on delivery' : 'Prepaid'}</div>
-                <div className="muted">
+                <div>
                   {order.paymentMode === 'cod'
-                    ? `Collect ${formatInr(order.codAmount)}`
-                    : `Paid ${formatInr(order.totalAmount)}`}
+                    ? 'Cash on delivery'
+                    : PAYMENT_LABELS[order.paymentMode]}
+                </div>
+                <div className="muted">
+                  {order.codToCollectPaise > 0
+                    ? `Collect ${formatPaise(order.codToCollectPaise)}`
+                    : `Paid ${formatPaise(order.paidPaise)}`}
                 </div>
               </div>
             </div>
@@ -150,17 +173,17 @@ export function OrderDetailPage(): JSX.Element {
                 <tbody>
                   {order.lines?.map((line) => (
                     <tr key={line.id}>
-                      <td>{line.lineNumber}</td>
+                      <td>{line.lineNo}</td>
                       <td>{line.sku}</td>
-                      <td>{line.name}</td>
-                      <td className="num">{line.quantity}</td>
-                      <td className="num">{formatInr(line.unitPrice)}</td>
-                      <td className="num">{formatInr(line.discountAmount)}</td>
+                      <td>{line.titleSnapshot}</td>
+                      <td className="num">{line.qtyOrdered}</td>
+                      <td className="num">{formatPaise(line.unitPricePaise)}</td>
+                      <td className="num">{formatPaise(line.discountPaise)}</td>
                       <td className="num">
-                        {formatInr(line.taxAmount)}{' '}
+                        {formatPaise(line.taxPaise)}{' '}
                         <span className="muted">({Number(line.taxRate)}%)</span>
                       </td>
-                      <td className="num">{formatInr(line.lineTotal)}</td>
+                      <td className="num">{formatPaise(line.lineTotalPaise)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -169,28 +192,28 @@ export function OrderDetailPage(): JSX.Element {
             <div className="totals">
               <div>
                 <span>Subtotal</span>
-                <span>{formatInr(order.subtotalAmount)}</span>
+                <span>{formatPaise(order.subtotalPaise)}</span>
               </div>
               <div>
                 <span>Discount</span>
-                <span>−{formatInr(order.discountAmount)}</span>
+                <span>−{formatPaise(order.discountPaise)}</span>
               </div>
               <div>
                 <span>Tax</span>
-                <span>{formatInr(order.taxAmount)}</span>
+                <span>{formatPaise(order.taxPaise)}</span>
               </div>
               <div>
                 <span>Shipping</span>
-                <span>{formatInr(order.shippingAmount)}</span>
+                <span>{formatPaise(order.shippingChargedPaise)}</span>
               </div>
               <div className="grand">
                 <span>Total</span>
-                <span>{formatInr(order.totalAmount)}</span>
+                <span>{formatPaise(order.totalPaise)}</span>
               </div>
-              {order.paymentMode === 'cod' && (
+              {order.codToCollectPaise > 0 && (
                 <div className="muted">
                   <span>Collect on delivery</span>
-                  <span>{formatInr(order.codAmount)}</span>
+                  <span>{formatPaise(order.codToCollectPaise)}</span>
                 </div>
               )}
             </div>

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { apiClient } from '../api/client';
 import {
+  CancelReason,
   CreateOrderInput,
   ImportSummary,
   Order,
@@ -18,8 +19,33 @@ export interface ListOrdersParams {
   pageSize?: number;
 }
 
+const toPaise = (rupees: number | undefined): number | undefined =>
+  rupees === undefined ? undefined : Math.round(rupees * 100);
+
+/** The form works in rupees; the API takes whole paise (Build Spec 1 §9). */
+export function toCreateOrderRequest(input: CreateOrderInput): Record<string, unknown> {
+  const { orderNumber, shippingAmount, discountAmount, lines, ...rest } = input;
+  return {
+    ...rest,
+    channel: 'manual',
+    orderNo: orderNumber,
+    shippingChargedPaise: toPaise(shippingAmount),
+    discountPaise: toPaise(discountAmount),
+    lines: lines.map(
+      ({ name, quantity, unitPrice, discountAmount: lineDiscount, weightGrams, ...line }) => ({
+        ...line,
+        title: name,
+        qty: quantity,
+        unitPricePaise: toPaise(unitPrice),
+        discountPaise: toPaise(lineDiscount),
+        weightG: weightGrams,
+      }),
+    ),
+  };
+}
+
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
-  return (await apiClient.post<Order>('/orders', { ...input, channel: 'manual' })).data;
+  return (await apiClient.post<Order>('/orders', toCreateOrderRequest(input))).data;
 }
 
 export async function listOrders(params: ListOrdersParams = {}): Promise<OrderPage> {
@@ -30,8 +56,12 @@ export async function getOrder(id: string): Promise<Order> {
   return (await apiClient.get<Order>(`/orders/${id}`)).data;
 }
 
-export async function cancelOrder(id: string, reason: string): Promise<Order> {
-  return (await apiClient.post<Order>(`/orders/${id}/cancel`, { reason })).data;
+export async function cancelOrder(
+  id: string,
+  reasonCode: CancelReason,
+  note?: string,
+): Promise<Order> {
+  return (await apiClient.post<Order>(`/orders/${id}/cancel`, { reasonCode, note })).data;
 }
 
 export async function getOrderStats(): Promise<OrderStats> {

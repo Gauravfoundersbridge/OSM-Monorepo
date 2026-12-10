@@ -162,12 +162,12 @@ export function ImportOrdersPage(): JSX.Element {
               </thead>
               <tbody>
                 {summary.results.map((result) => (
-                  <tr key={`${result.orderNumber}-${result.lines[0]}`}>
+                  <tr key={`${result.orderNo}-${result.lines[0]}`}>
                     <td className="mono">
                       {result.orderId ? (
-                        <Link to={`/orders/${result.orderId}`}>{result.orderNumber}</Link>
+                        <Link to={`/orders/${result.orderId}`}>{result.orderNo}</Link>
                       ) : (
-                        result.orderNumber || '—'
+                        result.orderNo || '—'
                       )}
                     </td>
                     <td className="muted">{result.lines.join(', ')}</td>
