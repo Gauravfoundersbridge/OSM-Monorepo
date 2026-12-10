@@ -5,6 +5,7 @@ import { BooksContactsItems1765612800000 } from './1765612800000-BooksContactsIt
 import { BooksInvoices1765699200000 } from './1765699200000-BooksInvoices';
 import { BooksReceivables1765785600000 } from './1765785600000-BooksReceivables';
 import { BooksSalesDocuments1765872000000 } from './1765872000000-BooksSalesDocuments';
+import { BooksMessaging1765958400000 } from './1765958400000-BooksMessaging';
 
 /** Every Books migration in order; used by the CLI data source and the integration tests. */
 export const BOOKS_MIGRATIONS = [
@@ -15,4 +16,5 @@ export const BOOKS_MIGRATIONS = [
   BooksInvoices1765699200000,
   BooksReceivables1765785600000,
   BooksSalesDocuments1765872000000,
+  BooksMessaging1765958400000,
 ];

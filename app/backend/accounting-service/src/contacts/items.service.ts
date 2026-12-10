@@ -97,33 +97,43 @@ export class ItemsService {
   }
 
   create(organisationId: string, dto: CreateItemDto, actor: string): Promise<Item> {
-    return this.orgContext.run(organisationId, async (manager) => {
-      await this.assertEntity(manager, organisationId, dto.entityId);
-      const item = manager.create(Item, {
-        organisationId,
-        entityId: dto.entityId,
-        itemType: dto.itemType,
-        name: dto.name.trim(),
-        sku: dto.sku?.trim() || null,
-        unit: dto.unit?.trim() || null,
-        hsnSac: dto.hsnSac?.trim() || null,
-        taxCode: dto.taxCode ?? null,
-        isSellable: dto.isSellable ?? true,
-        salesPricePaise: dto.salesPricePaise ?? null,
-        salesAccountId: dto.salesAccountId ?? null,
-        salesDescription: dto.salesDescription ?? null,
-        isPurchasable: dto.isPurchasable ?? false,
-        purchasePricePaise: dto.purchasePricePaise ?? null,
-        purchaseAccountId: dto.purchaseAccountId ?? null,
-        purchaseDescription: dto.purchaseDescription ?? null,
-        externalRefs: dto.externalRefs ?? {},
-        source: dto.source ?? 'manual',
-        isActive: true,
-        createdBy: actor,
-      });
-      await this.prepare(manager, item);
-      return this.save(manager, item);
+    return this.orgContext.run(organisationId, (manager) =>
+      this.createIn(manager, organisationId, dto, actor),
+    );
+  }
+
+  /** Creates inside the caller's transaction (imports, B3e). */
+  async createIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreateItemDto,
+    actor: string,
+  ): Promise<Item> {
+    await this.assertEntity(manager, organisationId, dto.entityId);
+    const item = manager.create(Item, {
+      organisationId,
+      entityId: dto.entityId,
+      itemType: dto.itemType,
+      name: dto.name.trim(),
+      sku: dto.sku?.trim() || null,
+      unit: dto.unit?.trim() || null,
+      hsnSac: dto.hsnSac?.trim() || null,
+      taxCode: dto.taxCode ?? null,
+      isSellable: dto.isSellable ?? true,
+      salesPricePaise: dto.salesPricePaise ?? null,
+      salesAccountId: dto.salesAccountId ?? null,
+      salesDescription: dto.salesDescription ?? null,
+      isPurchasable: dto.isPurchasable ?? false,
+      purchasePricePaise: dto.purchasePricePaise ?? null,
+      purchaseAccountId: dto.purchaseAccountId ?? null,
+      purchaseDescription: dto.purchaseDescription ?? null,
+      externalRefs: dto.externalRefs ?? {},
+      source: dto.source ?? 'manual',
+      isActive: true,
+      createdBy: actor,
     });
+    await this.prepare(manager, item);
+    return this.save(manager, item);
   }
 
   update(organisationId: string, id: string, dto: UpdateItemDto): Promise<Item> {

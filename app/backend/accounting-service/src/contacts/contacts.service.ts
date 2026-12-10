@@ -93,44 +93,54 @@ export class ContactsService {
   }
 
   create(organisationId: string, dto: CreateContactDto, actor: string): Promise<Contact> {
-    return this.orgContext.run(organisationId, async (manager) => {
-      await this.assertEntity(manager, organisationId, dto.entityId);
-      const contact = manager.create(Contact, {
-        organisationId,
-        entityId: dto.entityId,
-        isCustomer: dto.isCustomer ?? !dto.isVendor,
-        isVendor: dto.isVendor ?? false,
-        displayName: dto.displayName.trim(),
-        companyName: dto.companyName ?? null,
-        email: dto.email ?? null,
-        phone: dto.phone ?? null,
-        gstTreatment: dto.gstTreatment,
-        gstin: dto.gstin ?? null,
-        pan: dto.pan ?? null,
-        placeOfSupply: dto.placeOfSupply ?? null,
-        billingAddress: dto.billingAddress ?? null,
-        shippingAddress: dto.shippingAddress ?? null,
-        contactPersons: dto.contactPersons ?? [],
-        paymentTermsDays: dto.paymentTermsDays ?? null,
-        creditLimitPaise: dto.creditLimitPaise ?? null,
-        creditHold: dto.creditHold ?? false,
-        currency: 'INR',
-        receivableAccountId: dto.receivableAccountId ?? null,
-        payableAccountId: dto.payableAccountId ?? null,
-        deducteeKind: dto.deducteeKind ?? null,
-        tdsSection: dto.tdsSection ?? null,
-        msmeType: dto.msmeType ?? null,
-        udyamNumber: dto.udyamNumber ?? null,
-        notes: dto.notes ?? null,
-        tags: dto.tags ?? [],
-        externalRefs: dto.externalRefs ?? {},
-        source: dto.source ?? 'manual',
-        isActive: true,
-        createdBy: actor,
-      });
-      await this.validate(manager, contact);
-      return this.save(manager, contact);
+    return this.orgContext.run(organisationId, (manager) =>
+      this.createIn(manager, organisationId, dto, actor),
+    );
+  }
+
+  /** Creates inside the caller's transaction (imports, B3e). */
+  async createIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreateContactDto,
+    actor: string,
+  ): Promise<Contact> {
+    await this.assertEntity(manager, organisationId, dto.entityId);
+    const contact = manager.create(Contact, {
+      organisationId,
+      entityId: dto.entityId,
+      isCustomer: dto.isCustomer ?? !dto.isVendor,
+      isVendor: dto.isVendor ?? false,
+      displayName: dto.displayName.trim(),
+      companyName: dto.companyName ?? null,
+      email: dto.email ?? null,
+      phone: dto.phone ?? null,
+      gstTreatment: dto.gstTreatment,
+      gstin: dto.gstin ?? null,
+      pan: dto.pan ?? null,
+      placeOfSupply: dto.placeOfSupply ?? null,
+      billingAddress: dto.billingAddress ?? null,
+      shippingAddress: dto.shippingAddress ?? null,
+      contactPersons: dto.contactPersons ?? [],
+      paymentTermsDays: dto.paymentTermsDays ?? null,
+      creditLimitPaise: dto.creditLimitPaise ?? null,
+      creditHold: dto.creditHold ?? false,
+      currency: 'INR',
+      receivableAccountId: dto.receivableAccountId ?? null,
+      payableAccountId: dto.payableAccountId ?? null,
+      deducteeKind: dto.deducteeKind ?? null,
+      tdsSection: dto.tdsSection ?? null,
+      msmeType: dto.msmeType ?? null,
+      udyamNumber: dto.udyamNumber ?? null,
+      notes: dto.notes ?? null,
+      tags: dto.tags ?? [],
+      externalRefs: dto.externalRefs ?? {},
+      source: dto.source ?? 'manual',
+      isActive: true,
+      createdBy: actor,
     });
+    await this.validate(manager, contact);
+    return this.save(manager, contact);
   }
 
   update(organisationId: string, id: string, dto: UpdateContactDto): Promise<Contact> {
