@@ -76,6 +76,10 @@ Law tables live in `app/backend/accounting-service/src/tax/rules/*.ts`, one row 
 
 Books' own customer/vendor and item lists (`books.contacts`, `books.items`). Ids from other modules go in `externalRefs` (`oms.customerId`, `wms.skuId`); find with `?externalRef=key:value`. A form error returns every problem in `errors[]`. Walk-through: `docs\accounting\try-contacts.ps1`. Details: `06-b3a-contacts-items.md`.
 
+## Invoices (B3b)
+
+Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gapless, seeded on first use) and writes one journal (source `invoice`). The receivable line carries `sub_ledger_kind = 'invoice'` and the invoice id, so `GET /books/ledger/open-items?account=accounts_receivable&subLedgerKind=invoice` lists what each invoice still owes. A posted invoice is never edited: void (reversal) or, from B3c, a credit note. Walk-through: `docs\accounting\try-invoices.ps1`. Details: `08-b3b-invoices.md`.
+
 ## Running the screens
 
 ```powershell

@@ -37,7 +37,8 @@ Scope to confirm with client before building; customisations come in step 2.
   - [ ] B3 sales (five parts, ADR-B011)
     - [x] B3a contacts and items backend (`docs/accounting/06-b3a-contacts-items.md`)
     - [x] B3a screens (`docs/accounting/07-b3a-screens.md`)
-    - [ ] B3b invoices
+    - [x] B3b invoices backend (`docs/accounting/08-b3b-invoices.md`)
+    - [ ] B3b invoice screens
     - [ ] B3c payments received and credit notes
     - [ ] B3d estimates, sales orders, delivery challans, recurring invoices
     - [ ] B3e statements, reminders, PDFs, sending, import/export

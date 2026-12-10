@@ -142,99 +142,108 @@ export class GstService {
 
   /** GST on a document; the same input always gives the same result (nothing is saved). */
   compute(organisationId: string, dto: GstComputeDto): Promise<GstComputation> {
-    return this.orgContext.run(organisationId, async (manager) => {
-      await this.entity(manager, organisationId, dto.entityId);
-      const registration = dto.gstRegistrationId
-        ? await this.find(manager, organisationId, dto.gstRegistrationId)
-        : await this.primary(manager, organisationId, dto.entityId);
-      if (registration.entityId !== dto.entityId)
-        throw new BusinessRuleException(
-          'gst.registration_entity',
-          'Registration belongs to another entity',
-        );
-      this.assertValidOn(registration, dto.date);
-      await this.taxRates.seedDefaults(manager, organisationId, dto.entityId);
+    return this.orgContext.run(organisationId, (manager) =>
+      this.computeIn(manager, organisationId, dto),
+    );
+  }
 
-      const rates = new Map<string, Awaited<ReturnType<TaxRatesService['rateOn']>>>();
-      for (const code of new Set(dto.lines.map((l) => l.taxCode)))
-        rates.set(
-          code,
-          await this.taxRates.rateOn(manager, organisationId, dto.entityId, code, dto.date),
-        );
+  /** Same as `compute`, inside the caller's transaction (invoices, bills). */
+  async computeIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: GstComputeDto,
+  ): Promise<GstComputation> {
+    await this.entity(manager, organisationId, dto.entityId);
+    const registration = dto.gstRegistrationId
+      ? await this.find(manager, organisationId, dto.gstRegistrationId)
+      : await this.primary(manager, organisationId, dto.entityId);
+    if (registration.entityId !== dto.entityId)
+      throw new BusinessRuleException(
+        'gst.registration_entity',
+        'Registration belongs to another entity',
+      );
+    this.assertValidOn(registration, dto.date);
+    await this.taxRates.seedDefaults(manager, organisationId, dto.entityId);
 
-      const exporting = dto.treatment.startsWith('export');
-      const placeOfSupply =
-        dto.placeOfSupply ??
-        (exporting ? OUTSIDE_INDIA : dto.counterpartyGstin?.slice(0, 2)) ??
-        registration.stateCode;
-      const lines: GstLineInput[] = dto.lines.map((l) => {
-        const rate = rates.get(l.taxCode)!;
-        return {
-          description: l.description,
-          hsnSac: l.hsnSac,
-          isService: l.isService,
-          quantity: l.quantity,
-          unitPricePaise: l.unitPricePaise,
-          discountPaise: l.discountPaise,
-          taxableValuePaise: l.taxableValuePaise,
-          itcBlocked: l.itcBlocked,
-          rate: {
-            code: rate.code,
-            kind: rate.kind,
-            rateBp: rate.rateBp,
-            cessBp: rate.cessBp,
-            cessPerUnitPaise: rate.cessPerUnitPaise,
-          },
-        };
-      });
-      const result = computeGst({
-        date: dto.date,
-        direction: dto.direction,
-        treatment: dto.treatment,
-        registration: {
-          stateCode: registration.stateCode,
-          registrationType: registration.registrationType,
-          aatoAbove5Cr: registration.aatoAbove5Cr,
-          einvoiceFrom: registration.einvoiceFrom,
-          roundOff: registration.roundOff,
-          lutValidFrom: registration.lutValidFrom,
-          lutValidTo: registration.lutValidTo,
-        },
-        counterpartyGstin: dto.counterpartyGstin?.toUpperCase() ?? null,
-        placeOfSupply,
-        reverseCharge: dto.reverseCharge,
-        lines,
-      });
-      if (!registration.ewayBillEnabled) result.ewayBillRequired = false;
+    const rates = new Map<string, Awaited<ReturnType<TaxRatesService['rateOn']>>>();
+    for (const code of new Set(dto.lines.map((l) => l.taxCode)))
+      rates.set(
+        code,
+        await this.taxRates.rateOn(manager, organisationId, dto.entityId, code, dto.date),
+      );
 
-      const accounts: GstComputation['accounts'] = [];
-      for (const key of new Set(result.postingLines.map((p) => p.systemKey))) {
-        const account = await this.accounts.resolve(manager, organisationId, dto.entityId, key);
-        accounts.push({
-          systemKey: key,
-          accountId: account?.id ?? null,
-          code: account?.code ?? null,
-          name: account?.name ?? null,
-        });
-        if (!account)
-          result.issues.push({
-            level: 'error',
-            code: 'gst.account_missing',
-            message: `No active account for ${key} in the chart of accounts`,
-          });
-      }
-      result.ok = !result.issues.some((i) => i.level === 'error');
+    const exporting = dto.treatment.startsWith('export');
+    const placeOfSupply =
+      dto.placeOfSupply ??
+      (exporting ? OUTSIDE_INDIA : dto.counterpartyGstin?.slice(0, 2)) ??
+      registration.stateCode;
+    const lines: GstLineInput[] = dto.lines.map((l) => {
+      const rate = rates.get(l.taxCode)!;
       return {
-        ...result,
-        registration: {
-          id: registration.id,
-          gstin: registration.gstin,
-          stateCode: registration.stateCode,
+        description: l.description,
+        hsnSac: l.hsnSac,
+        isService: l.isService,
+        quantity: l.quantity,
+        unitPricePaise: l.unitPricePaise,
+        discountPaise: l.discountPaise,
+        taxableValuePaise: l.taxableValuePaise,
+        itcBlocked: l.itcBlocked,
+        rate: {
+          code: rate.code,
+          kind: rate.kind,
+          rateBp: rate.rateBp,
+          cessBp: rate.cessBp,
+          cessPerUnitPaise: rate.cessPerUnitPaise,
         },
-        placeOfSupply,
-        accounts,
       };
     });
+    const result = computeGst({
+      date: dto.date,
+      direction: dto.direction,
+      treatment: dto.treatment,
+      registration: {
+        stateCode: registration.stateCode,
+        registrationType: registration.registrationType,
+        aatoAbove5Cr: registration.aatoAbove5Cr,
+        einvoiceFrom: registration.einvoiceFrom,
+        roundOff: registration.roundOff,
+        lutValidFrom: registration.lutValidFrom,
+        lutValidTo: registration.lutValidTo,
+      },
+      counterpartyGstin: dto.counterpartyGstin?.toUpperCase() ?? null,
+      placeOfSupply,
+      reverseCharge: dto.reverseCharge,
+      lines,
+    });
+    if (!registration.ewayBillEnabled) result.ewayBillRequired = false;
+
+    const accounts: GstComputation['accounts'] = [];
+    for (const key of new Set(result.postingLines.map((p) => p.systemKey))) {
+      const account = await this.accounts.resolve(manager, organisationId, dto.entityId, key);
+      accounts.push({
+        systemKey: key,
+        accountId: account?.id ?? null,
+        code: account?.code ?? null,
+        name: account?.name ?? null,
+      });
+      if (!account)
+        result.issues.push({
+          level: 'error',
+          code: 'gst.account_missing',
+          message: `No active account for ${key} in the chart of accounts`,
+        });
+    }
+    result.ok = !result.issues.some((i) => i.level === 'error');
+    return {
+      ...result,
+      registration: {
+        id: registration.id,
+        gstin: registration.gstin,
+        stateCode: registration.stateCode,
+      },
+      placeOfSupply,
+      accounts,
+    };
   }
 
   async primary(
