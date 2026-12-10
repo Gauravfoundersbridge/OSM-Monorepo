@@ -52,6 +52,11 @@ export interface Contact {
   tdsSection: string | null;
   msmeType: MsmeType | null;
   udyamNumber: string | null;
+  /** Vendor bank account (payment runs). */
+  bankAccountName: string | null;
+  bankAccountNumber: string | null;
+  bankIfsc: string | null;
+  bankName: string | null;
   notes: string | null;
   tags: string[];
   externalRefs: Record<string, string>;

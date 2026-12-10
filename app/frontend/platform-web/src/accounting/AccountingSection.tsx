@@ -25,6 +25,28 @@ import {
 import { SalesDocDetailPage } from './salesdocs/pages/SalesDocDetailPage';
 import { SalesDocFormPage } from './salesdocs/pages/SalesDocFormPage';
 import { SalesDocsPage } from './salesdocs/pages/SalesDocsPage';
+import { BillDetailPage } from './purchases/pages/BillDetailPage';
+import { BillFormPage } from './purchases/pages/BillFormPage';
+import { BillsPage } from './purchases/pages/BillsPage';
+import { ExpenseDetailPage } from './purchases/pages/ExpenseDetailPage';
+import { ExpenseFormPage } from './purchases/pages/ExpenseFormPage';
+import { ExpensesPage } from './purchases/pages/ExpensesPage';
+import { PaymentMadeDetailPage } from './purchases/pages/PaymentMadeDetailPage';
+import { PaymentMadeFormPage } from './purchases/pages/PaymentMadeFormPage';
+import { PaymentsMadePage } from './purchases/pages/PaymentsMadePage';
+import { PaymentRunDetailPage } from './purchases/pages/PaymentRunDetailPage';
+import { PaymentRunFormPage } from './purchases/pages/PaymentRunFormPage';
+import { PaymentRunsPage } from './purchases/pages/PaymentRunsPage';
+import { PurchaseOrderDetailPage } from './purchases/pages/PurchaseOrderDetailPage';
+import { PurchaseOrderFormPage } from './purchases/pages/PurchaseOrderFormPage';
+import { PurchaseOrdersPage } from './purchases/pages/PurchaseOrdersPage';
+import { PurchaseSettingsPage } from './purchases/pages/PurchaseSettingsPage';
+import { ReceiveDetailPage } from './purchases/pages/ReceiveDetailPage';
+import { ReceiveFormPage } from './purchases/pages/ReceiveFormPage';
+import { ReceivesPage } from './purchases/pages/ReceivesPage';
+import { VendorCreditDetailPage } from './purchases/pages/VendorCreditDetailPage';
+import { VendorCreditFormPage } from './purchases/pages/VendorCreditFormPage';
+import { VendorCreditsPage } from './purchases/pages/VendorCreditsPage';
 import { CreditNoteDetailPage } from './receivables/pages/CreditNoteDetailPage';
 import { CreditNoteFormPage } from './receivables/pages/CreditNoteFormPage';
 import { CreditNotesPage } from './receivables/pages/CreditNotesPage';
@@ -74,7 +96,20 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
         { to: '/accounting/credit-notes', label: 'Credit Notes' },
       ],
     },
-    { heading: 'Purchases', links: [{ to: '/accounting/vendors', label: 'Vendors' }] },
+    {
+      heading: 'Purchases',
+      links: [
+        { to: '/accounting/vendors', label: 'Vendors' },
+        { to: '/accounting/expenses', label: 'Expenses' },
+        { to: '/accounting/purchase-orders', label: 'Purchase Orders' },
+        { to: '/accounting/purchase-receives', label: 'Goods Received' },
+        { to: '/accounting/bills', label: 'Bills' },
+        { to: '/accounting/payments-made', label: 'Payments Made' },
+        { to: '/accounting/vendor-credits', label: 'Vendor Credits' },
+        { to: '/accounting/payment-runs', label: 'Payment Runs' },
+        { to: '/accounting/purchase-settings', label: 'Purchase Settings' },
+      ],
+    },
     {
       heading: 'Documents and messages',
       links: [
@@ -266,6 +301,31 @@ export function AccountingSection(): JSX.Element {
             <Route path="credit-notes/new" element={<CreditNoteFormPage />} />
             <Route path="credit-notes/:id" element={<CreditNoteDetailPage />} />
             <Route path="credit-notes/:id/edit" element={<CreditNoteFormPage />} />
+            <Route path="purchase-orders" element={<PurchaseOrdersPage />} />
+            <Route path="purchase-orders/new" element={<PurchaseOrderFormPage />} />
+            <Route path="purchase-orders/:id" element={<PurchaseOrderDetailPage />} />
+            <Route path="purchase-orders/:id/edit" element={<PurchaseOrderFormPage />} />
+            <Route path="purchase-receives" element={<ReceivesPage />} />
+            <Route path="purchase-receives/new" element={<ReceiveFormPage />} />
+            <Route path="purchase-receives/:id" element={<ReceiveDetailPage />} />
+            <Route path="bills" element={<BillsPage />} />
+            <Route path="bills/new" element={<BillFormPage />} />
+            <Route path="bills/:id" element={<BillDetailPage />} />
+            <Route path="bills/:id/edit" element={<BillFormPage />} />
+            <Route path="payments-made" element={<PaymentsMadePage />} />
+            <Route path="payments-made/new" element={<PaymentMadeFormPage />} />
+            <Route path="payments-made/:id" element={<PaymentMadeDetailPage />} />
+            <Route path="vendor-credits" element={<VendorCreditsPage />} />
+            <Route path="vendor-credits/new" element={<VendorCreditFormPage />} />
+            <Route path="vendor-credits/:id" element={<VendorCreditDetailPage />} />
+            <Route path="vendor-credits/:id/edit" element={<VendorCreditFormPage />} />
+            <Route path="expenses" element={<ExpensesPage />} />
+            <Route path="expenses/new" element={<ExpenseFormPage />} />
+            <Route path="expenses/:id" element={<ExpenseDetailPage />} />
+            <Route path="payment-runs" element={<PaymentRunsPage />} />
+            <Route path="payment-runs/new" element={<PaymentRunFormPage />} />
+            <Route path="payment-runs/:id" element={<PaymentRunDetailPage />} />
+            <Route path="purchase-settings" element={<PurchaseSettingsPage />} />
             <Route path="vendors" element={<ContactsPage kind="vendor" />} />
             <Route path="vendors/new" element={<ContactFormPage kind="vendor" />} />
             <Route path="vendors/:id" element={<ContactDetailPage kind="vendor" />} />

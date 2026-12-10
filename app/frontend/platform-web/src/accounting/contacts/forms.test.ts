@@ -69,6 +69,31 @@ describe('contact form', () => {
     expect(overseas.input?.placeOfSupply).toBe('96');
   });
 
+  it('vendor bank details: checked, both or neither, sent only for vendors', () => {
+    const vendor = {
+      ...contactFormFrom(null, 'vendor'),
+      displayName: 'Pack Co',
+      gstTreatment: 'unregistered' as const,
+    };
+    expect(
+      contactInput({ ...vendor, bankAccountNumber: '5010 0012 345678', bankIfsc: 'hdfc0001234' })
+        .input,
+    ).toMatchObject({ bankAccountNumber: '50100012345678', bankIfsc: 'HDFC0001234' });
+    expect(
+      contactInput({ ...vendor, bankAccountNumber: '12AB', bankIfsc: 'HDFC1234' }).problems,
+    ).toEqual(['Bank account number must be 6 to 18 digits', 'IFSC must look like HDFC0001234']);
+    expect(contactInput({ ...vendor, bankAccountNumber: '50100012345678' }).problems).toEqual([
+      'Give both the bank account number and the IFSC',
+    ]);
+    const customer = {
+      ...contactFormFrom(null, 'customer'),
+      displayName: 'Nykaa',
+      bankAccountNumber: '50100012345678',
+      bankIfsc: 'HDFC0001234',
+    };
+    expect(contactInput(customer).input).toMatchObject({ bankAccountNumber: null, bankIfsc: null });
+  });
+
   it('lists every problem at once', () => {
     expect(
       contactInput({

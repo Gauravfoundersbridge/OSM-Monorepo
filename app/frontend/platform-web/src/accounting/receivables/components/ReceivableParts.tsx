@@ -354,10 +354,13 @@ export function RefundModal({
   minDate,
   onRefund,
   onClose,
+  accountLabel = 'Paid from',
 }: {
   title: string;
   availablePaise: number;
   minDate: string;
+  /** "Paid from" when we pay a customer back; "Deposited to" when a vendor pays us. */
+  accountLabel?: string;
   onRefund: (input: RefundInput) => Promise<unknown>;
   onClose: () => void;
 }): JSX.Element {
@@ -386,7 +389,7 @@ export function RefundModal({
     if (paise === null || paise <= 0) problems.push('Enter the amount refunded');
     else if (paise > availablePaise)
       problems.push(`More than the ${formatInr(availablePaise)} available`);
-    if (!accountId) problems.push('Choose the account it was paid from');
+    if (!accountId) problems.push(`Choose the account (${accountLabel.toLowerCase()})`);
     if (problems.length) return setErrors(problems);
     setBusy(true);
     try {
@@ -445,7 +448,7 @@ export function RefundModal({
           />
         </label>
         <label>
-          Paid from*
+          {accountLabel}*
           <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             <option value="">Select a bank or cash account</option>
             {options.map((a) => (

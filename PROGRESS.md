@@ -7,7 +7,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
 - **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
 - **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
-- **Accounting (Books, Satyam, `satyam-feat`):** B0–B3 complete and merged (PRs #7–#20); B4 purchases backend on `satyam-books-b4-be` (warehouse integration contract in `docs/accounting/16-b4-purchases.md`), screens next — see `docs/accounting/PROGRESS.md`.
+- **Accounting (Books, Satyam, `satyam-feat`):** B0–B3 complete and merged (PRs #7–#20); B4 purchases backend merged (PR #21, warehouse contract in `docs/accounting/16-b4-purchases.md`); B4 screens on `satyam-books-b4-fe` — see `docs/accounting/PROGRESS.md`.
 - **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
 
 ## Project tracker (source of truth for tasks, owners, dates)
@@ -71,6 +71,13 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P6** (PR #3, merged): orders API in order-management-service — `POST /orders`, `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`; tenant from `x-organisation-id` header until B-14; validation errors return `errors[]`. See the service README.
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
+
+### 2026-12-10 — Satyam: Accounting B4 screens (B4 purchases complete)
+
+- `platform-web` `src/accounting/purchases/`: Purchases menu with Expenses, Purchase Orders (receive goods, convert to bill), Goods Received, Bills (three-way match: post accepting differences with a note), Payments Made, Vendor Credits, Payment Runs (approve, bank file, mark paid), Purchase Settings; vendor bank details; bills and unused credit on the vendor's page.
+- Details: `docs/accounting/17-b4-screens.md`.
+- FYI team: in platform-web, `tsc -p .` checks nothing (references-only `tsconfig.json`); `npm run typecheck` (`tsc -b`) is the real check.
+- Verified: 107 web tests, root lint, typecheck, tests and build, Chrome run against the built service.
 
 ### 2026-12-10 — Satyam: Accounting B4 purchases (backend)
 

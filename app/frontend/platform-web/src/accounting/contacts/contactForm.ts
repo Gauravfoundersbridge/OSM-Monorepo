@@ -91,6 +91,10 @@ export interface ContactFormState {
   tdsSection: string;
   msmeType: MsmeType | '';
   udyamNumber: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
+  bankIfsc: string;
+  bankName: string;
   notes: string;
   isActive: boolean;
 }
@@ -129,6 +133,10 @@ export function contactFormFrom(contact: Contact | null, kind: ContactKind): Con
     tdsSection: contact?.tdsSection ?? '',
     msmeType: contact?.msmeType ?? '',
     udyamNumber: contact?.udyamNumber ?? '',
+    bankAccountName: contact?.bankAccountName ?? '',
+    bankAccountNumber: contact?.bankAccountNumber ?? '',
+    bankIfsc: contact?.bankIfsc ?? '',
+    bankName: contact?.bankName ?? '',
     notes: contact?.notes ?? '',
     isActive: contact?.isActive ?? true,
   };
@@ -166,6 +174,14 @@ export function contactInput(form: ContactFormState): {
   if (form.creditLimit.trim() && credit === null)
     problems.push('Credit limit must be rupees with up to 2 decimals');
   if (form.msmeType && !form.udyamNumber.trim()) problems.push('Give the Udyam number');
+  const accountNo = form.bankAccountNumber.replace(/\s+/g, '');
+  const ifsc = form.bankIfsc.trim().toUpperCase();
+  if (accountNo && !/^\d{6,18}$/.test(accountNo))
+    problems.push('Bank account number must be 6 to 18 digits');
+  if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc))
+    problems.push('IFSC must look like HDFC0001234');
+  if ((accountNo || ifsc) && !(accountNo && ifsc))
+    problems.push('Give both the bank account number and the IFSC');
   const persons = form.persons.filter((p) => p.name.trim() || p.email.trim() || p.phone.trim());
   if (persons.some((p) => !p.name.trim())) problems.push('Every contact person needs a name');
   if (persons.some((p) => p.email.trim() && !EMAIL.test(p.email.trim())))
@@ -204,6 +220,10 @@ export function contactInput(form: ContactFormState): {
       tdsSection: form.isVendor ? form.tdsSection || null : null,
       msmeType: form.isVendor ? form.msmeType || null : null,
       udyamNumber: form.isVendor ? form.udyamNumber.trim().toUpperCase() || null : null,
+      bankAccountName: form.isVendor ? form.bankAccountName.trim() || null : null,
+      bankAccountNumber: form.isVendor ? accountNo || null : null,
+      bankIfsc: form.isVendor ? ifsc || null : null,
+      bankName: form.isVendor ? form.bankName.trim() || null : null,
       notes: form.notes.trim() || null,
       isActive: form.isActive,
     },

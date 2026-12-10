@@ -163,10 +163,12 @@ export function SalesTotals({
   gst,
   label,
   children,
+  emptyText = 'Choose a customer and fill a line to see the tax and total.',
 }: {
   gst: GstComputation | null;
   label: string;
   children?: ReactNode;
+  emptyText?: string;
 }): JSX.Element {
   return (
     <section className="card totals" aria-label={label}>
@@ -205,7 +207,7 @@ export function SalesTotals({
           <dd className="grand">{formatInr(gst.totals.totalPaise)}</dd>
         </dl>
       ) : (
-        <p className="muted small">Choose a customer and fill a line to see the tax and total.</p>
+        <p className="muted small">{emptyText}</p>
       )}
       {gst && gst.issues.length > 0 && (
         <ul className="small">
