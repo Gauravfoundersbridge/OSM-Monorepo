@@ -110,75 +110,104 @@ export class TdsService {
    * cannot both stay under the limit.
    */
   record(organisationId: string, dto: RecordTdsDeductionDto, actor: string): Promise<TdsDeduction> {
-    return this.orgContext.run(organisationId, async (manager) => {
-      await this.entity(manager, organisationId, dto.entityId);
-      const settings = await this.settingsIn(manager, organisationId, dto.entityId);
-      if (!settings.tdsEnabled)
-        throw new BusinessRuleException('tds.disabled', 'TDS is switched off for this company');
-      if (dto.pan && kindFromPan(dto.pan) !== dto.deducteeKind)
-        throw new BusinessRuleException(
-          'tds.pan_kind',
-          `PAN ${dto.pan} belongs to a ${kindFromPan(dto.pan).replace('_', '/')}, not a ${dto.deducteeKind.replace('_', '/')}`,
-        );
-      const key = deducteeKey(dto);
-      await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-        `tds:${dto.entityId}:${dto.section}:${key}`,
-      ]);
-      const result = await this.computeIn(manager, organisationId, dto);
-      if (result.reason === 'section_not_in_force')
-        throw new BusinessRuleException('tds.section', result.notes[0]);
-      return manager.save(
-        manager.create(TdsDeduction, {
-          organisationId,
-          entityId: dto.entityId,
-          partyId: dto.partyId ?? null,
-          deducteeKey: key,
-          deducteeName: dto.deducteeName,
-          pan: dto.pan ?? null,
-          deducteeKind: dto.deducteeKind,
-          section: dto.section,
-          txnDate: dto.date,
-          fy: result.fy,
-          quarter: result.quarter,
-          basePaise: dto.amountPaise,
-          taxableBasePaise: result.taxableBasePaise,
-          rateBp:
-            result.certificateRateBp !== null &&
-            result.certificateBasePaise === result.taxableBasePaise
-              ? result.certificateRateBp
-              : result.rateBp,
-          tdsPaise: result.tdsPaise,
-          reason: result.reason,
-          certificateId: result.certificate?.id ?? null,
-          certificateBasePaise: result.certificateBasePaise,
-          sourceKind: dto.sourceKind ?? 'manual',
-          sourceId: dto.sourceId ?? null,
-          reference: dto.reference ?? null,
-          journalId: null,
-          challanId: null,
-          status: 'active',
-          reversalReason: null,
-          createdBy: actor,
-        }),
+    return this.orgContext.run(organisationId, (manager) =>
+      this.recordIn(manager, organisationId, dto, actor),
+    );
+  }
+
+  /** Whether TDS is switched on for the company (Settings → TDS). */
+  async enabledIn(
+    manager: EntityManager,
+    organisationId: string,
+    entityId: string,
+  ): Promise<boolean> {
+    return (await this.settingsIn(manager, organisationId, entityId)).tdsEnabled;
+  }
+
+  /** `record` inside the caller's transaction (bills post their TDS this way). */
+  async recordIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: RecordTdsDeductionDto,
+    actor: string,
+  ): Promise<TdsDeduction> {
+    await this.entity(manager, organisationId, dto.entityId);
+    const settings = await this.settingsIn(manager, organisationId, dto.entityId);
+    if (!settings.tdsEnabled)
+      throw new BusinessRuleException('tds.disabled', 'TDS is switched off for this company');
+    if (dto.pan && kindFromPan(dto.pan) !== dto.deducteeKind)
+      throw new BusinessRuleException(
+        'tds.pan_kind',
+        `PAN ${dto.pan} belongs to a ${kindFromPan(dto.pan).replace('_', '/')}, not a ${dto.deducteeKind.replace('_', '/')}`,
       );
-    });
+    const key = deducteeKey(dto);
+    await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `tds:${dto.entityId}:${dto.section}:${key}`,
+    ]);
+    const result = await this.computeIn(manager, organisationId, dto);
+    if (result.reason === 'section_not_in_force')
+      throw new BusinessRuleException('tds.section', result.notes[0]);
+    return manager.save(
+      manager.create(TdsDeduction, {
+        organisationId,
+        entityId: dto.entityId,
+        partyId: dto.partyId ?? null,
+        deducteeKey: key,
+        deducteeName: dto.deducteeName,
+        pan: dto.pan ?? null,
+        deducteeKind: dto.deducteeKind,
+        section: dto.section,
+        txnDate: dto.date,
+        fy: result.fy,
+        quarter: result.quarter,
+        basePaise: dto.amountPaise,
+        taxableBasePaise: result.taxableBasePaise,
+        rateBp:
+          result.certificateRateBp !== null &&
+          result.certificateBasePaise === result.taxableBasePaise
+            ? result.certificateRateBp
+            : result.rateBp,
+        tdsPaise: result.tdsPaise,
+        reason: result.reason,
+        certificateId: result.certificate?.id ?? null,
+        certificateBasePaise: result.certificateBasePaise,
+        sourceKind: dto.sourceKind ?? 'manual',
+        sourceId: dto.sourceId ?? null,
+        reference: dto.reference ?? null,
+        journalId: null,
+        challanId: null,
+        status: 'active',
+        reversalReason: null,
+        createdBy: actor,
+      }),
+    );
   }
 
   reverse(organisationId: string, id: string, reason: string): Promise<TdsDeduction> {
-    return this.orgContext.run(organisationId, async (manager) => {
-      const row = await manager.findOne(TdsDeduction, { where: { id, organisationId } });
-      if (!row) throw new NotFoundException(`TDS deduction ${id} not found`);
-      if (row.status === 'reversed')
-        throw new BusinessRuleException('tds.already_reversed', 'Already reversed');
-      if (row.challanId)
-        throw new BusinessRuleException(
-          'tds.in_challan',
-          'Paid in a challan; reverse the challan first',
-        );
-      row.status = 'reversed';
-      row.reversalReason = reason;
-      return manager.save(row);
-    });
+    return this.orgContext.run(organisationId, (manager) =>
+      this.reverseIn(manager, organisationId, id, reason),
+    );
+  }
+
+  /** `reverse` inside the caller's transaction (voiding a bill). */
+  async reverseIn(
+    manager: EntityManager,
+    organisationId: string,
+    id: string,
+    reason: string,
+  ): Promise<TdsDeduction> {
+    const row = await manager.findOne(TdsDeduction, { where: { id, organisationId } });
+    if (!row) throw new NotFoundException(`TDS deduction ${id} not found`);
+    if (row.status === 'reversed')
+      throw new BusinessRuleException('tds.already_reversed', 'Already reversed');
+    if (row.challanId)
+      throw new BusinessRuleException(
+        'tds.in_challan',
+        'Paid in a challan; reverse the challan first',
+      );
+    row.status = 'reversed';
+    row.reversalReason = reason;
+    return manager.save(row);
   }
 
   list(organisationId: string, query: ListTdsDeductionsQuery): Promise<TdsDeductionPage> {

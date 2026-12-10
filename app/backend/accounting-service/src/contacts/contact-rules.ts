@@ -21,6 +21,9 @@ export interface ContactFields {
   tdsSection: string | null;
   udyamNumber: string | null;
   msmeType: 'micro' | 'small' | 'medium' | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
+  bankIfsc?: string | null;
 }
 
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -40,6 +43,9 @@ export function normaliseContact(input: ContactFields): {
     pan: input.pan?.trim().toUpperCase() || null,
     udyamNumber: input.udyamNumber?.trim().toUpperCase() || null,
     tdsSection: input.tdsSection?.trim() || null,
+    bankAccountNumber: input.bankAccountNumber?.replace(/\s+/g, '') || null,
+    bankIfsc: input.bankIfsc?.trim().toUpperCase() || null,
+    bankAccountName: input.bankAccountName?.trim() || null,
   };
 
   if (!c.isCustomer && !c.isVendor) problems.push('A contact must be a customer, a vendor or both');
@@ -95,6 +101,13 @@ export function normaliseContact(input: ContactFields): {
   if (c.udyamNumber && !UDYAM.test(c.udyamNumber))
     problems.push('Udyam number must look like UDYAM-MH-01-0001234');
   if (c.msmeType && !c.udyamNumber) problems.push('Give the Udyam number for an MSME vendor');
+
+  if (c.bankAccountNumber && !/^\d{6,18}$/.test(c.bankAccountNumber))
+    problems.push('Bank account number must be 6 to 18 digits');
+  if (c.bankIfsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(c.bankIfsc))
+    problems.push('IFSC must look like HDFC0001234 (4 letters, 0, then 6 letters or digits)');
+  if ((c.bankAccountNumber || c.bankIfsc) && !(c.bankAccountNumber && c.bankIfsc))
+    problems.push('Give both the bank account number and the IFSC');
 
   if (c.contactPersons.filter((p) => p.isPrimary).length > 1)
     problems.push('Only one contact person can be primary');

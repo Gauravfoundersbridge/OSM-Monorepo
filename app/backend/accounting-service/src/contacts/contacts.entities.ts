@@ -107,6 +107,15 @@ export class Contact {
   msmeType!: 'micro' | 'small' | 'medium' | null;
   @Column({ name: 'udyam_number', type: 'varchar', length: 19, nullable: true })
   udyamNumber!: string | null;
+  /** Vendor bank account for payment runs (B4). */
+  @Column({ name: 'bank_account_name', type: 'varchar', length: 120, nullable: true })
+  bankAccountName!: string | null;
+  @Column({ name: 'bank_account_number', type: 'varchar', length: 18, nullable: true })
+  bankAccountNumber!: string | null;
+  @Column({ name: 'bank_ifsc', type: 'char', length: 11, nullable: true })
+  bankIfsc!: string | null;
+  @Column({ name: 'bank_name', type: 'varchar', length: 120, nullable: true })
+  bankName!: string | null;
   @Column({ type: 'text', nullable: true }) notes!: string | null;
   @Column({ type: 'text', array: true }) tags!: string[];
   /** Ids in other modules, e.g. { "oms.customerId": "…" }; filled when modules are linked. */

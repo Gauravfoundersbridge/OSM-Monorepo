@@ -1,3 +1,40 @@
+import {
+  BillsController,
+  ExpensesController,
+  PaymentRunsController,
+  PaymentsMadeController,
+  PurchaseOrdersController,
+  PurchaseSettingsController,
+  ReceivesController,
+  VendorCreditsController,
+} from '../purchases/purchases.controller';
+import { BillsService } from '../purchases/bills.service';
+import { ExpensesService } from '../purchases/expenses.service';
+import { PayablesService } from '../purchases/payables.service';
+import { PaymentRunsService } from '../purchases/payment-runs.service';
+import { PaymentsMadeService } from '../purchases/payments-made.service';
+import { PurchaseBuilder } from '../purchases/purchase-builder';
+import { PurchaseOrdersService } from '../purchases/purchase-orders.service';
+import {
+  Bill,
+  BillLine,
+  BillReceiveMatch,
+  Expense,
+  LandedCostAllocation,
+  PayableApplication,
+  PaymentMade,
+  PaymentRun,
+  PaymentRunItem,
+  PurchaseOrder,
+  PurchaseOrderLine,
+  PurchaseReceive,
+  PurchaseReceiveLine,
+  PurchaseSettings,
+  VendorCredit,
+  VendorCreditLine,
+} from '../purchases/purchases.entities';
+import { ReceivesService } from '../purchases/receives.service';
+import { VendorCreditsService } from '../purchases/vendor-credits.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrgContext } from '../common/org-context.service';
@@ -130,12 +167,29 @@ export const BOOKS_ENTITIES = [
   OutboundMessage,
   ReminderRule,
   ReminderLog,
+  PurchaseSettings,
+  PurchaseOrder,
+  PurchaseOrderLine,
+  PurchaseReceive,
+  PurchaseReceiveLine,
+  Bill,
+  BillLine,
+  BillReceiveMatch,
+  LandedCostAllocation,
+  VendorCredit,
+  VendorCreditLine,
+  PaymentMade,
+  PayableApplication,
+  Expense,
+  PaymentRun,
+  PaymentRunItem,
 ];
 
 /**
  * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b),
  * payments received and credit notes (B3c), estimates, sales orders, challans and
- * recurring invoices (B3d), PDFs, statements, sending, reminders, import/export (B3e). Areas stay in their own folders
+ * recurring invoices (B3d), PDFs, statements, sending, reminders, import/export (B3e),
+ * purchases: orders, goods received, bills, vendor credits, payments made, expenses, payment runs (B4). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -167,6 +221,14 @@ export const BOOKS_ENTITIES = [
     MessagesController,
     RemindersController,
     TransferController,
+    PurchaseOrdersController,
+    ReceivesController,
+    BillsController,
+    VendorCreditsController,
+    PaymentsMadeController,
+    ExpensesController,
+    PaymentRunsController,
+    PurchaseSettingsController,
   ],
   providers: [
     OrgContext,
@@ -200,6 +262,15 @@ export const BOOKS_ENTITIES = [
     { provide: MESSAGE_SENDER, useClass: NoProviderSender },
     RemindersService,
     TransferService,
+    PurchaseBuilder,
+    PayablesService,
+    BillsService,
+    VendorCreditsService,
+    PaymentsMadeService,
+    ReceivesService,
+    PurchaseOrdersService,
+    ExpensesService,
+    PaymentRunsService,
   ],
   exports: [
     JournalsService,

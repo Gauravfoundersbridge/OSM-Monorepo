@@ -76,6 +76,11 @@ class ContactFieldsDto {
   @IsOptional() @IsString() @MaxLength(12) tdsSection?: string | null;
   @IsOptional() @IsIn(['micro', 'small', 'medium']) msmeType?: 'micro' | 'small' | 'medium' | null;
   @IsOptional() @IsString() @MaxLength(19) udyamNumber?: string | null;
+  /** Vendor bank account (payment runs). */
+  @IsOptional() @IsString() @MaxLength(120) bankAccountName?: string | null;
+  @IsOptional() @IsString() @MaxLength(18) bankAccountNumber?: string | null;
+  @IsOptional() @IsString() @MaxLength(11) bankIfsc?: string | null;
+  @IsOptional() @IsString() @MaxLength(120) bankName?: string | null;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
   @IsOptional()
   @IsArray()

@@ -120,6 +120,16 @@ Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gap
 - Route order matters: a parameter route such as `:resource/:id/pdf` also matches `statements/:id/pdf`. Write the paths out.
 - Walk-through: `docs\accounting\try-documents.ps1`. Details: `14-b3e-documents-messaging.md`.
 
+## Purchases (B4)
+
+- Code in `src/purchases/`. `PurchaseBuilder` is the purchase twin of `SalesBuilder`; `PayablesService` the twin of `ReceivablesService` (open items `bill`, `payment_made`, `vendor_credit` on Accounts payable / Vendor advances).
+- Goods received post Dr Inventory, Cr GRNI (open item `purchase_receive`). A bill line on a PO line (goods) or on a received line clears GRNI oldest receipt first (`bill_receive_matches`); price difference to `purchase_price_variance`. Voiding the bill deletes its matches, so the goods are unbilled again.
+- Three-way match runs at posting; `acceptVariance` + note overrides. Tolerances in `purchase_settings`.
+- TDS: `TdsService.recordIn` inside the bill's transaction; the deduction's `journal_id` is the bill's journal; void calls `reverseIn`.
+- GST engine: for purchases the supplier state is the vendor's GSTIN state (fixed in B4). Overseas vendor = treatment `export_with_payment`, place of supply 96, reverse charge on.
+- Warehouse receipts: `source: 'wms'` + `externalId`, advisory lock then lookup, so retries are safe; posted as automatic (late into a soft-closed period).
+- Walk-through: `docs\accounting\try-purchases.ps1`. Details and the WMS contract: `16-b4-purchases.md`.
+
 ## Running the screens
 
 ```powershell

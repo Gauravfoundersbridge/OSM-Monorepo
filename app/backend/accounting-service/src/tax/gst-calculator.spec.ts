@@ -43,6 +43,8 @@ const doc = (extra: Partial<GstDocumentInput> = {}): GstDocumentInput => ({
 
 /** A Karnataka buyer GSTIN with a correct check character. */
 const buyerGstin = '29AAPFU0939F1Z' + gstinCheckChar('29AAPFU0939F1Z');
+/** A Maharashtra vendor GSTIN (same state as the registration). */
+const mhVendorGstin = '27AABCP1234K1Z' + gstinCheckChar('27AABCP1234K1Z');
 
 describe('supply type and place of supply', () => {
   it('splits CGST+SGST within the state and IGST across states; SEZ/export always IGST', () => {
@@ -210,7 +212,7 @@ describe('GST computation', () => {
       doc({
         direction: 'purchase',
         treatment: 'b2b',
-        counterpartyGstin: buyerGstin,
+        counterpartyGstin: mhVendorGstin,
         placeOfSupply: '27',
         lines: [line(100000), line(10000, rate(500), { itcBlocked: true })],
       }),
@@ -223,6 +225,20 @@ describe('GST computation', () => {
       { systemKey: 'gst_ineligible_itc', head: 'sgst', debitPaise: 250, creditPaise: 0 },
     ]);
     expect(r.gstr1Table).toBeNull();
+  });
+
+  it("purchase from another state: IGST, decided by the vendor's state, not ours", () => {
+    const r = computeGst(
+      doc({
+        direction: 'purchase',
+        treatment: 'b2b',
+        counterpartyGstin: buyerGstin, // Karnataka vendor, we are in Maharashtra
+        placeOfSupply: '27',
+        lines: [line(100000)],
+      }),
+    );
+    expect(r.supplyType).toBe('inter');
+    expect(r.totals).toMatchObject({ igstPaise: 18000, cgstPaise: 0, itcPaise: 18000 });
   });
 
   it('purchase under reverse charge: we pay the tax ourselves and claim it back', () => {
