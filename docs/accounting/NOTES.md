@@ -96,6 +96,19 @@ Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gap
 - The shared invoice and credit note logic is in `src/sales/sales-builder.ts`.
 - Walk-through: `docs\accounting\try-payments.ps1`. Details: `10-b3c-payments-credit-notes.md`.
 
+## Estimates, sales orders, challans, recurring invoices (B3d)
+
+- Estimates, orders and challans live in one table, `books.sales_documents` (`kind`), with no journals. They are numbered when issued: series `estimate` (EST), `sales_order` (SO) and `delivery_challan` (DC).
+- They become invoices through `InvoicesService.createIn(manager, …, origin)`:
+  - each invoice keeps `source_document_id`, and its lines keep `source_line_id`;
+  - invoiced quantity = sum of those invoice lines on invoices not void (drafts count);
+  - `checkSourceLines` stops an invoice going beyond an order line, and stops a manual invoice claiming one.
+- Recurring invoices (`books.recurring_invoices`, lines as JSON) make invoices with source `recurring` and `recurring_profile_id`. There is a unique index on (profile, invoice date).
+  - The scheduler (`RecurringInvoicesScheduler`, 00:45 IST, off with `BOOKS_SCHEDULER_ENABLED=false`) reads across organisations through the `scheduler_scan` policy.
+  - A refused draft keeps `next_run_date` and saves `last_error`. A refused posting leaves a draft.
+- Raw SQL returning a `date` column: select it as `::text`, or it comes back as a JS Date shifted by the time zone.
+- Walk-through: `docs\accounting\try-sales-documents.ps1`. Details: `12-b3d-sales-documents.md`.
+
 ## Running the screens
 
 ```powershell

@@ -11,7 +11,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents (five parts, ADR-B011)                                            | B3a, B3b, B3c BE merged; B3c screens built     |
+| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3c merged; B3d backend built              |
 | B4    | Purchases                                                                         | —                                              |
 | B5    | Banking                                                                           | —                                              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
@@ -20,19 +20,15 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`1eaf32e`) has B0–B2, B3a, B3b and the B3c backend (PRs #11–#15).
-- B3c screens built on **`satyam-books-b3c-fe`** (from `1eaf32e`), **uncommitted**:
-  - Sales → Payments Received (list, record, view with apply, refund, void, undo);
-  - Sales → Credit Notes (list, form from an invoice, view with post, apply, refund, void, undo);
-  - on the invoice: record payment, create credit note, write off, the payments and credits list, a note when the customer has unused credit.
-  - Details are in `11-b3c-screens.md`. With these, B3c is complete.
+- `satyam-feat` (`f4eefa1`) has B0–B2, B3a, B3b and B3c (PRs #11–#16).
+- B3d backend built on **`satyam-books-b3d-be`** (from `f4eefa1`), **uncommitted**: estimates, sales orders, delivery challans (one `sales_documents` table, conversions to invoices, part invoicing) and recurring invoices (daily scheduler at 00:45). Details are in `12-b3d-sales-documents.md`.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, then open http://localhost:3000/accounting → Sales → Payments Received / Credit Notes (or Record payment from an invoice).
-2. Commit on `satyam-books-b3c-fe` (`feat(platform-web): accounting B3c payments received and credit note screens`), push, and open a PR into `satyam-feat`.
-3. B3d backend on `satyam-books-b3d-be`: estimates, sales orders, delivery challans, recurring invoices (converting into invoices).
-4. Waiting on the CA: the earlier question list, plus questions 19–22 in `10-b3c-payments-credit-notes.md`.
+1. On Windows: stop the service, then `npm run build -w accounting-service` and `npm run migration:run -w accounting-service` (adds `BooksSalesDocuments`). Start the service and run `docs\accounting\try-sales-documents.ps1`.
+2. Commit on `satyam-books-b3d-be` (`feat(accounting-service): B3d estimates, sales orders, delivery challans, recurring invoices`), push, and open a PR into `satyam-feat`.
+3. B3d screens on `satyam-books-b3d-fe`.
+4. Waiting on the CA: the earlier list, plus questions 19–24 (`10-…` and `12-…`).
 
 ## Open questions
 
@@ -47,6 +43,13 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (evening, 3)
+
+- B3c screens merged (PR #16). B3d backend on `satyam-books-b3d-be`:
+  - estimates, sales orders, delivery challans: numbered when issued; convert to invoice (orders and challans in part) or to a sales order; invoiced quantity worked out from invoice lines;
+  - recurring invoices: daily run with catch-up, draft fallback, pause/resume/stop/run now.
+- Verified: 125 unit tests, 72 integration tests (7 new), upgrade on a database with data, walk-through. Two bugs found by the tests and fixed (date shift in plain SQL; a refused run not recorded).
 
 ### 2026-12-10 (evening, 2)
 

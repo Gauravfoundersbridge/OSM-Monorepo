@@ -38,6 +38,8 @@ export class InvoiceLineDto {
   @IsOptional() @IsString() @MaxLength(32) taxCode?: string;
   /** Income account; default: the item's sales account, else Sales. */
   @IsOptional() @IsUUID() accountId?: string;
+  /** Sales order or challan line this invoices (kept when a converted invoice is edited). */
+  @IsOptional() @IsUUID() sourceLineId?: string;
 }
 
 export class InvoiceFieldsDto {

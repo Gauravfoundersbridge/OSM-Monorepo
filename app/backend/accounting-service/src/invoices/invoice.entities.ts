@@ -20,7 +20,7 @@ export type InvoiceStatus = 'draft' | 'posted' | 'void';
 /** What users see: from status, balance and due date. */
 export type InvoiceDisplayStatus =
   'draft' | 'unpaid' | 'overdue' | 'partially_paid' | 'paid' | 'void';
-export type InvoiceSource = 'manual' | 'recurring' | 'oms' | 'sales_order' | 'estimate';
+export type InvoiceSource = 'manual' | 'recurring' | 'oms' | 'sales_order' | 'estimate' | 'challan';
 
 const money = (name: string) =>
   Column({ name, type: 'bigint', transformer: paiseTransformer }) as PropertyDecorator;
@@ -77,6 +77,12 @@ export class Invoice {
   @Column({ name: 'customer_notes', type: 'text', nullable: true }) customerNotes!: string | null;
   @Column({ type: 'text', nullable: true }) terms!: string | null;
   @Column({ type: 'varchar', length: 12 }) source!: InvoiceSource;
+  /** Estimate, sales order or challan it was made from (B3d). */
+  @Column({ name: 'source_document_id', type: 'uuid', nullable: true })
+  sourceDocumentId!: string | null;
+  /** Recurring invoice schedule that created it (B3d). */
+  @Column({ name: 'recurring_profile_id', type: 'uuid', nullable: true })
+  recurringProfileId!: string | null;
   @Column({ name: 'cloned_from_id', type: 'uuid', nullable: true }) clonedFromId!: string | null;
   @Column({ name: 'journal_id', type: 'uuid', nullable: true }) journalId!: string | null;
   @Column({ name: 'posted_at', type: 'timestamptz', nullable: true }) postedAt!: Date | null;
@@ -120,4 +126,6 @@ export class InvoiceLine {
   @money('amount_paise') amountPaise!: number;
   /** Income account credited for the taxable value. */
   @Column({ name: 'account_id', type: 'uuid' }) accountId!: string;
+  /** The sales order or challan line it invoices (B3d). */
+  @Column({ name: 'source_line_id', type: 'uuid', nullable: true }) sourceLineId!: string | null;
 }

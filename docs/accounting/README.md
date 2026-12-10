@@ -8,17 +8,17 @@ Module spec: **D2C OS Build Spec 3 — Books: Accounting** (client document, 7 D
 
 Follows Spec 3 §18, adapted to this repo's service architecture. Each phase ships its backend with tests; screens in `platform-web` `/accounting` follow each backend phase.
 
-| Phase | Scope                                                                                                                                                                                           | Status                 |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| B0    | Foundation inside accounting-service: `books` schema, migrations, organisation context + row-level security, paise money, gapless numbering, Books-local legal entities                         | **Done** (9 Dec)       |
-| B1    | Ledger core: D2C chart of accounts, balanced immutable journals, periods and locks, posting engine (versioned rules, exceptions, replay, simulation), trial balance and general ledger          | **Done** (9 Dec)       |
-| B2    | Tax engine: GST (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess), TDS with thresholds and certificates, TCS 206C(1H), versioned rate tables, unit-test suite for Founders Bridge | **Done** (10 Dec)      |
-| B3    | Sales: contacts and items, invoices (manual and OMS-sourced), credit notes, payments received, estimates, sales orders, challans, recurring, reminders, statements, PDFs                        | B3a, B3b done (10 Dec) |
-| B4    | Purchases: POs, bills with three-way match and landed cost, vendor credits, expenses, payments made, payment runs with bank files, TDS deduction, documents inbox (OCR)                         |                        |
-| B5    | Banking: accounts, statement parsers (HDFC, ICICI first), rules, matching, reconciliation, transfers, loans                                                                                     |                        |
-| B6    | GST outputs: `GstAdapter` (mock until a GSP is chosen), e-invoice, e-way bill, GSTR-1 JSON, GSTR-3B workings, 2B reconciliation, ITC register, RCM, TDS challans and 26Q, 26AS                  |                        |
-| B7    | Automatic postings: every Spec 3 §9 default rule against fixture events, control tie-outs, close checklist, FX revaluation, opening balances, Tally import/export                               |                        |
-| B8    | Report catalogue (§16), auditor pack, acceptance scenarios (§17), 10-million-line performance test, parity sign-off                                                                             |                        |
+| Phase | Scope                                                                                                                                                                                           | Status                              |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| B0    | Foundation inside accounting-service: `books` schema, migrations, organisation context + row-level security, paise money, gapless numbering, Books-local legal entities                         | **Done** (9 Dec)                    |
+| B1    | Ledger core: D2C chart of accounts, balanced immutable journals, periods and locks, posting engine (versioned rules, exceptions, replay, simulation), trial balance and general ledger          | **Done** (9 Dec)                    |
+| B2    | Tax engine: GST (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess), TDS with thresholds and certificates, TCS 206C(1H), versioned rate tables, unit-test suite for Founders Bridge | **Done** (10 Dec)                   |
+| B3    | Sales: contacts and items, invoices (manual and OMS-sourced), credit notes, payments received, estimates, sales orders, challans, recurring, reminders, statements, PDFs                        | B3a–B3c done, B3d BE built (10 Dec) |
+| B4    | Purchases: POs, bills with three-way match and landed cost, vendor credits, expenses, payments made, payment runs with bank files, TDS deduction, documents inbox (OCR)                         |                                     |
+| B5    | Banking: accounts, statement parsers (HDFC, ICICI first), rules, matching, reconciliation, transfers, loans                                                                                     |                                     |
+| B6    | GST outputs: `GstAdapter` (mock until a GSP is chosen), e-invoice, e-way bill, GSTR-1 JSON, GSTR-3B workings, 2B reconciliation, ITC register, RCM, TDS challans and 26Q, 26AS                  |                                     |
+| B7    | Automatic postings: every Spec 3 §9 default rule against fixture events, control tie-outs, close checklist, FX revaluation, opening balances, Tally import/export                               |                                     |
+| B8    | Report catalogue (§16), auditor pack, acceptance scenarios (§17), 10-million-line performance test, parity sign-off                                                                             |                                     |
 
 ## Decisions (record of where the build differs from the spec text)
 
@@ -50,6 +50,8 @@ Follows Spec 3 §18, adapted to this repo's service architecture. Each phase shi
 - Undo writes the opposite journal. Voiding reverses every journal of the document.
 - So the ledger's open items and the document balances always agree, and the integration test checks this after every step.
 - Spare payment money is a Customer advance (liability). Spare credit-note credit stays in Accounts receivable as the note's own open item.
+
+**ADR-B013 — Documents before the invoice.** Estimates, sales orders and delivery challans share one table (`sales_documents`, `kind` decides the rules) and write no journals. They become invoices through `InvoicesService.createIn`, so invoice rules stay in one place. Invoice lines keep `source_line_id`, and how much of an order or challan is invoiced is always calculated from invoices that are not void. Recurring invoices are schedules that make ordinary invoices (draft, or posted with a draft fallback), one per run date.
 
 ## Open questions
 
