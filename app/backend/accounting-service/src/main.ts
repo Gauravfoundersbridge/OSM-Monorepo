@@ -17,7 +17,8 @@ async function bootstrap(): Promise<void> {
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new HttpExceptionFilter(config.serviceName));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  app.enableCors();
+  // The web app reads PDF and CSV file names from Content-Disposition (B3e).
+  app.enableCors({ exposedHeaders: ['Content-Disposition'] });
   if (config.apiDocumentation) {
     const options = new DocumentBuilder()
       .setTitle(`${config.serviceName} API`)

@@ -25,6 +25,9 @@ import { InvoiceView } from '../invoiceTypes';
 import { useEntity } from '../../entityContext';
 import { ApplicationsTable, ReasonModal } from '../../receivables/components/ReceivableParts';
 import { customerCredits, writeOffInvoice } from '../../receivables/receivablesApi';
+import { DocumentButtons } from '../../documents/components/DocumentButtons';
+import { RemindersCard } from '../../documents/components/RemindersCard';
+import { SentMessages } from '../../documents/components/SentMessages';
 
 /** One invoice (Zoho invoice view): header, bill/ship to, lines, tax breakup, actions. */
 export function InvoiceDetailPage(): JSX.Element {
@@ -39,6 +42,7 @@ export function InvoiceDetailPage(): JSX.Element {
   const [voiding, setVoiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [writingOff, setWritingOff] = useState(false);
+  const [sent, setSent] = useState(0);
   const { entity } = useEntity();
   const open = data.data?.status === 'posted' && data.data.balancePaise > 0;
   const credits = useAsync(
@@ -104,6 +108,17 @@ export function InvoiceDetailPage(): JSX.Element {
             <Link className="button" to="/accounting/invoices">
               Back
             </Link>
+            <DocumentButtons
+              resource="invoices"
+              id={inv.id}
+              label={inv.invoiceNo ?? 'invoice'}
+              sendAs={inv.status === 'posted' ? 'invoice' : undefined}
+              onErrors={setErrors}
+              onSent={() => {
+                setSent((n) => n + 1);
+                data.reload();
+              }}
+            />
             {draft && (
               <>
                 <button
@@ -417,6 +432,16 @@ export function InvoiceDetailPage(): JSX.Element {
           />
         </section>
       )}
+
+      {posted && inv.balancePaise > 0 && (
+        <RemindersCard
+          invoiceId={inv.id}
+          stopped={inv.remindersStopped}
+          stopReason={inv.remindersStopReason}
+          onChanged={data.reload}
+        />
+      )}
+      <SentMessages documentId={inv.id} refreshKey={sent} />
 
       {writingOff && (
         <ReasonModal

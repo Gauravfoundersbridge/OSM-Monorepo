@@ -23,6 +23,8 @@ import {
   salesDocAction,
 } from '../salesDocsApi';
 import { SalesDocAction, SalesDocKind, SalesDocView } from '../salesDocTypes';
+import { DocumentButtons } from '../../documents/components/DocumentButtons';
+import { SentMessages } from '../../documents/components/SentMessages';
 
 /** One estimate, sales order or challan with its actions (Zoho document view). */
 export function SalesDocDetailPage({ kind }: { kind: SalesDocKind }): JSX.Element {
@@ -36,6 +38,7 @@ export function SalesDocDetailPage({ kind }: { kind: SalesDocKind }): JSX.Elemen
   );
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<SalesDocAction | null>(null);
+  const [sent, setSent] = useState(0);
 
   if (data.loading && !data.data) return <Loading />;
   if (!data.data) return <ErrorList errors={data.errors} />;
@@ -81,6 +84,14 @@ export function SalesDocDetailPage({ kind }: { kind: SalesDocKind }): JSX.Elemen
             <Link className="button" to={config.path}>
               Back
             </Link>
+            <DocumentButtons
+              resource="sales-documents"
+              id={d.id}
+              label={d.documentNo ?? config.one}
+              sendAs={d.status !== 'draft' ? kind : undefined}
+              onErrors={setErrors}
+              onSent={() => setSent((x) => x + 1)}
+            />
             {can('delete') && (
               <button
                 type="button"
@@ -337,6 +348,7 @@ export function SalesDocDetailPage({ kind }: { kind: SalesDocKind }): JSX.Elemen
         </section>
       </div>
 
+      <SentMessages documentId={d.id} refreshKey={sent} />
       {dialog === 'convert_to_invoice' && (
         <ConvertModal
           doc={d}

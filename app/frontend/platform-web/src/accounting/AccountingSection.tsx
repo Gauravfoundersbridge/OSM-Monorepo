@@ -13,6 +13,10 @@ import { InvoiceDetailPage } from './invoices/pages/InvoiceDetailPage';
 import { InvoiceFormPage } from './invoices/pages/InvoiceFormPage';
 import { InvoicesPage } from './invoices/pages/InvoicesPage';
 import { ExceptionsPage } from './pages/ExceptionsPage';
+import { ImportExportPage } from './documents/pages/ImportExportPage';
+import { MessageTemplatesPage } from './documents/pages/MessageTemplatesPage';
+import { ReminderRulesPage } from './documents/pages/ReminderRulesPage';
+import { SendingLogPage } from './documents/pages/SendingLogPage';
 import {
   RecurringInvoiceDetailPage,
   RecurringInvoiceFormPage,
@@ -71,6 +75,15 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
       ],
     },
     { heading: 'Purchases', links: [{ to: '/accounting/vendors', label: 'Vendors' }] },
+    {
+      heading: 'Documents and messages',
+      links: [
+        { to: '/accounting/sending-log', label: 'Sending Log' },
+        { to: '/accounting/settings/reminders', label: 'Payment Reminders' },
+        { to: '/accounting/settings/templates', label: 'Message Templates' },
+        { to: '/accounting/import-export', label: 'Import and Export' },
+      ],
+    },
     {
       heading: 'Accountant',
       links: [
@@ -257,6 +270,10 @@ export function AccountingSection(): JSX.Element {
             <Route path="vendors/new" element={<ContactFormPage kind="vendor" />} />
             <Route path="vendors/:id" element={<ContactDetailPage kind="vendor" />} />
             <Route path="vendors/:id/edit" element={<ContactFormPage kind="vendor" />} />
+            <Route path="sending-log" element={<SendingLogPage />} />
+            <Route path="settings/reminders" element={<ReminderRulesPage />} />
+            <Route path="settings/templates" element={<MessageTemplatesPage />} />
+            <Route path="import-export" element={<ImportExportPage />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="journals" element={<JournalsPage />} />
             <Route path="journals/new" element={<JournalFormPage />} />

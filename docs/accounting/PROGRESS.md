@@ -11,7 +11,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3d merged; B3e BE built, screens next     |
+| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3d and B3e BE merged; B3e screens built   |
 | B4    | Purchases                                                                         | —                                              |
 | B5    | Banking                                                                           | —                                              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
@@ -20,14 +20,14 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`7cb7a4e`) has B0–B2 and B3a–B3d (PRs #7–#18).
-- B3e backend built on **`satyam-books-b3e-be`** (from `7cb7a4e`), **uncommitted**: PDFs of every sales document, customer statements (screen, PDF, CSV), sending by email/WhatsApp through Books' own outbox (messages stay queued until delivery is connected), message templates, payment reminder rules with a daily run, CSV export and customer/item import. New libraries: pdfmake and papaparse. Details are in `14-b3e-documents-messaging.md`.
+- `satyam-feat` (`1ddd66d`) has B0–B2, B3a–B3d and the B3e backend (PRs #7–#19).
+- B3e screens built on **`satyam-books-b3e-fe`** (from `1ddd66d`), **uncommitted**: PDF / Print, Download and Send on every sales document, sent messages per document, the payment reminders card on invoices, the customer's statement of account, and four pages under **Documents and messages** (Sending Log, Payment Reminders, Message Templates, Import and Export). Two small backend fixes ride along (file names visible to the browser; import problems once each, by column, address included). Details are in `15-b3e-screens.md`. **With these, B3 (sales) is complete.**
 
 ## Next steps (in order)
 
-1. On Windows: `npm ci` (new libraries), `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, `npm run start:dev -w accounting-service`, then `powershell -ExecutionPolicy Bypass -File docs\accounting\try-documents.ps1` (PDFs and CSVs land in `%TEMP%\books-try`).
-2. Commit on `satyam-books-b3e-be` (`feat(accounting-service): Books B3e PDFs, statements, sending, reminders, import/export`), push, and open a PR into `satyam-feat`.
-3. B3e screens: PDF/print buttons, send dialog and sending log, statement tab on the customer, reminder settings and per-invoice stop, template editor, import/export pages. With these, B3 is complete.
+1. On Windows: restart `npm run start:dev -w accounting-service` (it picks up the small backend fix) and `npm run dev -w platform-web`, then open http://localhost:3000/accounting: an invoice (PDF / Print, Send), a customer (Statement of account), and Documents and messages in the menu.
+2. Commit on `satyam-books-b3e-fe` (`feat(platform-web): accounting B3e PDFs, statements, sending, reminders, import/export screens`), push, and open a PR into `satyam-feat`.
+3. B3 is then complete. Next phase: B4 purchases (vendors' bills, expenses, payments made), backend first. When the team wants it, `satyam-feat` → `development` by PR (team decision).
 4. Waiting on the CA: the earlier list, plus questions 19–24.
 
 ## Open questions
@@ -43,6 +43,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (night, 2)
+
+- B3e backend merged (PR #19). B3e screens on `satyam-books-b3e-fe` (`15-b3e-screens.md`); with them B3 is complete.
+- Found by the browser run and fixed in the service: file names hidden by CORS (`Content-Disposition` now exposed); import problems repeated, named by code field, and nested address problems missed.
+- Verified: 92 web tests, 168 unit and 80 integration tests, root checks, full Chrome run against the built service.
 
 ### 2026-12-10 (night)
 

@@ -78,6 +78,9 @@ export interface Invoice {
   journalId: string | null;
   postedAt: string | null;
   sentAt: string | null;
+  /** No payment reminders for this invoice (B3e), with the reason. */
+  remindersStopped: boolean;
+  remindersStopReason: string | null;
   voidedAt: string | null;
   voidReason: string | null;
   version: number;
