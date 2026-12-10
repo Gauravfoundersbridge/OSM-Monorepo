@@ -19,6 +19,7 @@ import {
   UpdateInvoiceDto,
   VoidInvoiceDto,
 } from './invoice.dto';
+import { WriteOffDto } from '../receivables/receivables.dto';
 import { InvoicePage, InvoicesService, InvoiceView } from './invoices.service';
 
 @ApiTags('Books · Invoices')
@@ -102,5 +103,16 @@ export class InvoicesController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<InvoiceView> {
     return this.invoices.markSent(org, id);
+  }
+
+  /** Writes off what is left to Bad debts (undo via /books/receivables/applications/:id/undo). */
+  @Post(':id/write-off')
+  writeOff(
+    @OrganisationId() org: string,
+    @ActorId() actor: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WriteOffDto,
+  ): Promise<InvoiceView> {
+    return this.invoices.writeOff(org, id, dto, actor);
   }
 }

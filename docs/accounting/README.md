@@ -44,6 +44,13 @@ Follows Spec 3 §18, adapted to this repo's service architecture. Each phase shi
 
 **ADR-B011 — B3 in five parts.** Sales is built as B3a contacts and items, B3b invoices, B3c payments received and credit notes, B3d estimates, sales orders, delivery challans and recurring invoices, B3e statements, reminders, PDFs, sending and import/export. Each part is backend then screens, on its own branches. OMS-sourced invoices wait for module interlinking (B7); IRN and e-way bills for B6; payment links for a gateway decision. Contacts and items carry `externalRefs` (ids in other modules) so linking needs no change to their tables.
 
+**ADR-B012 — Receivable applications.** Spec 3 talks about payments "applied" to invoices. B3c records every use of a customer credit as a row in `receivable_applications`; the uses are payment → invoice, credit note → invoice, refunds and write-offs.
+
+- Each row points to the journal that booked it, or to none when the move sat inside the payment's or credit note's own journal.
+- Undo writes the opposite journal. Voiding reverses every journal of the document.
+- So the ledger's open items and the document balances always agree, and the integration test checks this after every step.
+- Spare payment money is a Customer advance (liability). Spare credit-note credit stays in Accounts receivable as the note's own open item.
+
 ## Open questions
 
 1. Which GSP (ClearTax, Masters India, IRIS) and which account-aggregator TSP? Needed by B5/B6; mocks until then.

@@ -2,31 +2,19 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException, BusinessRulesException } from '../common/books-errors';
 import { OrgContext } from '../common/org-context.service';
-import { Contact, Item } from '../contacts/contacts.entities';
+import { Contact } from '../contacts/contacts.entities';
 import { AccountsService } from '../ledger/accounts.service';
-import { Account } from '../ledger/entities/account.entity';
 import { Journal } from '../ledger/entities/journal.entity';
-import {
-  ACCOUNT_GROUP,
-  AccountType,
-  JournalSource,
-  JournalType,
-} from '../ledger/entities/ledger.enums';
+import { JournalSource, JournalType } from '../ledger/entities/ledger.enums';
 import { JournalsService, mapLedgerError } from '../ledger/journals.service';
 import { NumberingService } from '../ledger/numbering.service';
 import { LegalEntity } from '../legal-entities/legal-entity.entity';
-import { GstComputation, GstService } from '../tax/gst.service';
-import { OUTSIDE_INDIA } from '../tax/gstin';
-import { GstRegistration } from '../tax/tax.entities';
+import { GstComputation } from '../tax/gst.service';
+import { SalesBuilder } from '../sales/sales-builder';
+import { WriteOffDto } from '../receivables/receivables.dto';
+import { ApplicationView, ReceivablesService } from '../receivables/receivables.service';
 import { todayInIndia } from '../tax/tax-rates.service';
-import {
-  displayStatus,
-  dueDateFrom,
-  invoiceJournalLines,
-  invoiceTreatment,
-  lineGross,
-  spreadDiscount,
-} from './invoice-rules';
+import { displayStatus, dueDateFrom, invoiceJournalLines } from './invoice-rules';
 import {
   CreateInvoiceDto,
   INVOICE_TABS,
@@ -44,6 +32,8 @@ export interface InvoiceView extends Invoice {
   customerName: string;
   displayStatus: InvoiceDisplayStatus;
   journalNo: string | null;
+  /** Payments, credit notes and write-offs on this invoice (undone ones included). */
+  applications: ApplicationView[];
   /** GST warnings and errors from the last save (drafts may save with them; posting may not). */
   issues: GstComputation['issues'];
 }
@@ -78,10 +68,11 @@ const STATUS_SQL = `CASE
 export class InvoicesService {
   constructor(
     private readonly orgContext: OrgContext,
-    private readonly gst: GstService,
     private readonly journals: JournalsService,
     private readonly numbering: NumberingService,
     private readonly accounts: AccountsService,
+    private readonly sales: SalesBuilder,
+    private readonly receivables: ReceivablesService,
   ) {}
 
   // ---------- reads ----------
@@ -290,6 +281,16 @@ export class InvoicesService {
     });
   }
 
+  async writeOff(
+    organisationId: string,
+    id: string,
+    dto: WriteOffDto,
+    actor: string,
+  ): Promise<InvoiceView> {
+    await this.receivables.writeOff(organisationId, id, dto.date, dto.reason, actor);
+    return this.get(organisationId, id);
+  }
+
   markSent(organisationId: string, id: string): Promise<InvoiceView> {
     return this.run(organisationId, async (manager) => {
       const invoice = await this.find(manager, organisationId, id, true);
@@ -309,183 +310,75 @@ export class InvoicesService {
     dto: InvoiceFieldsDto,
     isNew: boolean,
   ): Promise<{ lines: InvoiceLine[]; gst: GstComputation }> {
-    const org = invoice.organisationId;
-    const problems: string[] = [];
     const customerChanged =
       isNew || (dto.customerId !== undefined && dto.customerId !== invoice.customerId);
-    const customerId = dto.customerId ?? invoice.customerId;
-    const customer = await manager.findOne(Contact, {
-      where: { id: customerId, organisationId: org },
-    });
-    if (!customer || customer.entityId !== invoice.entityId)
-      throw new BusinessRuleException('invoice.customer', 'Customer not found in this company');
-    if (!customer.isCustomer) problems.push(`${customer.displayName} is not marked as a customer`);
-    if (!customer.isActive && customerChanged) problems.push(`${customer.displayName} is inactive`);
-
-    const registrationId = dto.gstRegistrationId ?? invoice.gstRegistrationId;
-    const registration = registrationId
-      ? await manager.findOne(GstRegistration, {
-          where: { id: registrationId, organisationId: org },
-        })
-      : await this.gst.primary(manager, org, invoice.entityId);
-    if (!registration || registration.entityId !== invoice.entityId)
-      throw new BusinessRuleException(
-        'invoice.registration',
-        'GST registration not found in this company',
-      );
-
     const date = dto.invoiceDate ?? invoice.invoiceDate;
-    const lutValid =
-      !!registration.lutValidFrom &&
-      registration.lutValidFrom <= date &&
-      (!registration.lutValidTo || date <= registration.lutValidTo);
-    const treatment =
-      dto.gstTreatment ??
-      (customerChanged || !invoice.gstTreatment
-        ? invoiceTreatment(customer.gstTreatment, { withPayment: !lutValid })
-        : invoice.gstTreatment);
-    const exporting = treatment.startsWith('export');
-    const placeOfSupply =
-      dto.placeOfSupply ??
-      (exporting
-        ? OUTSIDE_INDIA
-        : customerChanged || !invoice.placeOfSupply
-          ? (customer.shippingAddress?.stateCode ??
-            customer.placeOfSupply ??
-            registration.stateCode)
-          : invoice.placeOfSupply);
+    const customer = await manager.findOne(Contact, {
+      where: { id: dto.customerId ?? invoice.customerId, organisationId: invoice.organisationId },
+    });
     const terms =
       dto.paymentTermsDays !== undefined
         ? dto.paymentTermsDays
         : customerChanged
-          ? customer.paymentTermsDays
+          ? (customer?.paymentTermsDays ?? null)
           : invoice.paymentTermsDays;
     const dueDate =
       dto.dueDate ??
       (dto.invoiceDate || dto.paymentTermsDays !== undefined || customerChanged || !invoice.dueDate
         ? dueDateFrom(date, terms)
         : invoice.dueDate);
-    if (dueDate < date) problems.push('Due date is before the invoice date');
-
-    // Lines: item defaults, gross, discounts, overall discount spread.
-    const inputs = dto.lines ?? [];
-    const itemIds = [...new Set(inputs.map((l) => l.itemId).filter((x): x is string => !!x))];
-    const items = itemIds.length
-      ? await manager
-          .getRepository(Item)
-          .createQueryBuilder('it')
-          .where('it.organisationId = :org AND it.id IN (:...ids)', { org, ids: itemIds })
-          .getMany()
-      : [];
-    const salesDefault = await this.accounts.resolve(
-      manager,
-      org,
-      invoice.entityId,
-      'sales_revenue',
-    );
-    const lines: InvoiceLine[] = inputs.map((input, index) => {
-      const n = index + 1;
-      const item = input.itemId ? items.find((i) => i.id === input.itemId) : undefined;
-      if (input.itemId && (!item || item.entityId !== invoice.entityId))
-        problems.push(`Line ${n}: item not found`);
-      else if (item && !item.isSellable) problems.push(`Line ${n}: ${item.name} is not sold`);
-      const taxCode = (input.taxCode ?? item?.taxCode ?? '').toUpperCase();
-      if (!taxCode) problems.push(`Line ${n}: choose a GST rate`);
-      const unitPrice = input.unitPricePaise ?? item?.salesPricePaise ?? 0;
-      const gross = lineGross(input.quantity, unitPrice);
-      const discount = input.discountPaise ?? 0;
-      if (discount > gross) problems.push(`Line ${n}: discount is more than the line value`);
-      return manager.create(InvoiceLine, {
-        organisationId: org,
-        lineNo: n,
-        itemId: item?.id ?? null,
-        description: input.description ?? item?.salesDescription ?? item?.name ?? null,
-        hsnSac: (input.hsnSac ?? item?.hsnSac ?? null) || null,
-        isService: input.isService ?? item?.itemType === 'service',
-        quantity: input.quantity,
-        unit: input.unit ?? item?.unit ?? null,
-        unitPricePaise: unitPrice,
-        discountPaise: discount,
-        overallDiscountPaise: 0,
-        taxablePaise: Math.max(0, gross - discount),
-        taxCode,
-        rateBp: 0,
-        cgstPaise: 0,
-        sgstPaise: 0,
-        igstPaise: 0,
-        cessPaise: 0,
-        amountPaise: 0,
-        accountId: input.accountId ?? item?.salesAccountId ?? salesDefault?.id ?? '',
-      });
-    });
-    if (!lines.length) problems.push('Add at least one line');
-    problems.push(...(await this.checkIncomeAccounts(manager, invoice.entityId, org, lines)));
-
-    const overall = dto.overallDiscountPaise ?? (isNew ? 0 : (invoice.overallDiscountPaise ?? 0));
-    const afterLineDiscounts = lines.map((l) => l.taxablePaise);
-    const beforeOverall = afterLineDiscounts.reduce((a, b) => a + b, 0);
-    if (overall > beforeOverall) problems.push('Overall discount is more than the invoice value');
-    const parts = spreadDiscount(afterLineDiscounts, Math.min(overall, beforeOverall));
-    lines.forEach((l, i) => {
-      l.overallDiscountPaise = parts[i];
-      l.taxablePaise -= parts[i];
-    });
-    if (problems.length) throw new BusinessRulesException('invoice.invalid', problems);
-
-    const gst = await this.gst.computeIn(manager, org, {
+    const built = await this.sales.build(manager, {
+      organisationId: invoice.organisationId,
       entityId: invoice.entityId,
-      gstRegistrationId: registration.id,
+      customerId: dto.customerId ?? invoice.customerId,
+      gstRegistrationId: dto.gstRegistrationId ?? invoice.gstRegistrationId ?? null,
       date,
-      direction: 'sale',
-      treatment,
-      counterpartyGstin: customer.gstin ?? undefined,
-      placeOfSupply,
+      customerChanged,
+      current: {
+        gstTreatment: invoice.gstTreatment ?? null,
+        placeOfSupply: invoice.placeOfSupply ?? null,
+      },
+      gstTreatment: dto.gstTreatment,
+      placeOfSupply: dto.placeOfSupply,
       reverseCharge: dto.reverseCharge ?? invoice.reverseCharge,
-      lines: lines.map((l) => ({
-        description: l.description ?? undefined,
-        hsnSac: l.hsnSac ?? undefined,
-        isService: l.isService,
-        quantity: l.quantity,
-        taxableValuePaise: l.taxablePaise,
-        taxCode: l.taxCode,
-      })),
+      overallDiscountPaise:
+        dto.overallDiscountPaise ?? (isNew ? 0 : (invoice.overallDiscountPaise ?? 0)),
+      lines: dto.lines ?? [],
+      defaultAccountKey: 'sales_revenue',
+      useItemAccount: true,
+      errorCode: 'invoice.invalid',
+      docLabel: 'invoice',
+      problems: dueDate < date ? ['Due date is before the invoice date'] : [],
     });
-    gst.lines.forEach((r, i) => {
-      Object.assign(lines[i], {
-        rateBp: r.rateBp,
-        cgstPaise: r.cgstPaise,
-        sgstPaise: r.sgstPaise,
-        igstPaise: r.igstPaise,
-        cessPaise: r.cessPaise,
-        amountPaise: r.totalPaise,
-      });
-    });
-
+    const { gst } = built;
+    const lines = built.lines.map((l) =>
+      manager.create(InvoiceLine, { ...l, organisationId: invoice.organisationId }),
+    );
     const t = gst.totals;
     Object.assign(invoice, {
-      customerId: customer.id,
-      gstRegistrationId: registration.id,
+      customerId: built.customer.id,
+      gstRegistrationId: built.registration.id,
       invoiceDate: date,
       dueDate,
       paymentTermsDays: terms ?? null,
       referenceNo: dto.referenceNo !== undefined ? dto.referenceNo : (invoice.referenceNo ?? null),
-      gstTreatment: treatment,
+      gstTreatment: built.treatment,
       placeOfSupply: gst.placeOfSupply,
-      customerGstin: customer.gstin,
+      customerGstin: built.customer.gstin,
       reverseCharge: dto.reverseCharge ?? invoice.reverseCharge,
       supplyType: gst.supplyType,
       gstr1Table: gst.gstr1Table,
       billingAddress:
         customerChanged || !invoice.billingAddress
-          ? customer.billingAddress
+          ? built.customer.billingAddress
           : invoice.billingAddress,
       shippingAddress:
         customerChanged || !invoice.shippingAddress
-          ? customer.shippingAddress
+          ? built.customer.shippingAddress
           : invoice.shippingAddress,
-      subtotalPaise: lines.reduce((a, l) => a + lineGross(l.quantity, l.unitPricePaise), 0),
-      discountPaise: lines.reduce((a, l) => a + l.discountPaise, 0),
-      overallDiscountPaise: Math.min(overall, beforeOverall),
+      subtotalPaise: built.subtotalPaise,
+      discountPaise: built.discountPaise,
+      overallDiscountPaise: built.overallDiscountPaise,
       taxablePaise: t.taxablePaise,
       cgstPaise: t.cgstPaise,
       sgstPaise: t.sgstPaise,
@@ -620,33 +513,6 @@ export class InvoicesService {
     return this.saveDraft(manager, invoice, lines, true);
   }
 
-  private async checkIncomeAccounts(
-    manager: EntityManager,
-    entityId: string,
-    org: string,
-    lines: InvoiceLine[],
-  ): Promise<string[]> {
-    const ids = [...new Set(lines.map((l) => l.accountId).filter(Boolean))];
-    const accounts = ids.length
-      ? await manager
-          .getRepository(Account)
-          .createQueryBuilder('a')
-          .where('a.organisationId = :org AND a.id IN (:...ids)', { org, ids })
-          .getMany()
-      : [];
-    const problems: string[] = [];
-    lines.forEach((l) => {
-      const account = accounts.find((a) => a.id === l.accountId);
-      if (!account || account.entityId !== entityId)
-        problems.push(`Line ${l.lineNo}: income account not found`);
-      else if (!account.isActive)
-        problems.push(`Line ${l.lineNo}: account ${account.code} is inactive`);
-      else if (ACCOUNT_GROUP[account.accountType as AccountType] !== 'income')
-        problems.push(`Line ${l.lineNo}: ${account.code} is not an income account`);
-    });
-    return problems;
-  }
-
   private async saveDraft(
     manager: EntityManager,
     invoice: Invoice,
@@ -701,6 +567,9 @@ export class InvoicesService {
       customerName: names.get(invoice.customerId) ?? '',
       displayStatus: displayStatus(invoice, todayInIndia()),
       journalNo: journal?.journalNo ?? null,
+      applications: invoice.invoiceNo
+        ? await this.receivables.applicationsOfInvoice(manager, invoice.organisationId, invoice.id)
+        : [],
       issues,
     };
   }

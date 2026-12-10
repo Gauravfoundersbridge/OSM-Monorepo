@@ -78,7 +78,23 @@ Books' own customer/vendor and item lists (`books.contacts`, `books.items`). Ids
 
 ## Invoices (B3b)
 
-Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gapless, seeded on first use) and writes one journal (source `invoice`). The receivable line carries `sub_ledger_kind = 'invoice'` and the invoice id, so `GET /books/ledger/open-items?account=accounts_receivable&subLedgerKind=invoice` lists what each invoice still owes. A posted invoice is never edited: void (reversal) or, from B3c, a credit note. Walk-through: `docs\accounting\try-invoices.ps1`. Details: `08-b3b-invoices.md`.
+Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gapless, seeded on first use) and writes one journal (source `invoice`). The receivable line carries `sub_ledger_kind = 'invoice'` and the invoice id, so `GET /books/ledger/open-items?account=accounts_receivable&subLedgerKind=invoice` lists what each invoice still owes. A posted invoice is never edited: void (reversal, only while nothing is applied) or a credit note. Walk-through: `docs\accounting\try-invoices.ps1`. Details: `08-b3b-invoices.md`.
+
+## Payments received and credit notes (B3c)
+
+- **Payments** post on save (`RCPT/{fy}/00001`, series `payment_received`). **Credit notes** are numbered at posting (`CN/{fy}/00001`, series `credit_note`, journal source `credit_note`).
+- Every use of a payment or credit note is a row in `books.receivable_applications`. A use is one of:
+  - on an invoice;
+  - a refund;
+  - a write-off.
+- Rows booked inside the document's own journal have no `journal_id`. A later apply has its own journal, and an undo writes `undo_journal_id`.
+- Balances are kept on the documents: invoice `balance_paise`; payment `applied`/`refunded`/`unapplied`; credit note `applied`/`refunded`/`balance`.
+- Open items:
+  - invoices `invoice` on 1200;
+  - payment advances `payment` on 2130;
+  - credit note credit `credit_note` on 1200.
+- The shared invoice and credit note logic is in `src/sales/sales-builder.ts`.
+- Walk-through: `docs\accounting\try-payments.ps1`. Details: `10-b3c-payments-credit-notes.md`.
 
 ## Running the screens
 
