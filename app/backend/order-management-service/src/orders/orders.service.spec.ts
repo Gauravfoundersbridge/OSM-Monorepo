@@ -84,6 +84,7 @@ function setup() {
   const manager = { save, update, insert, createQueryBuilder: jest.fn(() => builder) };
   const dataSource = {
     transaction: jest.fn(async (work: (m: typeof manager) => unknown) => work(manager)),
+    query: jest.fn(async () => []),
   };
   const service = new OrdersService(
     repo as unknown as Repository<Order>,

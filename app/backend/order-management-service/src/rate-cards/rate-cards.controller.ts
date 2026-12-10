@@ -1,16 +1,139 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Actor } from '../common/actor.decorator';
 import { ListResult } from '../common/list';
-import { emptyPage } from '../common/empty-page';
 import { OrganisationId } from '../common/organisation-id.decorator';
+import { readIfMatch } from '../couriers/if-match';
+import type { ChangeActor } from '../orders/status/order-status';
+import {
+  CloneRateCardDto,
+  CreateRateCardDto,
+  ListRateCardsQuery,
+  ReplaceSlabsDto,
+  ReplaceZoneRulesDto,
+  UpdateRateCardDto,
+} from './dto/rate-card.dto';
+import { RateCard } from './rate-card.entity';
+import { MAX_RATE_CARD_FILE_BYTES, RateCardDetail, RateCardsService } from './rate-cards.service';
+
+const upload = FileInterceptor('file', {
+  limits: { fileSize: MAX_RATE_CARD_FILE_BYTES, files: 1 },
+});
 
 /**
- * Versioned courier rate cards (Build Spec 1 §8.5). Phase 1 placeholder (P1-17): the list answers with the
- * standard list shape and no rows until this area's tables are built. `/v1/rate-cards` is the Build Spec 1 §11 API path, kept as an alias.
+ * Versioned courier rate cards (P2-05, Build Spec 1 §8.5, §11). `/v1/rate-cards` is the §11
+ * path; `/v1/couriers/rate-cards` is the P1-17 alias. Edits (`PATCH`, `PUT slabs|zones`) take an
+ * optional `If-Match` with the card's `rowVersion`.
  */
 @Controller(['couriers/rate-cards', 'rate-cards'])
 export class RateCardsController {
+  constructor(private readonly rateCards: RateCardsService) {}
+
   @Get()
-  list(@OrganisationId() organisationId: string): ListResult<never> {
-    return emptyPage(organisationId);
+  list(
+    @OrganisationId() organisationId: string,
+    @Query() query: ListRateCardsQuery,
+  ): Promise<ListResult<RateCard>> {
+    return this.rateCards.list(organisationId, query);
+  }
+
+  @Post()
+  create(
+    @OrganisationId() organisationId: string,
+    @Body() dto: CreateRateCardDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<RateCardDetail> {
+    return this.rateCards.create(organisationId, dto, actor);
+  }
+
+  @Get(':id')
+  get(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<RateCardDetail> {
+    return this.rateCards.get(organisationId, id);
+  }
+
+  @Patch(':id')
+  update(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() dto: UpdateRateCardDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<RateCardDetail> {
+    const version = readIfMatch(ifMatch, dto.version, false);
+    return this.rateCards.update(organisationId, id, dto, version, actor);
+  }
+
+  @Put(':id/slabs')
+  replaceSlabs(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() dto: ReplaceSlabsDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<RateCardDetail> {
+    const version = readIfMatch(ifMatch, dto.version, false);
+    return this.rateCards.replaceSlabs(organisationId, id, dto.slabs, version, actor);
+  }
+
+  @Put(':id/zones')
+  replaceZones(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() dto: ReplaceZoneRulesDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<RateCardDetail> {
+    const version = readIfMatch(ifMatch, dto.version, false);
+    return this.rateCards.replaceZones(organisationId, id, dto.rules, version, actor);
+  }
+
+  /** multipart `file`: CSV `mode,zone,slab_from_g,slab_to_g,charge,additional_per_g,additional_charge,tat_days` (rupees). */
+  @Post(':id/import')
+  @HttpCode(200)
+  @UseInterceptors(upload)
+  importCsv(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+    @Actor() actor: ChangeActor,
+  ) {
+    return this.rateCards.importCsv(organisationId, id, file, actor);
+  }
+
+  @Post(':id/activate')
+  @HttpCode(200)
+  activate(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Actor() actor: ChangeActor,
+  ): Promise<RateCardDetail> {
+    return this.rateCards.activate(organisationId, id, actor);
+  }
+
+  @Post(':id/clone')
+  clone(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CloneRateCardDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<RateCardDetail> {
+    return this.rateCards.clone(organisationId, id, dto ?? {}, actor);
   }
 }

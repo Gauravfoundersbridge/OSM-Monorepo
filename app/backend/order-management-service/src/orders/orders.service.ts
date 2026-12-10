@@ -203,13 +203,30 @@ export class OrdersService {
           }),
     ]);
     const result: OrderPage = {
-      items: page.items,
+      items: await this.withLineCounts(page.items),
       nextCursor: page.nextCursor,
       total,
       facets: { status: statusFacet },
     };
     if (legacy) Object.assign(result, { page: query.page, pageSize: query.pageSize ?? 20 });
     return result;
+  }
+
+  /** Adds `lineCount` and `unitCount` (sum of ordered quantities) for the list's Items column. */
+  private async withLineCounts(items: Order[]): Promise<Order[]> {
+    if (!items.length) return items;
+    const rows = await this.dataSource.query<{ order_id: string; lines: number; units: number }[]>(
+      `SELECT order_id, COUNT(*)::int AS lines, COALESCE(SUM(qty_ordered), 0)::int AS units
+       FROM order_lines WHERE order_id = ANY($1) GROUP BY order_id`,
+      [items.map((order) => order.id)],
+    );
+    const byOrder = new Map(rows.map((row) => [row.order_id, row]));
+    return items.map((order) =>
+      Object.assign(order, {
+        lineCount: byOrder.get(order.id)?.lines ?? 0,
+        unitCount: byOrder.get(order.id)?.units ?? 0,
+      }),
+    );
   }
 
   private async legacyPage(

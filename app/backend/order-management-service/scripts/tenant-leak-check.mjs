@@ -34,6 +34,10 @@ const lists = [
   '/refunds',
   '/channels',
   '/couriers',
+  '/courier-accounts',
+  '/rate-cards',
+  '/serviceability',
+  '/serviceability/overrides',
 ];
 const records = [
   `/orders/${orderId}`,

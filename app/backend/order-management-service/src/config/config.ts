@@ -27,6 +27,11 @@ export interface AppConfig {
   postgresDatabase: string;
   /** Secret pepper for customer phone/email hashes (§14). Changing it orphans existing hashes. */
   customerHashPepper: string;
+  /**
+   * AES-256-GCM key for courier account credentials (P2-04): 64 hex characters or base64 of 32
+   * bytes. Empty in development falls back to a fixed dev key (with a warning).
+   */
+  courierCredentialsKey: string;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -65,4 +70,5 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   postgresPassword: process.env.POSTGRES_PASSWORD ?? 'replace-me',
   postgresDatabase: process.env.POSTGRES_DATABASE ?? 'oms',
   customerHashPepper: process.env.CUSTOMER_HASH_PEPPER ?? 'replace-me',
+  courierCredentialsKey: process.env.COURIER_CREDENTIALS_KEY ?? '',
 }));

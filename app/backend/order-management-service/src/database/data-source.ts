@@ -29,6 +29,12 @@ import { Customer } from '../customers/entities/customer.entity';
 import { CustomerIdentity } from '../customers/entities/customer-identity.entity';
 import { MasterDataStubs1765370400000 } from './migrations/1765370400000-MasterDataStubs';
 import { Customers1765370500000 } from './migrations/1765370500000-Customers';
+import { Serviceability } from '../serviceability/entities/serviceability.entity';
+import { ServiceabilityOverride } from '../serviceability/entities/serviceability-override.entity';
+import { Serviceability1765380100000 } from './migrations/1765380100000-Serviceability';
+import { CourierAccount } from '../couriers/courier-account.entity';
+import { RateCard, RateCardSlab, ZoneRuleRow } from '../rate-cards/rate-card.entity';
+import { CourierAccountsAndRateCards1765380000000 } from './migrations/1765380000000-CourierAccountsAndRateCards';
 
 /** Used by the TypeORM CLI (`npm run migration:run`) against the built `dist/`. */
 const settings = appConfig();
@@ -56,6 +62,12 @@ export default new DataSource({
     Pincode,
     Customer,
     CustomerIdentity,
+    Serviceability,
+    ServiceabilityOverride,
+    CourierAccount,
+    RateCard,
+    RateCardSlab,
+    ZoneRuleRow,
   ],
   migrations: [
     CreateOrdersAndOrderLines1765008000000,
@@ -68,6 +80,8 @@ export default new DataSource({
     MasterDataStubs1765370400000,
     Customers1765370500000,
     ImportJobsAndMappings1765370600000,
+    CourierAccountsAndRateCards1765380000000,
+    Serviceability1765380100000,
   ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,

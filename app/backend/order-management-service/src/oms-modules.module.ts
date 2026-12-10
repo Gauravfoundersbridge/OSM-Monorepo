@@ -15,6 +15,7 @@ import { ServiceabilityModule } from './serviceability/serviceability.module';
 import { AllocationRulesModule } from './allocation-rules/allocation-rules.module';
 import { CouriersModule } from './couriers/couriers.module';
 import { SettingsModule } from './settings/settings.module';
+import { ShippingModule } from './shipping/shipping.module';
 
 /**
  * OMS sub-modules from Build Spec 1 §3 that have no tables yet (P1-17). Order matters: nested
@@ -39,6 +40,7 @@ import { SettingsModule } from './settings/settings.module';
     AllocationRulesModule,
     CouriersModule,
     SettingsModule,
+    ShippingModule,
   ],
 })
 export class OmsModulesModule {}
