@@ -9,6 +9,9 @@ import { ContactDetailPage } from './contacts/pages/ContactDetailPage';
 import { ContactFormPage } from './contacts/pages/ContactFormPage';
 import { ContactsPage } from './contacts/pages/ContactsPage';
 import { ItemsPage } from './contacts/pages/ItemsPage';
+import { InvoiceDetailPage } from './invoices/pages/InvoiceDetailPage';
+import { InvoiceFormPage } from './invoices/pages/InvoiceFormPage';
+import { InvoicesPage } from './invoices/pages/InvoicesPage';
 import { ExceptionsPage } from './pages/ExceptionsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { JournalDetailPage } from './pages/JournalDetailPage';
@@ -40,7 +43,13 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
         { to: '/accounting/items', label: 'Items' },
       ],
     },
-    { heading: 'Sales', links: [{ to: '/accounting/customers', label: 'Customers' }] },
+    {
+      heading: 'Sales',
+      links: [
+        { to: '/accounting/customers', label: 'Customers' },
+        { to: '/accounting/invoices', label: 'Invoices' },
+      ],
+    },
     { heading: 'Purchases', links: [{ to: '/accounting/vendors', label: 'Vendors' }] },
     {
       heading: 'Accountant',
@@ -164,6 +173,10 @@ export function AccountingSection(): JSX.Element {
             <Route path="customers/new" element={<ContactFormPage kind="customer" />} />
             <Route path="customers/:id" element={<ContactDetailPage kind="customer" />} />
             <Route path="customers/:id/edit" element={<ContactFormPage kind="customer" />} />
+            <Route path="invoices" element={<InvoicesPage />} />
+            <Route path="invoices/new" element={<InvoiceFormPage />} />
+            <Route path="invoices/:id" element={<InvoiceDetailPage />} />
+            <Route path="invoices/:id/edit" element={<InvoiceFormPage />} />
             <Route path="vendors" element={<ContactsPage kind="vendor" />} />
             <Route path="vendors/new" element={<ContactFormPage kind="vendor" />} />
             <Route path="vendors/:id" element={<ContactDetailPage kind="vendor" />} />

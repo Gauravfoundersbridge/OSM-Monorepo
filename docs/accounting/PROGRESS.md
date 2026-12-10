@@ -20,16 +20,15 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`9bf0a29`) has B0–B2 complete and B3a complete (PRs #11, #12).
-- B3b invoices backend built on **`satyam-books-b3b-be`** (from `9bf0a29`), **uncommitted**: `src/invoices/`, migration `1765699200000-BooksInvoices`, `GstService.computeIn`, `invoice` numbering series, `test/invoices.int-spec.ts`, `try-invoices.ps1`. Details in `08-b3b-invoices.md`.
+- `satyam-feat` (`caf3370`) has B0–B2, B3a and the B3b invoices backend (PR #13).
+- B3b screens built on **`satyam-books-b3b-fe`** (from `caf3370`), **uncommitted**: `platform-web/src/accounting/invoices/`, Sales → Invoices in the menu, invoices on the customer page, styles. Details in `09-b3b-screens.md`. With these, B3b is complete.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, restart the service, run `docs\accounting\try-invoices.ps1` (needs a GST registration); Swagger shows Books · Invoices.
-2. Commit on `satyam-books-b3b-be` (`feat(accounting): B3b invoices`), push, PR into `satyam-feat`.
-3. B3b screens on `satyam-books-b3b-fe`: invoice list, form with live GST, view with post/void/clone.
-4. B3c payments received and credit notes.
-5. Waiting on the CA: the questions message (tax rules, GST filing way, invoice numbering, payment terms, current customer/item lists).
+1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, open http://localhost:3000/accounting → Sales → Invoices (add a GSTIN, a customer and items first).
+2. Commit on `satyam-books-b3b-fe` (`feat(platform-web): accounting B3b invoice screens`), push, PR into `satyam-feat`.
+3. B3c backend on `satyam-books-b3c-be`: payments received (allocation, advances, bank charges, customer TDS → TDS receivable) and credit notes (against an invoice or standalone, apply or refund, GST reporting).
+4. Waiting on the CA: the questions message (tax rules, GST filing way, invoice numbering, payment terms, current customer/item lists).
 
 ## Open questions
 
@@ -44,6 +43,10 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (afternoon, 4)
+
+- B3b backend merged (PR #13). B3b screens on `satyam-books-b3b-fe`: invoice list with tab counts, form with live GST and discounts, view with post / post anyway over credit limit / void / clone / mark sent, invoices on the customer page (`09-b3b-screens.md`). 55 web tests, full repo checks, browser run.
 
 ### 2026-12-10 (afternoon, 3)
 
