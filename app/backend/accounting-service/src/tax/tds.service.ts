@@ -5,7 +5,7 @@ import { toPaise } from '../common/money';
 import { OrgContext } from '../common/org-context.service';
 import { LegalEntity } from '../legal-entities/legal-entity.entity';
 import { financialYearOf, financialYearRange, quarterOf } from './rules/effective';
-import { DeducteeKind, sectionRule, sectionsOn, TdsSectionRule } from './rules/tds-rules';
+import { kindFromPan, sectionRule, sectionsOn, TdsSectionRule } from './rules/tds-rules';
 import { computeTcs206C1H, computeGstTcs, GstTcsResult, TcsResult } from './tcs-calculator';
 import { computeTds, TdsHistory, TdsResult } from './tds-calculator';
 import { todayInIndia } from './tax-rates.service';
@@ -56,15 +56,6 @@ export interface TdsDeductionPage {
   page: number;
   pageSize: number;
   totals: { basePaise: number; tdsPaise: number };
-}
-
-/** PAN's 4th character tells the holder's status (P person, H HUF, C company, F firm…). */
-export function kindFromPan(pan: string): DeducteeKind {
-  const status = pan[3];
-  if (status === 'P' || status === 'H') return 'individual_huf';
-  if (status === 'C') return 'company';
-  if (status === 'F') return 'firm';
-  return 'other';
 }
 
 /** TDS deductor settings, TDS register with thresholds and certificates, and TCS. */

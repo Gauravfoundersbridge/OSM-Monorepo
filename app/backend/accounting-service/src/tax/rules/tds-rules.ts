@@ -223,6 +223,15 @@ export const NON_FILER_206AB: readonly (Versioned & { minimumBp: number })[] = [
   { from: '2021-07-01', to: '2025-03-31', minimumBp: 500 },
 ];
 
+/** PAN's 4th letter is the holder's status: P person, H HUF, C company, F firm, others. */
+export function kindFromPan(pan: string): DeducteeKind {
+  const status = pan[3];
+  if (status === 'P' || status === 'H') return 'individual_huf';
+  if (status === 'C') return 'company';
+  if (status === 'F') return 'firm';
+  return 'other';
+}
+
 export function sectionRule(section: string, date: string): TdsSectionRule | undefined {
   return effectiveOn(
     TDS_SECTIONS.filter((r) => r.section === section),

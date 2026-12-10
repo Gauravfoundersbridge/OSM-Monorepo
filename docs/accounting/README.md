@@ -1,6 +1,6 @@
 # Accounting (Books) — plan and decisions
 
-Handoff for new sessions: [`PROGRESS.md`](PROGRESS.md) (where we are, next steps) and [`NOTES.md`](NOTES.md) (how it works, setup, gotchas). Phase notes: [`01-ledger-core.md`](01-ledger-core.md) (B1 API), [`02-b1-parity.md`](02-b1-parity.md) (Zoho parity), [`03-b1-screens.md`](03-b1-screens.md) (B1 screens), [`04-b2-tax.md`](04-b2-tax.md) (B2 tax engine), [`05-b2-screens.md`](05-b2-screens.md) (B2 screens).
+Handoff for new sessions: [`PROGRESS.md`](PROGRESS.md) (where we are, next steps) and [`NOTES.md`](NOTES.md) (how it works, setup, gotchas). Phase notes: [`01-ledger-core.md`](01-ledger-core.md) (B1 API), [`02-b1-parity.md`](02-b1-parity.md) (Zoho parity), [`03-b1-screens.md`](03-b1-screens.md) (B1 screens), [`04-b2-tax.md`](04-b2-tax.md) (B2 tax engine), [`05-b2-screens.md`](05-b2-screens.md) (B2 screens), [`06-b3a-contacts-items.md`](06-b3a-contacts-items.md) (B3a contacts and items).
 
 Module spec: **D2C OS Build Spec 3 — Books: Accounting** (client document, 7 Dec 2026), on top of Spec 0 (Platform Foundation). Reference product: Zoho Books, India edition. Service: `accounting-service` (port 3006). Owner: Satyam.
 
@@ -8,17 +8,17 @@ Module spec: **D2C OS Build Spec 3 — Books: Accounting** (client document, 7 D
 
 Follows Spec 3 §18, adapted to this repo's service architecture. Each phase ships its backend with tests; screens in `platform-web` `/accounting` follow each backend phase.
 
-| Phase | Scope                                                                                                                                                                                           | Status            |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| B0    | Foundation inside accounting-service: `books` schema, migrations, organisation context + row-level security, paise money, gapless numbering, Books-local legal entities                         | **Done** (9 Dec)  |
-| B1    | Ledger core: D2C chart of accounts, balanced immutable journals, periods and locks, posting engine (versioned rules, exceptions, replay, simulation), trial balance and general ledger          | **Done** (9 Dec)  |
-| B2    | Tax engine: GST (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess), TDS with thresholds and certificates, TCS 206C(1H), versioned rate tables, unit-test suite for Founders Bridge | **Done** (10 Dec) |
-| B3    | Sales: contacts and items, invoices (manual and OMS-sourced), credit notes, payments received, estimates, sales orders, challans, recurring, reminders, statements, PDFs                        |                   |
-| B4    | Purchases: POs, bills with three-way match and landed cost, vendor credits, expenses, payments made, payment runs with bank files, TDS deduction, documents inbox (OCR)                         |                   |
-| B5    | Banking: accounts, statement parsers (HDFC, ICICI first), rules, matching, reconciliation, transfers, loans                                                                                     |                   |
-| B6    | GST outputs: `GstAdapter` (mock until a GSP is chosen), e-invoice, e-way bill, GSTR-1 JSON, GSTR-3B workings, 2B reconciliation, ITC register, RCM, TDS challans and 26Q, 26AS                  |                   |
-| B7    | Automatic postings: every Spec 3 §9 default rule against fixture events, control tie-outs, close checklist, FX revaluation, opening balances, Tally import/export                               |                   |
-| B8    | Report catalogue (§16), auditor pack, acceptance scenarios (§17), 10-million-line performance test, parity sign-off                                                                             |                   |
+| Phase | Scope                                                                                                                                                                                           | Status               |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| B0    | Foundation inside accounting-service: `books` schema, migrations, organisation context + row-level security, paise money, gapless numbering, Books-local legal entities                         | **Done** (9 Dec)     |
+| B1    | Ledger core: D2C chart of accounts, balanced immutable journals, periods and locks, posting engine (versioned rules, exceptions, replay, simulation), trial balance and general ledger          | **Done** (9 Dec)     |
+| B2    | Tax engine: GST (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess), TDS with thresholds and certificates, TCS 206C(1H), versioned rate tables, unit-test suite for Founders Bridge | **Done** (10 Dec)    |
+| B3    | Sales: contacts and items, invoices (manual and OMS-sourced), credit notes, payments received, estimates, sales orders, challans, recurring, reminders, statements, PDFs                        | B3a BE done (10 Dec) |
+| B4    | Purchases: POs, bills with three-way match and landed cost, vendor credits, expenses, payments made, payment runs with bank files, TDS deduction, documents inbox (OCR)                         |                      |
+| B5    | Banking: accounts, statement parsers (HDFC, ICICI first), rules, matching, reconciliation, transfers, loans                                                                                     |                      |
+| B6    | GST outputs: `GstAdapter` (mock until a GSP is chosen), e-invoice, e-way bill, GSTR-1 JSON, GSTR-3B workings, 2B reconciliation, ITC register, RCM, TDS challans and 26Q, 26AS                  |                      |
+| B7    | Automatic postings: every Spec 3 §9 default rule against fixture events, control tie-outs, close checklist, FX revaluation, opening balances, Tally import/export                               |                      |
+| B8    | Report catalogue (§16), auditor pack, acceptance scenarios (§17), 10-million-line performance test, parity sign-off                                                                             |                      |
 
 ## Decisions (record of where the build differs from the spec text)
 
@@ -41,6 +41,8 @@ Follows Spec 3 §18, adapted to this repo's service architecture. Each phase shi
 **ADR-B007 — Partitioning deferred to B8.** Spec 3 §10 partitions `journals`/`journal_lines` by month. Lines already carry `journal_date` for it; the partitioning migration lands with the performance test in B8, when volumes justify the constraints it imposes.
 
 **ADR-B010 — Tax law in code, company choices in data.** Section rates, limits and thresholds are versioned tables in `src/tax/rules` (a row per change, with `from`/`to` dates and the legal basis), reviewed in PRs and unit-tested (Spec 3 §11: Founders Bridge reviews before release). A company's GSTINs, its list of GST rates (also versioned by date), TDS certificates and deductor settings are database rows. Rates the spec quotes that the law has since changed are kept by date; see `04-b2-tax.md`.
+
+**ADR-B011 — B3 in five parts.** Sales is built as B3a contacts and items, B3b invoices, B3c payments received and credit notes, B3d estimates, sales orders, delivery challans and recurring invoices, B3e statements, reminders, PDFs, sending and import/export. Each part is backend then screens, on its own branches. OMS-sourced invoices wait for module interlinking (B7); IRN and e-way bills for B6; payment links for a gateway decision. Contacts and items carry `externalRefs` (ids in other modules) so linking needs no change to their tables.
 
 ## Open questions
 

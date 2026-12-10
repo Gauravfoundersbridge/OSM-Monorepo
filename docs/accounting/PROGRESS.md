@@ -20,22 +20,23 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`9d544b7`) has B0, B1 backend (PR #7), B1 screens (PR #8) and the B2 tax engine backend (PR #9).
-- B2 screens built on **`satyam-books-b2-fe`** (from `satyam-feat` at `9d544b7`), **uncommitted**: `platform-web/src/accounting/tax/`, menu and routes in `AccountingSection.tsx`, styles in `accounting.css`. Details and verification in `05-b2-screens.md`. With these, B2 is complete.
+- `satyam-feat` (`b0efe04`) has B0, B1 (PRs #7, #8) and B2 complete (PRs #9, #10, incl. migrations reading `.env`).
+- B3a backend built on **`satyam-books-b3a-be`** (from `b0efe04`), **uncommitted**: `src/contacts/`, migration `1765612800000-BooksContactsItems`, `BusinessRulesException`, `kindFromPan` moved to `tax/rules/tds-rules.ts`, `test/contacts.int-spec.ts`, `try-contacts.ps1`. Details in `06-b3a-contacts-items.md`.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, open http://localhost:3000/accounting → Tax Calculator, GST Registrations, TDS Register.
-2. Commit on `satyam-books-b2-fe` (`feat(platform-web): accounting B2 tax screens`), push, PR into `satyam-feat`.
-3. Send the tax questions in `04-b2-tax.md` to the CA / Founders Bridge.
-4. Get approval for Playwright (PDFs), ExcelJS and a CSV parser (CLAUDE.md rule 10), then B3 sales on `satyam-books-b3-be`: contacts, items, invoices (using `GstService.compute`), credit notes, payments received, estimates.
+1. On Windows: `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, restart the service, run `docs\accounting\try-contacts.ps1`; Swagger shows Books · Contacts and Books · Items.
+2. Commit on `satyam-books-b3a-be` (`feat(accounting): B3a contacts and items`), push, PR into `satyam-feat`.
+3. B3a screens on `satyam-books-b3a-fe`: Customers, Vendors, Items.
+4. B3b invoices.
+5. Waiting on the CA: the questions message (tax rules, GST filing way, invoice numbering, payment terms, current customer/item lists).
 
 ## Open questions
 
 Satyam is the lead (decides project questions); the client is the CA (tax and business questions).
 
 1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP for B5 also open.
-2. Lead: libraries for B3 — recommended pdfmake (PDF), ExcelJS (Excel), papaparse (CSV); waiting for approval.
+2. Lead: libraries for B3e — recommended pdfmake (PDF, MIT, open source), ExcelJS (Excel), papaparse (CSV); to decide at B3e.
 3. Lead: permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
 5. One-platform deployment: platform-web calls each service on its own URL (`ACCOUNTING_API_BASE_URL`); an API gateway/ingress path routing would remove per-service URLs — team decision.
@@ -43,6 +44,10 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (afternoon)
+
+- B3 planned in five parts (ADR-B011). B3a backend: contacts (customers/vendors, GST treatment, GSTIN, addresses, terms, credit limit, TDS/MSME) and items (goods/services, HSN/SAC, tax code, prices, default accounts), `externalRefs` for later module linking. 11 integration scenarios, 89 unit tests. Drafted the CA question list and explained GSP options.
 
 ### 2026-12-10
 
