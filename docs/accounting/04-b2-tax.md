@@ -90,5 +90,5 @@ These were set from the law as known on 9 Dec 2026, without a live check. Each r
 
 ## Next
 
-- B2 screens (`satyam-books-b2-fe`): Settings → GST registrations, Taxes, TDS deductor and certificates; TDS register and threshold tracker; GST and TDS calculator.
+- B2 screens: done, see `05-b2-screens.md`.
 - B3 sales documents call `GstService.compute` when saving invoices; B4 bills call `TdsService.record` when posting.

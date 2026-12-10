@@ -33,7 +33,7 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B1 Zoho parity (backend): account types, templates, recurring journals, clone/bulk, balances, ledger lookups
   - [x] B1 screens in `platform-web` `/accounting` (`docs/accounting/03-b1-screens.md`)
   - [x] B2 tax engine backend: GST, TDS, TCS, GST registrations (`docs/accounting/04-b2-tax.md`)
-  - [ ] B2 screens in `platform-web` `/accounting`
+  - [x] B2 screens in `platform-web` `/accounting` (`docs/accounting/05-b2-screens.md`)
   - [ ] B3 sales: contacts, items, invoices, credit notes, payments received, statements, PDFs
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox
   - [ ] B5 banking: statement import, rules, matching, reconciliation

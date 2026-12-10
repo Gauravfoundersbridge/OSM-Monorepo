@@ -6,42 +6,48 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Where we are (updated 2026-12-09)
 
-| Phase | Scope                                                                     | Status                      |
-| ----- | ------------------------------------------------------------------------- | --------------------------- |
-| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities   | Done, merged                |
-| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL | Done, merged (BE)           |
-| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`)             | BE done, not committed      |
-| B3    | Sales documents                                                           | —                           |
-| B4    | Purchases                                                                 | —                           |
-| B5    | Banking                                                                   | —                           |
-| B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                        | —                           |
-| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally     | —                           |
-| B8    | Reports, auditor pack, acceptance tests, performance                      | —                           |
-| B1 UI | `platform-web` `/accounting` screens for B1 (`03-b1-screens.md`)          | Done, committed (`840dfdb`) |
+| Phase | Scope                                                                             | Status                                         |
+| ----- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
+| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
+| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
+| B3    | Sales documents                                                                   | —                                              |
+| B4    | Purchases                                                                         | —                                              |
+| B5    | Banking                                                                           | —                                              |
+| B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
+| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                              |
+| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                              |
 
 ## Exactly where it stopped
 
-- B0 + B1 backend merged into `satyam-feat` (PR #7, `1bfe1cb`). B1 screens committed on `satyam-books-b1-fe` (`840dfdb`); PR into `satyam-feat` pending.
-- B2 backend built on **`satyam-books-b2-be`** (branched from `satyam-books-b1-fe`, so its PR shows only B2), **uncommitted**: `src/tax/`, migration `1765526400000-BooksTaxEngine`, `test/tax.int-spec.ts`, `docs/accounting/try-tax.ps1`. Details in `04-b2-tax.md`.
+- `satyam-feat` (`9d544b7`) has B0, B1 backend (PR #7), B1 screens (PR #8) and the B2 tax engine backend (PR #9).
+- B2 screens built on **`satyam-books-b2-fe`** (from `satyam-feat` at `9d544b7`), **uncommitted**: `platform-web/src/accounting/tax/`, menu and routes in `AccountingSection.tsx`, styles in `accounting.css`. Details and verification in `05-b2-screens.md`. With these, B2 is complete.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run build -w accounting-service`, `$env:POSTGRES_PASSWORD="satyam-books"; npm run migration:run -w accounting-service`, restart the service, run `docs\accounting\try-tax.ps1`, look at Swagger (Books · GST, Taxes, TDS and TCS).
-2. Commit on `satyam-books-b2-be` (`feat(accounting): B2 tax engine - GST, TDS, TCS`), push, PR into `satyam-feat` after the B1 screens PR.
-3. B2 screens on `satyam-books-b2-fe`: Settings → GST registrations, Taxes, TDS deductor and certificates; TDS register and thresholds; GST/TDS calculator.
-4. Then B3 sales documents on `satyam-books-b3-be`.
+1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, open http://localhost:3000/accounting → Tax Calculator, GST Registrations, TDS Register.
+2. Commit on `satyam-books-b2-fe` (`feat(platform-web): accounting B2 tax screens`), push, PR into `satyam-feat`.
+3. Send the tax questions in `04-b2-tax.md` to the CA / Founders Bridge.
+4. Get approval for Playwright (PDFs), ExcelJS and a CSV parser (CLAUDE.md rule 10), then B3 sales on `satyam-books-b3-be`: contacts, items, invoices (using `GstService.compute`), credit notes, payments received, estimates.
 
-## Open questions (waiting on lead/client)
+## Open questions
 
-1. GSP provider (ClearTax / Masters India / IRIS) and account-aggregator TSP — needed in B5/B6.
-2. Approval for new dependencies before B3: Playwright (PDFs), ExcelJS, CSV parser.
-3. Permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
+Satyam is the lead (decides project questions); the client is the CA (tax and business questions).
+
+1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP for B5 also open.
+2. Lead: libraries for B3 — recommended pdfmake (PDF), ExcelJS (Excel), papaparse (CSV); waiting for approval.
+3. Lead: permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
 5. One-platform deployment: platform-web calls each service on its own URL (`ACCOUNTING_API_BASE_URL`); an API gateway/ingress path routing would remove per-service URLs — team decision.
-6. CA / Founders Bridge to confirm the tax rule tables (see `04-b2-tax.md`, law changes after the spec).
+6. Client (CA) to confirm the tax rule tables and business facts (see `04-b2-tax.md`, law changes after the spec).
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10
+
+- Migrations now read the service `.env` (no more `$env:POSTGRES_PASSWORD`). Lead decisions recorded in `NOTES.md`.
+- B1 screens and B2 backend merged into `satyam-feat` (PRs #8, #9). B2 screens on `satyam-books-b2-fe`: tax calculator, GST registrations, taxes, TDS settings, register, limits by vendor, certificates (`05-b2-screens.md`). 37 web tests, full repo checks, browser run against the real service.
 
 ### 2026-12-09 (night)
 
