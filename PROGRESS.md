@@ -7,7 +7,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
 - **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
 - **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
-- **Accounting (Books, Satyam, `satyam-feat`):** B0–B2 complete and merged (PRs #7–#10); B3 (sales) in five parts: B3a and B3b complete (PRs #11–#14), B3c payments received and credit notes backend on `satyam-books-b3c-be`; next B3c screens — see `docs/accounting/PROGRESS.md`.
+- **Accounting (Books, Satyam, `satyam-feat`):** B0–B2 complete and merged (PRs #7–#10); B3 (sales) in five parts: B3a and B3b complete (PRs #11–#14), B3c backend merged (PR #15), B3c screens on `satyam-books-b3c-fe`; next B3d — see `docs/accounting/PROGRESS.md`.
 - **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
 
 ## Project tracker (source of truth for tasks, owners, dates)
@@ -71,6 +71,15 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P6** (PR #3, merged): orders API in order-management-service — `POST /orders`, `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`; tenant from `x-organisation-id` header until B-14; validation errors return `errors[]`. See the service README.
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
+
+### 2026-12-10 — Satyam: Accounting B3c screens
+
+- `platform-web`:
+  - Sales → Payments Received: list, record payment with oldest-first allocation and advance, view with apply/refund/void/undo;
+  - Sales → Credit Notes: list, form from an invoice, view;
+  - the invoice gets record payment, create credit note, write-off, and its payments and credits.
+- Details: `docs/accounting/11-b3c-screens.md`.
+- Verified: 67 web tests, root lint/typecheck/test/build, browser run against the real service.
 
 ### 2026-12-10 — Satyam: Accounting B3c payments received and credit notes (backend)
 

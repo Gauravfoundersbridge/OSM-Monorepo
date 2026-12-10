@@ -11,7 +11,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents (five parts, ADR-B011)                                            | B3a, B3b merged; B3c backend built             |
+| B3    | Sales documents (five parts, ADR-B011)                                            | B3a, B3b, B3c BE merged; B3c screens built     |
 | B4    | Purchases                                                                         | —                                              |
 | B5    | Banking                                                                           | —                                              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
@@ -20,23 +20,19 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`34a47d3`) has B0–B2, B3a and B3b (PRs #11–#14).
-- B3c backend built on **`satyam-books-b3c-be`** (from `34a47d3`), **uncommitted**:
-  - payments received (auto or picked allocation, bank charges, customer TDS, advances);
-  - credit notes (from an invoice, GST reversed);
-  - apply, refund, undo, void, and invoice write-off.
-  - Details are in `10-b3c-payments-credit-notes.md`.
-  - The invoice GST/defaults code moved into `src/sales/sales-builder.ts`, which credit notes share; invoice behaviour is unchanged and its tests pass.
+- `satyam-feat` (`1eaf32e`) has B0–B2, B3a, B3b and the B3c backend (PRs #11–#15).
+- B3c screens built on **`satyam-books-b3c-fe`** (from `1eaf32e`), **uncommitted**:
+  - Sales → Payments Received (list, record, view with apply, refund, void, undo);
+  - Sales → Credit Notes (list, form from an invoice, view with post, apply, refund, void, undo);
+  - on the invoice: record payment, create credit note, write off, the payments and credits list, a note when the customer has unused credit.
+  - Details are in `11-b3c-screens.md`. With these, B3c is complete.
 
 ## Next steps (in order)
 
-1. On Windows: stop the service, then `npm run build -w accounting-service` and `npm run migration:run -w accounting-service` (adds `BooksReceivables`). Start the service and run `docs\accounting\try-payments.ps1`.
-2. Commit on `satyam-books-b3c-be` (`feat(accounting-service): B3c payments received and credit notes`), push, PR into `satyam-feat`.
-3. B3c screens on `satyam-books-b3c-fe`:
-   - Payments received: list, record (with an invoice allocation table), detail (apply, refund, void);
-   - Credit notes: list, form (from an invoice), detail;
-   - on the invoice: Record payment, the applications list, write-off.
-4. Waiting on the CA: the earlier question list, plus questions 19–22 in `10-b3c-payments-credit-notes.md` (credit note account for discounts, GST on advances, the s.34 deadline, Form 16A tracking).
+1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, then open http://localhost:3000/accounting → Sales → Payments Received / Credit Notes (or Record payment from an invoice).
+2. Commit on `satyam-books-b3c-fe` (`feat(platform-web): accounting B3c payments received and credit note screens`), push, and open a PR into `satyam-feat`.
+3. B3d backend on `satyam-books-b3d-be`: estimates, sales orders, delivery challans, recurring invoices (converting into invoices).
+4. Waiting on the CA: the earlier question list, plus questions 19–22 in `10-b3c-payments-credit-notes.md`.
 
 ## Open questions
 
@@ -51,6 +47,15 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (evening, 2)
+
+- B3c backend merged (PR #15). B3c screens on `satyam-books-b3c-fe` (`11-b3c-screens.md`):
+  - payments received: list, record with oldest-first allocation and advance, view with apply/refund/void/undo;
+  - credit notes: list, form copied from an invoice, view;
+  - on the invoice: record payment, credit note, write-off, payments and credits.
+- Invoice grid and totals moved into shared components.
+- Verified: 67 web tests, full repo checks, browser run twice against the real service. One stale-balance bug was found in the browser run and fixed.
 
 ### 2026-12-10 (evening)
 

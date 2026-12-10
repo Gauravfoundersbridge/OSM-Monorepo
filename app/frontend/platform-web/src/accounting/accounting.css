@@ -446,3 +446,23 @@ main.accounting {
 .accounting .invoice-lines td:first-child select {
   min-width: 160px;
 }
+
+/* ---------- B3c payments and credit notes ---------- */
+.accounting .section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.accounting .section-head h3 {
+  margin: 0 8px 0 0;
+}
+.accounting .alloc {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+.accounting .alloc input {
+  width: 9rem;
+}

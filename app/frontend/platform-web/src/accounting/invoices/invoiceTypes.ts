@@ -1,6 +1,7 @@
 /** Shapes of `/books/invoices` (docs/accounting/08-b3b-invoices.md). */
 import { Address } from '../contacts/contactTypes';
 import { GstIssue, GstTreatment } from '../tax/taxTypes';
+import type { Application } from '../receivables/receivableTypes';
 
 export type InvoiceStatus = 'draft' | 'posted' | 'void';
 export type InvoiceDisplayStatus =
@@ -79,6 +80,8 @@ export interface Invoice {
 export interface InvoiceView extends Invoice {
   lines: InvoiceLine[];
   journalNo: string | null;
+  /** Payments, credit notes, write-offs on the invoice (B3c), undone ones included. */
+  applications: Application[];
   issues: GstIssue[];
 }
 

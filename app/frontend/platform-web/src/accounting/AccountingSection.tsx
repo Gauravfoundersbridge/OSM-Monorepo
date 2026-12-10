@@ -13,6 +13,12 @@ import { InvoiceDetailPage } from './invoices/pages/InvoiceDetailPage';
 import { InvoiceFormPage } from './invoices/pages/InvoiceFormPage';
 import { InvoicesPage } from './invoices/pages/InvoicesPage';
 import { ExceptionsPage } from './pages/ExceptionsPage';
+import { CreditNoteDetailPage } from './receivables/pages/CreditNoteDetailPage';
+import { CreditNoteFormPage } from './receivables/pages/CreditNoteFormPage';
+import { CreditNotesPage } from './receivables/pages/CreditNotesPage';
+import { PaymentDetailPage } from './receivables/pages/PaymentDetailPage';
+import { PaymentFormPage } from './receivables/pages/PaymentFormPage';
+import { PaymentsPage } from './receivables/pages/PaymentsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { JournalDetailPage } from './pages/JournalDetailPage';
 import { JournalFormPage } from './pages/JournalFormPage';
@@ -48,6 +54,8 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
       links: [
         { to: '/accounting/customers', label: 'Customers' },
         { to: '/accounting/invoices', label: 'Invoices' },
+        { to: '/accounting/payments-received', label: 'Payments Received' },
+        { to: '/accounting/credit-notes', label: 'Credit Notes' },
       ],
     },
     { heading: 'Purchases', links: [{ to: '/accounting/vendors', label: 'Vendors' }] },
@@ -177,6 +185,13 @@ export function AccountingSection(): JSX.Element {
             <Route path="invoices/new" element={<InvoiceFormPage />} />
             <Route path="invoices/:id" element={<InvoiceDetailPage />} />
             <Route path="invoices/:id/edit" element={<InvoiceFormPage />} />
+            <Route path="payments-received" element={<PaymentsPage />} />
+            <Route path="payments-received/new" element={<PaymentFormPage />} />
+            <Route path="payments-received/:id" element={<PaymentDetailPage />} />
+            <Route path="credit-notes" element={<CreditNotesPage />} />
+            <Route path="credit-notes/new" element={<CreditNoteFormPage />} />
+            <Route path="credit-notes/:id" element={<CreditNoteDetailPage />} />
+            <Route path="credit-notes/:id/edit" element={<CreditNoteFormPage />} />
             <Route path="vendors" element={<ContactsPage kind="vendor" />} />
             <Route path="vendors/new" element={<ContactFormPage kind="vendor" />} />
             <Route path="vendors/:id" element={<ContactDetailPage kind="vendor" />} />
