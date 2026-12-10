@@ -42,7 +42,7 @@ Scope to confirm with client before building; customisations come in step 2.
     - [x] B3c payments received and credit notes backend (`docs/accounting/10-b3c-payments-credit-notes.md`)
     - [x] B3c screens (`docs/accounting/11-b3c-screens.md`)
     - [x] B3d estimates, sales orders, delivery challans, recurring invoices backend (`docs/accounting/12-b3d-sales-documents.md`)
-    - [ ] B3d screens
+    - [x] B3d screens (`docs/accounting/13-b3d-screens.md`)
     - [ ] B3e statements, reminders, PDFs, sending, import/export
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox
   - [ ] B5 banking: statement import, rules, matching, reconciliation

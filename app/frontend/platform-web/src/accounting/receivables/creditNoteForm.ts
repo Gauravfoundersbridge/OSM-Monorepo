@@ -17,7 +17,11 @@ export interface CreditNoteFormState {
 
 /** Lines copied from the invoice; the account is left to the reason (Sales returns for returns). */
 export function rowsFromInvoice(invoice: InvoiceView): InvoiceRow[] {
-  return rowsFromLines(invoice.lines).map((r) => ({ ...r, accountId: '' }));
+  return rowsFromLines(invoice.lines).map((r) => ({
+    ...r,
+    accountId: '',
+    sourceLineId: undefined,
+  }));
 }
 
 export function creditNoteFormFrom(
@@ -73,7 +77,7 @@ export function creditNoteInput(
       referenceNo: form.referenceNo.trim() || null,
       overallDiscountPaise: built.overallPaise,
       notes: form.notes.trim() || null,
-      lines: built.lines.map((l) => ({ ...l, accountId: undefined })),
+      lines: built.lines.map((l) => ({ ...l, accountId: undefined, sourceLineId: undefined })),
     },
     preview: built.preview,
     problems,
