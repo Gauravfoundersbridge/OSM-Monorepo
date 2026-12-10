@@ -5,6 +5,10 @@ import { useAsync } from '../shared/useAsync';
 import { listEntities } from './api';
 import { ENTITY_STORAGE_KEY, EntityContext, EntityState } from './entityContext';
 import { AccountsPage } from './pages/AccountsPage';
+import { ContactDetailPage } from './contacts/pages/ContactDetailPage';
+import { ContactFormPage } from './contacts/pages/ContactFormPage';
+import { ContactsPage } from './contacts/pages/ContactsPage';
+import { ItemsPage } from './contacts/pages/ItemsPage';
 import { ExceptionsPage } from './pages/ExceptionsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
 import { JournalDetailPage } from './pages/JournalDetailPage';
@@ -29,7 +33,15 @@ import './accounting.css';
 
 const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; end?: boolean }> }> =
   [
-    { heading: '', links: [{ to: '/accounting', label: 'Overview', end: true }] },
+    {
+      heading: '',
+      links: [
+        { to: '/accounting', label: 'Overview', end: true },
+        { to: '/accounting/items', label: 'Items' },
+      ],
+    },
+    { heading: 'Sales', links: [{ to: '/accounting/customers', label: 'Customers' }] },
+    { heading: 'Purchases', links: [{ to: '/accounting/vendors', label: 'Vendors' }] },
     {
       heading: 'Accountant',
       links: [
@@ -147,6 +159,15 @@ export function AccountingSection(): JSX.Element {
           <Routes>
             <Route index element={<OverviewPage />} />
             <Route path="setup" element={<SetupPage onCreated={onCreated} />} />
+            <Route path="items" element={<ItemsPage />} />
+            <Route path="customers" element={<ContactsPage kind="customer" />} />
+            <Route path="customers/new" element={<ContactFormPage kind="customer" />} />
+            <Route path="customers/:id" element={<ContactDetailPage kind="customer" />} />
+            <Route path="customers/:id/edit" element={<ContactFormPage kind="customer" />} />
+            <Route path="vendors" element={<ContactsPage kind="vendor" />} />
+            <Route path="vendors/new" element={<ContactFormPage kind="vendor" />} />
+            <Route path="vendors/:id" element={<ContactDetailPage kind="vendor" />} />
+            <Route path="vendors/:id/edit" element={<ContactFormPage kind="vendor" />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="journals" element={<JournalsPage />} />
             <Route path="journals/new" element={<JournalFormPage />} />
