@@ -371,7 +371,7 @@ These are the high-impact ones. The full list is in `task.md` §7.
 
 **Status (2026-12-11, end of session 3):**
 
-- **P2 (warehouse setup) and P3 (stock ledger core) are code complete** and awaiting review (see `nisha-progress.md` session 3): migrations 0002–0003, setup + SKU APIs and screens, `LedgerService.post()`, reservations, inventory/ledger APIs, live dashboard, full §18 seed. Open items: cron-scheduler wiring, reservation consume (P7), OMS typed client (with Gaurav), load and contract tests. Labels are printable HTML (not PDF) until a PDF dependency is approved.
+- **P2 (warehouse setup) and P3 (stock ledger core) are done** and merged to `development` via PR #23 on 2026-12-11 (see `nisha-progress.md` session 3): migrations 0002–0003, setup + SKU APIs and screens, `LedgerService.post()`, reservations, inventory/ledger APIs, live dashboard, full §18 seed. Open items: cron-scheduler wiring, reservation consume (P7), OMS typed client (with Gaurav), load and contract tests. Labels are printable HTML (not PDF) until a PDF dependency is approved.
 - **P1 is complete** (see `nisha-progress.md` session 2): schema `wms`, migration 0001, guard/outbox/FileStore, `/warehouse` shell + UI kit. Note: sections 4, 6–8 above still describe the old `inventory-api-service`/`oms-ops-web` layout; the code lives in `warehouse-management-service` and `platform-web` (see `task.md` §2).
 - M0 approvals are outstanding.
 - The tracker is `nisha-progress.md`.
