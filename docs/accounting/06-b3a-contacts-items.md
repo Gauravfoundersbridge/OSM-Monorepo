@@ -55,5 +55,5 @@ Contacts and items are Books' own lists (ADR-B001). Each has `externalRefs`, a s
 
 ## Next
 
-- B3a screens (`satyam-books-b3a-fe`): Customers, Vendors, Items lists and forms in `/accounting`.
+- B3a screens: done, see `07-b3a-screens.md`.
 - B3b invoices use contacts (place of supply, terms, credit hold) and items (HSN, tax, price, account).

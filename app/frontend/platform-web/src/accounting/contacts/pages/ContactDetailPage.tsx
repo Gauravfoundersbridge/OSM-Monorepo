@@ -1,0 +1,188 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { errorMessages } from '../../../shared/errors';
+import { formatDate, formatInr } from '../../../shared/format';
+import { Badge, ErrorList, Loading, Modal, PageHeader } from '../../../shared/ui';
+import { useAsync } from '../../../shared/useAsync';
+import { DEDUCTEE_KIND_LABELS, STATE_NAMES } from '../../tax/taxLabels';
+import { addressLine, MSME_LABELS, termsLabel, TREATMENT_LABELS } from '../contactForm';
+import { deleteContact, getContact, updateContact } from '../contactsApi';
+import { Address, ContactKind } from '../contactTypes';
+
+/** One customer or vendor: details, addresses, persons; edit, deactivate, delete. */
+export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const data = useAsync(() => getContact(id), id);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const base = kind === 'customer' ? '/accounting/customers' : '/accounting/vendors';
+
+  if (data.loading && !data.data) return <Loading />;
+  if (!data.data) return <ErrorList errors={data.errors} />;
+  const c = data.data;
+
+  async function toggleActive() {
+    setErrors([]);
+    try {
+      data.setData(await updateContact(c.id, c.version, { isActive: !c.isActive }));
+    } catch (error) {
+      setErrors(errorMessages(error));
+    }
+  }
+
+  async function remove() {
+    setErrors([]);
+    try {
+      await deleteContact(c.id);
+      navigate(base);
+    } catch (error) {
+      setConfirmDelete(false);
+      setErrors(errorMessages(error));
+    }
+  }
+
+  const address = (a: Address | null) =>
+    a ? (
+      <>
+        {a.attention && <div>{a.attention}</div>}
+        <div>{addressLine(a, a.stateCode ? STATE_NAMES[a.stateCode] : undefined)}</div>
+        {a.phone && <div className="muted">{a.phone}</div>}
+      </>
+    ) : (
+      <span className="muted">Not given</span>
+    );
+
+  return (
+    <>
+      <PageHeader
+        title={
+          <>
+            {c.displayName}{' '}
+            {c.isActive ? <Badge tone="success">Active</Badge> : <Badge>Inactive</Badge>}{' '}
+            {c.creditHold && <Badge tone="danger">On credit hold</Badge>}
+          </>
+        }
+        subtitle={[c.isCustomer && 'Customer', c.isVendor && 'Vendor']
+          .filter(Boolean)
+          .join(' and ')}
+        actions={
+          <>
+            <Link className="button" to={base}>
+              Back
+            </Link>
+            <button type="button" onClick={toggleActive}>
+              {c.isActive ? 'Mark inactive' : 'Mark active'}
+            </button>
+            <button type="button" className="danger" onClick={() => setConfirmDelete(true)}>
+              Delete
+            </button>
+            <Link className="button primary" to={`${base}/${c.id}/edit`}>
+              Edit
+            </Link>
+          </>
+        }
+      />
+      <ErrorList errors={errors} />
+      <div className="grid two">
+        <section className="card details">
+          <h3>Details</h3>
+          <dl>
+            <dt>Company</dt>
+            <dd>{c.companyName ?? '—'}</dd>
+            <dt>Email</dt>
+            <dd>{c.email ?? '—'}</dd>
+            <dt>Phone</dt>
+            <dd>{c.phone ?? '—'}</dd>
+            <dt>GST treatment</dt>
+            <dd>{TREATMENT_LABELS[c.gstTreatment]}</dd>
+            <dt>GSTIN</dt>
+            <dd>{c.gstin ?? '—'}</dd>
+            <dt>PAN</dt>
+            <dd>{c.pan ?? '—'}</dd>
+            <dt>Place of supply</dt>
+            <dd>
+              {c.placeOfSupply ? `${c.placeOfSupply} · ${STATE_NAMES[c.placeOfSupply] ?? ''}` : '—'}
+            </dd>
+            <dt>Payment terms</dt>
+            <dd>{termsLabel(c.paymentTermsDays)}</dd>
+            {c.isCustomer && (
+              <>
+                <dt>Credit limit</dt>
+                <dd>{c.creditLimitPaise ? formatInr(c.creditLimitPaise) : 'No limit'}</dd>
+              </>
+            )}
+            {c.isVendor && (
+              <>
+                <dt>TDS</dt>
+                <dd>
+                  {c.tdsSection ?? 'No default section'}
+                  {c.deducteeKind && ` · ${DEDUCTEE_KIND_LABELS[c.deducteeKind]}`}
+                </dd>
+                <dt>MSME</dt>
+                <dd>{c.msmeType ? `${MSME_LABELS[c.msmeType]} · ${c.udyamNumber}` : 'No'}</dd>
+              </>
+            )}
+            {Object.keys(c.externalRefs).length > 0 && (
+              <>
+                <dt>Linked ids</dt>
+                <dd className="small">
+                  {Object.entries(c.externalRefs)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(', ')}
+                </dd>
+              </>
+            )}
+            <dt>Added</dt>
+            <dd>
+              {formatDate(c.createdAt?.slice(0, 10))} · {c.source}
+            </dd>
+          </dl>
+          {c.notes && <p className="muted">{c.notes}</p>}
+        </section>
+        <section className="card">
+          <h3>Billing address</h3>
+          {address(c.billingAddress)}
+          <h3>Shipping address</h3>
+          {address(c.shippingAddress)}
+          <h3>Contact persons</h3>
+          {c.contactPersons.length === 0 && <span className="muted">None</span>}
+          <ul className="plain">
+            {c.contactPersons.map((p, i) => (
+              <li key={i}>
+                <strong>{p.name}</strong> {p.isPrimary && <Badge tone="info">Primary</Badge>}
+                <div className="muted small">
+                  {[p.designation, p.email, p.phone].filter(Boolean).join(' · ')}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <p className="muted small">
+        Invoices, payments and statements for this {kind} appear here from B3b onwards.
+      </p>
+      {confirmDelete && (
+        <Modal
+          title={`Delete ${c.displayName}?`}
+          onClose={() => setConfirmDelete(false)}
+          footer={
+            <>
+              <button type="button" onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
+              <button type="button" className="primary danger" onClick={remove}>
+                Delete
+              </button>
+            </>
+          }
+        >
+          <p>
+            This removes the {kind} for good. If it has transactions, it cannot be deleted; mark it
+            inactive instead.
+          </p>
+        </Modal>
+      )}
+    </>
+  );
+}

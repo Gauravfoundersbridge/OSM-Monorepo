@@ -20,16 +20,15 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`b0efe04`) has B0, B1 (PRs #7, #8) and B2 complete (PRs #9, #10, incl. migrations reading `.env`).
-- B3a backend built on **`satyam-books-b3a-be`** (from `b0efe04`), **uncommitted**: `src/contacts/`, migration `1765612800000-BooksContactsItems`, `BusinessRulesException`, `kindFromPan` moved to `tax/rules/tds-rules.ts`, `test/contacts.int-spec.ts`, `try-contacts.ps1`. Details in `06-b3a-contacts-items.md`.
+- `satyam-feat` (`dd09e68`) has B0–B2 complete and the B3a backend (PR #11).
+- B3a screens built on **`satyam-books-b3a-fe`** (from `dd09e68`), **uncommitted**: `platform-web/src/accounting/contacts/`, menu and routes in `AccountingSection.tsx`, styles in `accounting.css`. Details in `07-b3a-screens.md`. With these, B3a is complete.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, restart the service, run `docs\accounting\try-contacts.ps1`; Swagger shows Books · Contacts and Books · Items.
-2. Commit on `satyam-books-b3a-be` (`feat(accounting): B3a contacts and items`), push, PR into `satyam-feat`.
-3. B3a screens on `satyam-books-b3a-fe`: Customers, Vendors, Items.
-4. B3b invoices.
-5. Waiting on the CA: the questions message (tax rules, GST filing way, invoice numbering, payment terms, current customer/item lists).
+1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, open http://localhost:3000/accounting → Customers, Vendors, Items.
+2. Commit on `satyam-books-b3a-fe` (`feat(platform-web): accounting B3a customers, vendors, items`), push, PR into `satyam-feat`.
+3. B3b invoices backend on `satyam-books-b3b-be`: draft and post, number at posting, GST through `GstService`, journal (receivable / sales / output GST / round-off), due date from terms, statuses, void, clone, credit hold and locked periods.
+4. Waiting on the CA: the questions message (tax rules, GST filing way, invoice numbering, payment terms, current customer/item lists).
 
 ## Open questions
 
@@ -44,6 +43,10 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (afternoon, 2)
+
+- B3a backend merged (PR #11). B3a screens on `satyam-books-b3a-fe`: Customers, Vendors (list, form with live GSTIN check, detail), Items (list and form). 48 web tests, full repo checks, browser run against the real service (`07-b3a-screens.md`).
 
 ### 2026-12-10 (afternoon)
 

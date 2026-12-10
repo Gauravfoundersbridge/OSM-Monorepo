@@ -379,3 +379,45 @@ main.accounting {
 .accounting .lines .center input[type='checkbox'] {
   width: auto;
 }
+
+/* ---------- B3a contacts and items ---------- */
+.accounting .grid.two {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+.accounting fieldset {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  margin: 0;
+  padding: 8px 12px 12px;
+}
+.accounting legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  padding: 0 4px;
+}
+.accounting .pair-even {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.accounting ul.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.accounting ul.plain li {
+  padding: 4px 0;
+}
+.accounting .ui-page-header .ui-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.accounting .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 8px 0;
+}
