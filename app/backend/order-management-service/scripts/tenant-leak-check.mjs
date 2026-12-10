@@ -1,0 +1,62 @@
+// Build Spec 1 §16 #16 leak suite (P1-16): every OMS read endpoint, called as a second
+// organisation, must return nothing of the first organisation's data.
+// Usage: npm run check:tenant-leak -w order-management-service  (service running on :3002)
+const BASE = process.env.OMS_URL ?? 'http://localhost:3002/v1';
+const OWNER = process.env.OWNER_ORG ?? '00000000-0000-4000-8000-000000000001';
+const INTRUDER = '11111111-1111-4111-8111-111111111111';
+
+const get = async (path, org) => {
+  const response = await fetch(`${BASE}${path}`, { headers: { 'x-organisation-id': org } });
+  return { status: response.status, body: await response.json().catch(() => null) };
+};
+
+const owner = await get('/orders?limit=5', OWNER);
+if (owner.status !== 200 || !owner.body.items.length) {
+  console.error('Owner organisation has no orders; seed demo data first.');
+  process.exit(2);
+}
+const orderId = owner.body.items[0].id;
+const customer = (await get('/customers?limit=1', OWNER)).body?.items?.[0];
+
+const lists = [
+  '/orders',
+  '/orders?search=a',
+  '/orders/exceptions',
+  '/orders/import/jobs',
+  '/orders/import/mappings',
+  '/customers',
+  '/locations',
+  '/skus',
+  '/shipments',
+  '/ndr',
+  '/returns',
+  '/returns/rto',
+  '/refunds',
+  '/channels',
+  '/couriers',
+];
+const records = [
+  `/orders/${orderId}`,
+  `/orders/${orderId}/timeline`,
+  `/orders/${orderId}/notes`,
+  ...(customer ? [`/customers/${customer.id}`] : []),
+];
+
+const failures = [];
+for (const path of lists) {
+  const { status, body } = await get(path, INTRUDER);
+  const rows = Array.isArray(body) ? body : (body?.items ?? []);
+  const counts = Object.values(body?.facets ?? {}).flatMap((facet) => Object.values(facet));
+  if (status !== 200) failures.push(`${path}: HTTP ${status}`);
+  else if (rows.length || body?.total || counts.some((n) => n > 0))
+    failures.push(`${path}: returned ${rows.length} rows / total ${body?.total}`);
+}
+for (const path of records) {
+  const { status } = await get(path, INTRUDER);
+  if (status !== 404) failures.push(`${path}: expected 404, got ${status}`);
+}
+const stats = (await get('/orders/stats', INTRUDER)).body;
+if (stats?.totalOrders) failures.push(`/orders/stats: totalOrders ${stats.totalOrders}`);
+
+console.log(JSON.stringify({ checked: lists.length + records.length + 1, failures }, null, 2));
+process.exit(failures.length ? 1 : 0);

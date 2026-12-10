@@ -25,6 +25,8 @@ export interface AppConfig {
   postgresUser: string;
   postgresPassword: string;
   postgresDatabase: string;
+  /** Secret pepper for customer phone/email hashes (§14). Changing it orphans existing hashes. */
+  customerHashPepper: string;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -62,4 +64,5 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   postgresUser: process.env.POSTGRES_USER ?? 'oms',
   postgresPassword: process.env.POSTGRES_PASSWORD ?? 'replace-me',
   postgresDatabase: process.env.POSTGRES_DATABASE ?? 'oms',
+  customerHashPepper: process.env.CUSTOMER_HASH_PEPPER ?? 'replace-me',
 }));

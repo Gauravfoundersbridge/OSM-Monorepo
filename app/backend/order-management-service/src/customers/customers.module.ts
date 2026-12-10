@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Order } from '../orders/entities/order.entity';
+import { CustomersController } from './customers.controller';
+import { CustomersService } from './customers.service';
+import { CustomerIdentity } from './entities/customer-identity.entity';
+import { Customer } from './entities/customer.entity';
+
+/** Customer parties and hashed identities (P1-10). Exports the order → customer link. */
+@Module({
+  imports: [TypeOrmModule.forFeature([Customer, CustomerIdentity, Order])],
+  controllers: [CustomersController],
+  providers: [CustomersService],
+  exports: [CustomersService],
+})
+export class CustomersModule {}

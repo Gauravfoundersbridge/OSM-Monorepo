@@ -111,6 +111,37 @@ export const CANCEL_REASONS = [
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 
+export const CANCEL_REASON_LABELS: Record<CancelReason, string> = {
+  customer_request: 'Customer asked to cancel',
+  duplicate: 'Duplicate order',
+  address_unserviceable: 'Address not serviceable',
+  payment_failed: 'Payment failed',
+  out_of_stock: 'Out of stock',
+  fraud_suspected: 'Suspected fraud',
+  channel_cancelled: 'Cancelled on the channel',
+  other: 'Other',
+};
+
+/** Hold reason catalogue (§8.8 Holds: stock short, invalid address, payment pending, fraud flag). */
+export const HOLD_REASONS = [
+  'address_unverified',
+  'payment_pending',
+  'fraud_suspected',
+  'customer_request',
+  'stock_issue',
+  'other',
+] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
+
+export const HOLD_REASON_LABELS: Record<HoldReason, string> = {
+  address_unverified: 'Address to be verified',
+  payment_pending: 'Payment pending',
+  fraud_suspected: 'Suspected fraud',
+  customer_request: 'Customer asked to wait',
+  stock_issue: 'Stock issue',
+  other: 'Other',
+};
+
 export class CancelOrderDto {
   @IsIn(CANCEL_REASONS) reasonCode!: CancelReason;
   @IsOptional() @IsString() @MaxLength(500) note?: string;

@@ -5,6 +5,30 @@ import { Order } from '../orders/entities/order.entity';
 import { OrderLine } from '../orders/entities/order-line.entity';
 import { CreateOrdersAndOrderLines1765008000000 } from './migrations/1765008000000-CreateOrdersAndOrderLines';
 import { OrderSpineV21765280000000 } from './migrations/1765280000000-OrderSpineV2';
+import { StatusHistoryAndOutbox1765366400000 } from './migrations/1765366400000-StatusHistoryAndOutbox';
+import {
+  OrderLineStatusHistory,
+  OrderStatusHistory,
+} from '../orders/entities/order-status-history.entity';
+import { OutboxEvent } from '../outbox/outbox-event.entity';
+import { ImportJobsAndMappings1765370600000 } from './migrations/1765370600000-ImportJobsAndMappings';
+import { ImportJob } from '../orders/import/import-job.entity';
+import { ImportMappingTemplate } from '../orders/import/import-mapping.entity';
+import { OrderHold } from '../orders/holds/order-hold.entity';
+import { OrdersTrigramSearch1765370000000 } from './migrations/1765370000000-OrdersTrigramSearch';
+import { OrderHolds1765370100000 } from './migrations/1765370100000-OrderHolds';
+import { OutboxDispatchAndProcessedEvents1765370300000 } from './migrations/1765370300000-OutboxDispatchAndProcessedEvents';
+import { ProcessedEvent } from '../outbox/processed-event.entity';
+import { OrderNote } from '../orders/record/order-note.entity';
+import { OrderNotes1765370200000 } from './migrations/1765370200000-OrderNotes';
+
+import { Location } from '../master-data/entities/location.entity';
+import { Sku } from '../master-data/entities/sku.entity';
+import { Pincode } from '../master-data/entities/pincode.entity';
+import { Customer } from '../customers/entities/customer.entity';
+import { CustomerIdentity } from '../customers/entities/customer-identity.entity';
+import { MasterDataStubs1765370400000 } from './migrations/1765370400000-MasterDataStubs';
+import { Customers1765370500000 } from './migrations/1765370500000-Customers';
 
 /** Used by the TypeORM CLI (`npm run migration:run`) against the built `dist/`. */
 const settings = appConfig();
@@ -16,8 +40,35 @@ export default new DataSource({
   username: settings.postgresUser,
   password: settings.postgresPassword,
   database: settings.postgresDatabase,
-  entities: [Order, OrderLine],
-  migrations: [CreateOrdersAndOrderLines1765008000000, OrderSpineV21765280000000],
+  entities: [
+    Order,
+    OrderLine,
+    OrderStatusHistory,
+    OrderLineStatusHistory,
+    OutboxEvent,
+    ImportJob,
+    ImportMappingTemplate,
+    OrderHold,
+    ProcessedEvent,
+    OrderNote,
+    Location,
+    Sku,
+    Pincode,
+    Customer,
+    CustomerIdentity,
+  ],
+  migrations: [
+    CreateOrdersAndOrderLines1765008000000,
+    OrderSpineV21765280000000,
+    StatusHistoryAndOutbox1765366400000,
+    OrdersTrigramSearch1765370000000,
+    OrderHolds1765370100000,
+    OrderNotes1765370200000,
+    OutboxDispatchAndProcessedEvents1765370300000,
+    MasterDataStubs1765370400000,
+    Customers1765370500000,
+    ImportJobsAndMappings1765370600000,
+  ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,
 });

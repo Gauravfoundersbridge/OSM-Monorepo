@@ -1,3 +1,4 @@
+import { CustomersModule } from '../customers/customers.module';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bull';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -7,13 +8,44 @@ import { Order } from './entities/order.entity';
 import { OrderLine } from './entities/order-line.entity';
 import { OrdersService } from './orders.service';
 import { OrderImportService } from './import/order-import.service';
+import { OrderLineStatusHistory, OrderStatusHistory } from './entities/order-status-history.entity';
+import { OutboxEvent } from '../outbox/outbox-event.entity';
+import { ImportController } from './import/import.controller';
+import { ImportJobsService, ORDER_IMPORT_QUEUE } from './import/import-jobs.service';
+import { OrderImportProcessor } from './import/import.processor';
+import { ImportJob } from './import/import-job.entity';
+import { ImportMappingTemplate } from './import/import-mapping.entity';
+import { OrderHold } from './holds/order-hold.entity';
+import { OrderNote } from './record/order-note.entity';
+import { OrderRecordController } from './record/order-record.controller';
+import { OrderRecordService } from './record/order-record.service';
 @Module({
   imports: [
     ClientsModule,
+    CustomersModule,
     BullModule.registerQueue({ name: 'notifications' }),
-    TypeOrmModule.forFeature([Order, OrderLine]),
+    BullModule.registerQueue({ name: ORDER_IMPORT_QUEUE }),
+    TypeOrmModule.forFeature([
+      Order,
+      OrderLine,
+      OrderStatusHistory,
+      OrderLineStatusHistory,
+      OutboxEvent,
+      ImportJob,
+      ImportMappingTemplate,
+      OrderHold,
+      OrderNote,
+    ]),
   ],
-  controllers: [OrdersController],
-  providers: [OrdersService, OrderImportService],
+  // ImportController first: its static `orders/import/...` routes must win over `orders/:id`.
+  // OrderRecordController before OrdersController: `orders/exceptions` must win over `orders/:id`.
+  controllers: [ImportController, OrderRecordController, OrdersController],
+  providers: [
+    OrderRecordService,
+    OrdersService,
+    OrderImportService,
+    ImportJobsService,
+    OrderImportProcessor,
+  ],
 })
 export class OrdersModule {}

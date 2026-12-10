@@ -1,0 +1,41 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+  VersionColumn,
+} from 'typeorm';
+import { PostalAddress } from '../../orders/entities/order.enums';
+
+export const LOCATION_TYPES = ['warehouse', 'store', 'dark_store'] as const;
+export type LocationType = (typeof LOCATION_TYPES)[number];
+
+/**
+ * Ship-from location stub (P1-09, Build Spec 1 §9 master data). The warehouse service will own
+ * locations once its persistence is designed; until then the OMS keeps this minimal copy.
+ */
+@Entity({ name: 'locations' })
+@Index('uq_locations_org_code', ['organisationId', 'code'], { unique: true })
+export class Location {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+
+  @Column({ name: 'organisation_id', type: 'uuid' }) organisationId!: string;
+
+  @Column({ type: 'varchar', length: 32 }) code!: string;
+  @Column({ type: 'varchar', length: 255 }) name!: string;
+  @Column({ type: 'varchar', length: 16 }) type!: LocationType;
+  @Column({ type: 'jsonb' }) address!: PostalAddress;
+  @Column({ type: 'char', length: 6 }) pincode!: string;
+  @Column({ type: 'varchar', length: 15, nullable: true }) gstin!: string | null;
+  @Column({ name: 'is_active', type: 'boolean', default: true }) isActive!: boolean;
+
+  @VersionColumn({ default: 1 }) version!: number;
+  @Column({ name: 'created_by', type: 'varchar', length: 128, nullable: true })
+  createdBy!: string | null;
+  @Column({ name: 'updated_by', type: 'varchar', length: 128, nullable: true })
+  updatedBy!: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
+}

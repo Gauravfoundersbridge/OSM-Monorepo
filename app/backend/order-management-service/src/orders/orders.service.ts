@@ -1,25 +1,57 @@
+import { CustomersService } from '../customers/customers.service';
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { orderMachine, transition } from '@oms/oms-domain';
-import { Brackets, DataSource, Repository } from 'typeorm';
-import { CancelOrderDto, CreateOrderDto } from './dto/create-order.dto';
+import { availableActions, OrderContext, orderMachine } from '@oms/oms-domain';
+import { Brackets, DataSource, IsNull, Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  clampLimit,
+  containsPattern,
+  countFacet,
+  fetchCursorPage,
+  ListResult,
+  parseSort,
+  ParsedSort,
+  SortField,
+} from '../common/list';
+import {
+  CANCEL_REASON_LABELS,
+  CANCEL_REASONS,
+  CancelOrderDto,
+  CreateOrderDto,
+  HOLD_REASON_LABELS,
+  HOLD_REASONS,
+} from './dto/create-order.dto';
 import { ListOrdersQuery } from './dto/list-orders.query';
+import {
+  BulkTransitionDto,
+  ORDER_TRANSITION_ACTIONS,
+  OrderTransitionAction,
+  TransitionOrderDto,
+} from './dto/transition-order.dto';
 import { OrderLine } from './entities/order-line.entity';
+import { OrderStatusHistory } from './entities/order-status-history.entity';
 import { Order } from './entities/order.entity';
-import { OrderSource } from './entities/order.enums';
+import { OrderSource, OrderStatus } from './entities/order.enums';
+import { OrderHold } from './holds/order-hold.entity';
 import { computeOrderTotals } from './order-totals';
+import {
+  ChangeActor,
+  OrderTransitionResult,
+  recordLineChanges,
+  recordOrderCreated,
+  transitionOrder,
+} from './status/order-status';
 
-export interface OrderPage {
-  items: Order[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
+const DEFAULT_ACTOR: ChangeActor = { source: 'user' };
+
+/** List shape (§11); `page`/`pageSize` only in legacy offset mode. */
+export type OrderPage = ListResult<Order> & { page?: number; pageSize?: number };
 
 export interface CreateOrderResult {
   order: Order;
@@ -40,9 +72,17 @@ export class OrdersService {
   constructor(
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly dataSource: DataSource,
+    @InjectRepository(OrderHold) private readonly holds: Repository<OrderHold>,
+    @InjectRepository(OrderStatusHistory)
+    private readonly history: Repository<OrderStatusHistory>,
+    private readonly customers: CustomersService,
   ) {}
 
-  async create(organisationId: string, dto: CreateOrderDto): Promise<CreateOrderResult> {
+  async create(
+    organisationId: string,
+    dto: CreateOrderDto,
+    actor: ChangeActor = DEFAULT_ACTOR,
+  ): Promise<CreateOrderResult> {
     const channel = dto.channel ?? 'manual';
     if (dto.channelOrderId) {
       const existing = await this.orders.findOne({
@@ -119,7 +159,13 @@ export class OrdersService {
     });
 
     try {
-      const saved = await this.dataSource.transaction((manager) => manager.save(order));
+      const saved = await this.dataSource.transaction(async (manager) => {
+        const created = await manager.save(order);
+        // §7.5: link the order to its customer party (by phone hash, then email hash).
+        created.customerPartyId = await this.customers.upsertFromOrder(manager, created);
+        await recordOrderCreated(manager, created, actor);
+        return created;
+      });
       return { order: saved, duplicate: false };
     } catch (error) {
       if ((error as { code?: string }).code === UNIQUE_VIOLATION)
@@ -128,36 +174,57 @@ export class OrdersService {
     }
   }
 
+  /**
+   * Orders list (§5.1, §11): filters, whitelisted sort, keyset cursor, total and status facets.
+   * Status facets use the same filters without the status ones, so every tab shows its count.
+   * Legacy `page`/`pageSize` offset paging still works when `page` is given without `cursor`.
+   */
   async list(organisationId: string, query: ListOrdersQuery): Promise<OrderPage> {
-    const builder = this.orders
-      .createQueryBuilder('o')
-      .where('o.organisation_id = :organisationId', { organisationId });
-    if (query.status) builder.andWhere('o.status = :status', { status: query.status });
-    if (query.paymentMode)
-      builder.andWhere('o.payment_mode = :paymentMode', { paymentMode: query.paymentMode });
-    if (query.channel) builder.andWhere('o.channel = :channel', { channel: query.channel });
-    if (query.from) builder.andWhere('o.order_date >= :from', { from: query.from });
-    if (query.to) builder.andWhere('o.order_date <= :to', { to: query.to });
-    if (query.search) {
-      const term = `%${query.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      builder.andWhere(
-        new Brackets((q) =>
-          q
-            .where('o.order_no ILIKE :term')
-            .orWhere('o.channel_order_id ILIKE :term')
-            .orWhere('o.customer_name ILIKE :term')
-            .orWhere('o.customer_phone ILIKE :term'),
-        ),
-        { term },
+    const sort = parseSort(query.sort, ORDER_SORTS, '-order_date');
+    const filtered = (withStatus: boolean) =>
+      applyOrderFilters(
+        this.orders
+          .createQueryBuilder('o')
+          .where('o.organisation_id = :organisationId', { organisationId }),
+        query,
+        withStatus,
       );
-    }
-    const [items, total] = await builder
-      .orderBy('o.order_date', 'DESC')
-      .addOrderBy('o.id', 'DESC')
-      .skip((query.page - 1) * query.pageSize)
-      .take(query.pageSize)
-      .getManyAndCount();
-    return { items, total, page: query.page, pageSize: query.pageSize };
+    const legacy = !query.cursor && query.page !== undefined;
+
+    const [statusFacet, total, page] = await Promise.all([
+      countFacet(filtered(false), 'o.status'),
+      filtered(true).getCount(),
+      legacy
+        ? this.legacyPage(filtered(true), sort, query.page ?? 1, query.pageSize ?? 20)
+        : fetchCursorPage(filtered(true), sort, {
+            cursor: query.cursor,
+            limit: clampLimit(query.limit),
+            idColumn: 'o.id',
+          }),
+    ]);
+    const result: OrderPage = {
+      items: page.items,
+      nextCursor: page.nextCursor,
+      total,
+      facets: { status: statusFacet },
+    };
+    if (legacy) Object.assign(result, { page: query.page, pageSize: query.pageSize ?? 20 });
+    return result;
+  }
+
+  private async legacyPage(
+    builder: SelectQueryBuilder<Order>,
+    sort: ParsedSort<Order>,
+    page: number,
+    pageSize: number,
+  ): Promise<{ items: Order[]; nextCursor: null }> {
+    const items = await builder
+      .orderBy(sort.field.expression, sort.direction)
+      .addOrderBy('o.id', sort.direction)
+      .offset((page - 1) * pageSize)
+      .limit(pageSize)
+      .getMany();
+    return { items, nextCursor: null };
   }
 
   async stats(organisationId: string): Promise<OrderStats> {
@@ -227,7 +294,82 @@ export class OrdersService {
     };
   }
 
-  async findOne(organisationId: string, id: string): Promise<Order> {
+  /** Full record (§5.2, §11): order, lines, the action bar and the open hold. */
+  async findOne(organisationId: string, id: string): Promise<OrderDetail> {
+    return this.describe(await this.loadOrder(organisationId, id));
+  }
+
+  /** Cancels through the order status machine (§4, §10): refused after shipping or while packed. */
+  cancel(
+    organisationId: string,
+    id: string,
+    dto: CancelOrderDto,
+    actor: ChangeActor = DEFAULT_ACTOR,
+  ): Promise<OrderDetail> {
+    return this.transition(organisationId, id, 'cancel', dto, actor);
+  }
+
+  /**
+   * `POST /v1/orders/:id/{confirm|hold|release|cancel|complete}` (§11). Status, history, outbox
+   * event and hold row commit in one transaction; 409 with the machine's refusal.
+   */
+  async transition(
+    organisationId: string,
+    id: string,
+    action: OrderTransitionAction,
+    dto: TransitionOrderDto,
+    actor: ChangeActor = DEFAULT_ACTOR,
+  ): Promise<OrderDetail> {
+    checkReason(action, dto.reasonCode);
+    const order = await this.loadOrder(organisationId, id);
+    if (dto.version !== undefined && dto.version !== order.version)
+      throw new ConflictException('The order changed meanwhile; reload and try again.');
+    await this.runTransition(order, action, dto, actor);
+    return this.findOne(organisationId, id);
+  }
+
+  /**
+   * `POST /v1/orders/bulk/:action` (§5.1 bulk actions). Each order runs in its own transaction, so
+   * one refusal never undoes the others; the response reports every id.
+   */
+  async bulkTransition(
+    organisationId: string,
+    action: OrderTransitionAction,
+    dto: BulkTransitionDto,
+    actor: ChangeActor = DEFAULT_ACTOR,
+  ): Promise<BulkTransitionResult> {
+    checkReason(action, dto.reasonCode);
+    const ids = [...new Set(dto.ids.map((value) => value.toLowerCase()))];
+    const results: BulkItemResult[] = [];
+    for (let start = 0; start < ids.length; start += BULK_CONCURRENCY) {
+      const chunk = ids.slice(start, start + BULK_CONCURRENCY);
+      results.push(
+        ...(await Promise.all(
+          chunk.map(async (id): Promise<BulkItemResult> => {
+            try {
+              const order = await this.loadOrder(organisationId, id);
+              const { to } = await this.runTransition(order, action, dto, actor);
+              return { id, ok: true, status: to };
+            } catch (error) {
+              return { id, ok: false, error: bulkErrorMessage(error) };
+            }
+          }),
+        )),
+      );
+    }
+    const succeeded = results.filter((r) => r.ok).length;
+    return { results, succeeded, failed: results.length - succeeded };
+  }
+
+  /** `GET /v1/orders/reasons`: catalogues for the cancel and hold dialogs. */
+  reasons(): OrderReasons {
+    return {
+      cancel: CANCEL_REASONS.map((code) => ({ code, label: CANCEL_REASON_LABELS[code] })),
+      hold: HOLD_REASONS.map((code) => ({ code, label: HOLD_REASON_LABELS[code] })),
+    };
+  }
+
+  private async loadOrder(organisationId: string, id: string): Promise<Order> {
     const order = await this.orders.findOne({
       where: { id, organisationId },
       relations: { lines: true },
@@ -237,33 +379,252 @@ export class OrdersService {
     return order;
   }
 
-  /** Cancels through the order status machine (§4, §10): refused after shipping or while packed. */
-  async cancel(organisationId: string, id: string, dto: CancelOrderDto): Promise<Order> {
-    const order = await this.findOne(organisationId, id);
-    const result = transition(orderMachine, order.status, 'cancel', {}, dto.reasonCode);
-    if (!result.ok) throw new ConflictException(result.reason);
-    const cancelledAt = new Date();
-    const updated = await this.orders.update(
-      { id, organisationId, version: order.version },
-      {
-        status: result.to,
-        cancelledAt,
-        cancelReasonCode: dto.reasonCode,
-        cancelNote: dto.note ?? null,
-        version: order.version + 1,
-      },
-    );
-    if (!updated.affected)
-      throw new ConflictException('The order changed meanwhile; reload and try again.');
-    // Every open line is cancelled with the order.
-    await this.dataSource
-      .createQueryBuilder()
-      .update(OrderLine)
-      .set({ status: 'cancelled', qtyCancelled: () => 'qty_ordered' })
-      .where('order_id = :id', { id })
-      .execute();
-    return this.findOne(organisationId, id);
+  private async describe(order: Order): Promise<OrderDetail> {
+    const [context, hold] = await Promise.all([
+      this.contextFor(order),
+      order.status === 'on_hold'
+        ? this.holds.findOne({
+            where: {
+              organisationId: order.organisationId,
+              orderId: order.id,
+              releasedAt: IsNull(),
+            },
+            order: { placedAt: 'DESC' },
+          })
+        : Promise.resolve(null),
+    ]);
+    const actions = availableActions(orderMachine, order.status, context)
+      .filter((a) => (ORDER_TRANSITION_ACTIONS as readonly string[]).includes(a.action))
+      .map((a) => a as OrderActionView);
+    return Object.assign(order, {
+      actions,
+      activeHold: hold
+        ? { reasonCode: hold.reasonCode, note: hold.note, placedAt: hold.placedAt }
+        : null,
+    });
   }
+
+  /** Guard facts the desk actions need (§4). Only `complete` needs a lookup. */
+  private async contextFor(order: Order): Promise<OrderContext> {
+    if (order.status !== 'delivered') return {};
+    const delivered = await this.history.findOne({
+      where: { organisationId: order.organisationId, orderId: order.id, toStatus: 'delivered' },
+      order: { changedAt: 'DESC' },
+    });
+    return { returnWindowClosed: returnWindowClosed(delivered?.changedAt ?? null) };
+  }
+
+  private async runTransition(
+    order: Order,
+    action: OrderTransitionAction,
+    dto: TransitionOrderDto,
+    actor: ChangeActor,
+  ): Promise<OrderTransitionResult> {
+    const context = action === 'complete' ? await this.contextFor(order) : {};
+    const { organisationId, id } = order;
+    const reasonCode = dto.reasonCode;
+    const note = dto.note ?? undefined;
+    return this.dataSource.transaction(async (manager) => {
+      const closeOpenHold = () =>
+        manager.update(
+          OrderHold,
+          { organisationId, orderId: id, releasedAt: IsNull() },
+          { releasedAt: new Date(), releasedBy: actor.by ?? null },
+        );
+      switch (action) {
+        case 'confirm':
+          return transitionOrder(manager, order, action, {
+            actor,
+            reasonCode,
+            note,
+            changes: { confirmationStatus: 'confirmed' },
+          });
+        case 'hold': {
+          const result = await transitionOrder(manager, order, action, {
+            actor,
+            reasonCode,
+            note,
+            changes: { holdReasonCode: reasonCode },
+          });
+          await manager.insert(OrderHold, {
+            organisationId,
+            orderId: id,
+            reasonCode,
+            note: note ?? null,
+            placedBy: actor.by ?? null,
+          });
+          return result;
+        }
+        case 'release': {
+          const result = await transitionOrder(manager, order, action, {
+            actor,
+            reasonCode,
+            note,
+            changes: { holdReasonCode: null },
+          });
+          await closeOpenHold();
+          return result;
+        }
+        case 'complete':
+          return transitionOrder(manager, order, action, { actor, reasonCode, note, context });
+        case 'cancel': {
+          const wasOnHold = order.status === 'on_hold';
+          const result = await transitionOrder(manager, order, action, {
+            actor,
+            reasonCode,
+            note,
+            changes: {
+              cancelledAt: new Date(),
+              cancelReasonCode: reasonCode,
+              cancelNote: note ?? null,
+              cancelledBy: actor.by ?? null,
+              ...(wasOnHold ? { holdReasonCode: null } : {}),
+            },
+          });
+          // A cancelled order keeps no open hold.
+          if (wasOnHold) await closeOpenHold();
+          // Every line is cancelled with the order.
+          await recordLineChanges(
+            manager,
+            order,
+            order.lines.map((line) => ({ line, to: 'cancelled' as const })),
+            'cancel',
+            actor,
+            reasonCode,
+          );
+          await manager
+            .createQueryBuilder()
+            .update(OrderLine)
+            .set({ status: 'cancelled', qtyCancelled: () => 'qty_ordered' })
+            .where('order_id = :id', { id })
+            .execute();
+          return result;
+        }
+      }
+    });
+  }
+}
+
+/** Return window until order settings exist (§8.8 Returns "return window per channel"). */
+export const DEFAULT_RETURN_WINDOW_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function returnWindowClosed(
+  deliveredAt: Date | null,
+  now = new Date(),
+  windowDays = DEFAULT_RETURN_WINDOW_DAYS,
+): boolean {
+  return deliveredAt !== null && now.getTime() - deliveredAt.getTime() > windowDays * DAY_MS;
+}
+
+/** hold and cancel need a code from their catalogue (§8.8); 400 before anything is read. */
+function checkReason(action: OrderTransitionAction, reasonCode: string | undefined): void {
+  if (action === 'hold' && !(HOLD_REASONS as readonly string[]).includes(reasonCode ?? ''))
+    throw new BadRequestException(`Choose a hold reason: ${HOLD_REASONS.join(', ')}.`);
+  if (action === 'cancel' && !(CANCEL_REASONS as readonly string[]).includes(reasonCode ?? ''))
+    throw new BadRequestException(`Choose a cancellation reason: ${CANCEL_REASONS.join(', ')}.`);
+}
+
+/** Plain-language error for one bulk item; unexpected errors are not echoed to the user. */
+function bulkErrorMessage(error: unknown): string {
+  if (error instanceof NotFoundException) return 'Order not found.';
+  if (error instanceof HttpException) return error.message;
+  return 'Something went wrong with this order; try it again on its own.';
+}
+
+const BULK_CONCURRENCY = 10;
+
+const ORDER_SORTS: Record<string, SortField<Order>> = {
+  order_date: {
+    expression: 'o.order_date',
+    type: 'timestamptz',
+    value: (o) => new Date(o.orderDate).toISOString(),
+  },
+  total_paise: { expression: 'o.total_paise', type: 'bigint', value: (o) => o.totalPaise },
+  // Orders without a ship-by time sort last when ascending.
+  ship_by: {
+    expression: `COALESCE(o.ship_by, 'infinity'::timestamptz)`,
+    type: 'timestamptz',
+    value: (o) => (o.shipBy ? new Date(o.shipBy).toISOString() : 'infinity'),
+  },
+};
+
+/** §5.1 filters, every one bound as a parameter. `withStatus` false drops status/statusIn (facets). */
+export function applyOrderFilters(
+  builder: SelectQueryBuilder<Order>,
+  query: ListOrdersQuery,
+  withStatus: boolean,
+): SelectQueryBuilder<Order> {
+  if (withStatus && query.status) builder.andWhere('o.status = :status', { status: query.status });
+  if (withStatus && query.statusIn?.length)
+    builder.andWhere('o.status IN (:...statusIn)', { statusIn: query.statusIn });
+  if (query.paymentMode)
+    builder.andWhere('o.payment_mode = :paymentMode', { paymentMode: query.paymentMode });
+  if (query.channel) builder.andWhere('o.channel = :channel', { channel: query.channel });
+  if (query.source) builder.andWhere('o.source = :source', { source: query.source });
+  if (query.priority !== undefined)
+    builder.andWhere('o.priority = :priority', { priority: query.priority });
+  if (query.isB2b !== undefined) builder.andWhere('o.is_b2b = :isB2b', { isB2b: query.isB2b });
+  if (query.tag) builder.andWhere(':tag = ANY(o.tags)', { tag: query.tag });
+  if (query.from) builder.andWhere('o.order_date >= :from', { from: query.from });
+  if (query.to) builder.andWhere('o.order_date <= :to', { to: query.to });
+  if (query.minTotalPaise !== undefined)
+    builder.andWhere('o.total_paise >= :minTotalPaise', { minTotalPaise: query.minTotalPaise });
+  if (query.maxTotalPaise !== undefined)
+    builder.andWhere('o.total_paise <= :maxTotalPaise', { maxTotalPaise: query.maxTotalPaise });
+  if (query.pincode)
+    builder.andWhere(`o.shipping_address->>'pincode' = :pincode`, { pincode: query.pincode });
+  const search = query.search?.trim();
+  if (search) {
+    // ILIKE '%term%' is served by the GIN trigram indexes (migration 1765370000000).
+    const term = containsPattern(search);
+    const phone = containsPattern(search.replace(/^\+91/, ''));
+    builder.andWhere(
+      new Brackets((q) =>
+        q
+          .where('o.order_no ILIKE :term')
+          .orWhere('o.channel_order_id ILIKE :term')
+          .orWhere('o.customer_name ILIKE :term')
+          .orWhere('o.customer_phone ILIKE :phone'),
+      ),
+      { term, phone },
+    );
+  }
+  return builder;
+}
+
+/** Action-bar entry (§5.2): enabled by the status machine, with the reason when disabled. */
+export interface OrderActionView {
+  action: OrderTransitionAction;
+  label: string;
+  enabled: boolean;
+  reason?: string;
+}
+
+export interface ActiveHoldView {
+  reasonCode: string;
+  note: string | null;
+  placedAt: Date;
+}
+
+export type OrderDetail = Order & { actions: OrderActionView[]; activeHold: ActiveHoldView | null };
+
+export interface BulkItemResult {
+  id: string;
+  ok: boolean;
+  status?: OrderStatus;
+  error?: string;
+}
+
+export interface BulkTransitionResult {
+  results: BulkItemResult[];
+  succeeded: number;
+  failed: number;
+}
+
+export interface OrderReasons {
+  cancel: { code: string; label: string }[];
+  hold: { code: string; label: string }[];
 }
 
 /** YYYY-MM-DD for the last `count` days in India time, oldest first. */

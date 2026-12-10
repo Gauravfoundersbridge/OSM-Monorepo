@@ -24,7 +24,11 @@
     "migration:run": "typeorm migration:run -d dist/database/data-source.js",
     "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
     "migration:show": "typeorm migration:show -d dist/database/data-source.js",
-    "seed:demo": "node scripts/seed-demo-orders.mjs"
+    "seed:demo": "node scripts/seed-demo-orders.mjs",
+    "seed:master": "node --env-file-if-exists=.env scripts/seed-master-data.mjs",
+    "backfill:customers": "node --env-file-if-exists=.env scripts/backfill-customers.mjs",
+    "check:tenant-leak": "node scripts/tenant-leak-check.mjs",
+    "seed:lifecycle": "node scripts/seed-demo-lifecycle.mjs"
   },
   "dependencies": {
     "@nestjs/axios": "^3.1.3",
