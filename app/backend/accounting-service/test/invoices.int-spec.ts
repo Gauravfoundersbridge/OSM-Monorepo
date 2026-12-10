@@ -369,11 +369,12 @@ suite('Books invoices (PostgreSQL)', () => {
   });
 
   it('migration down and up again', async () => {
-    await db.undoLastMigration();
-    const [{ exists }] = await db.query(
-      `SELECT to_regclass('books.invoices') IS NOT NULL AS exists`,
-    );
-    expect(exists).toBe(false);
+    const exists = async () =>
+      (await db.query(`SELECT to_regclass('books.invoices') IS NOT NULL AS e`))[0].e as boolean;
+    for (let i = 0; i < BOOKS_MIGRATIONS.length && (await exists()); i++)
+      await db.undoLastMigration();
+    expect(await exists()).toBe(false);
     await db.runMigrations();
+    expect(await exists()).toBe(true);
   });
 });

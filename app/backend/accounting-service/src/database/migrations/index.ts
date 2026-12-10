@@ -3,6 +3,7 @@ import { BooksLedgerParity1765353600000 } from './1765353600000-BooksLedgerParit
 import { BooksTaxEngine1765526400000 } from './1765526400000-BooksTaxEngine';
 import { BooksContactsItems1765612800000 } from './1765612800000-BooksContactsItems';
 import { BooksInvoices1765699200000 } from './1765699200000-BooksInvoices';
+import { BooksReceivables1765785600000 } from './1765785600000-BooksReceivables';
 
 /** Every Books migration in order; used by the CLI data source and the integration tests. */
 export const BOOKS_MIGRATIONS = [
@@ -11,4 +12,5 @@ export const BOOKS_MIGRATIONS = [
   BooksTaxEngine1765526400000,
   BooksContactsItems1765612800000,
   BooksInvoices1765699200000,
+  BooksReceivables1765785600000,
 ];

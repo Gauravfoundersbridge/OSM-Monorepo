@@ -38,6 +38,21 @@ import { ItemsService } from '../contacts/items.service';
 import { Invoice, InvoiceLine } from '../invoices/invoice.entities';
 import { InvoicesController } from '../invoices/invoices.controller';
 import { InvoicesService } from '../invoices/invoices.service';
+import { SalesBuilder } from '../sales/sales-builder';
+import { CreditNotesService } from '../receivables/credit-notes.service';
+import { PaymentsReceivedService } from '../receivables/payments-received.service';
+import {
+  CreditNotesController,
+  PaymentsReceivedController,
+  ReceivablesController,
+} from '../receivables/receivables.controller';
+import {
+  CreditNote,
+  CreditNoteLine,
+  PaymentReceived,
+  ReceivableApplication,
+} from '../receivables/receivables.entities';
+import { ReceivablesService } from '../receivables/receivables.service';
 import { GstService } from '../tax/gst.service';
 import { GstController, TaxRatesController, TdsController } from '../tax/tax.controller';
 import {
@@ -76,10 +91,15 @@ export const BOOKS_ENTITIES = [
   Item,
   Invoice,
   InvoiceLine,
+  PaymentReceived,
+  CreditNote,
+  CreditNoteLine,
+  ReceivableApplication,
 ];
 
 /**
- * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b). Areas stay in their own folders
+ * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b),
+ * payments received and credit notes (B3c). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -101,6 +121,9 @@ export const BOOKS_ENTITIES = [
     ContactsController,
     ItemsController,
     InvoicesController,
+    PaymentsReceivedController,
+    CreditNotesController,
+    ReceivablesController,
   ],
   providers: [
     OrgContext,
@@ -120,6 +143,10 @@ export const BOOKS_ENTITIES = [
     ContactsService,
     ItemsService,
     InvoicesService,
+    SalesBuilder,
+    ReceivablesService,
+    PaymentsReceivedService,
+    CreditNotesService,
   ],
   exports: [
     JournalsService,
@@ -132,6 +159,9 @@ export const BOOKS_ENTITIES = [
     ContactsService,
     ItemsService,
     InvoicesService,
+    ReceivablesService,
+    PaymentsReceivedService,
+    CreditNotesService,
   ],
 })
 export class BooksModule {}

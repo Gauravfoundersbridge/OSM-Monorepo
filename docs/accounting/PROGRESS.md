@@ -4,14 +4,14 @@
 
 Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-service` (port 3006) · Spec: D2C OS Build Spec 3 (Books), on top of Spec 0 (Platform Foundation).
 
-## Where we are (updated 2026-12-09)
+## Where we are (updated 2026-12-10)
 
 | Phase | Scope                                                                             | Status                                         |
 | ----- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
 | B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents                                                                   | —                                              |
+| B3    | Sales documents (five parts, ADR-B011)                                            | B3a, B3b merged; B3c backend built             |
 | B4    | Purchases                                                                         | —                                              |
 | B5    | Banking                                                                           | —                                              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
@@ -20,15 +20,23 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`caf3370`) has B0–B2, B3a and the B3b invoices backend (PR #13).
-- B3b screens built on **`satyam-books-b3b-fe`** (from `caf3370`), **uncommitted**: `platform-web/src/accounting/invoices/`, Sales → Invoices in the menu, invoices on the customer page, styles. Details in `09-b3b-screens.md`. With these, B3b is complete.
+- `satyam-feat` (`34a47d3`) has B0–B2, B3a and B3b (PRs #11–#14).
+- B3c backend built on **`satyam-books-b3c-be`** (from `34a47d3`), **uncommitted**:
+  - payments received (auto or picked allocation, bank charges, customer TDS, advances);
+  - credit notes (from an invoice, GST reversed);
+  - apply, refund, undo, void, and invoice write-off.
+  - Details are in `10-b3c-payments-credit-notes.md`.
+  - The invoice GST/defaults code moved into `src/sales/sales-builder.ts`, which credit notes share; invoice behaviour is unchanged and its tests pass.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, open http://localhost:3000/accounting → Sales → Invoices (add a GSTIN, a customer and items first).
-2. Commit on `satyam-books-b3b-fe` (`feat(platform-web): accounting B3b invoice screens`), push, PR into `satyam-feat`.
-3. B3c backend on `satyam-books-b3c-be`: payments received (allocation, advances, bank charges, customer TDS → TDS receivable) and credit notes (against an invoice or standalone, apply or refund, GST reporting).
-4. Waiting on the CA: the questions message (tax rules, GST filing way, invoice numbering, payment terms, current customer/item lists).
+1. On Windows: stop the service, then `npm run build -w accounting-service` and `npm run migration:run -w accounting-service` (adds `BooksReceivables`). Start the service and run `docs\accounting\try-payments.ps1`.
+2. Commit on `satyam-books-b3c-be` (`feat(accounting-service): B3c payments received and credit notes`), push, PR into `satyam-feat`.
+3. B3c screens on `satyam-books-b3c-fe`:
+   - Payments received: list, record (with an invoice allocation table), detail (apply, refund, void);
+   - Credit notes: list, form (from an invoice), detail;
+   - on the invoice: Record payment, the applications list, write-off.
+4. Waiting on the CA: the earlier question list, plus questions 19–22 in `10-b3c-payments-credit-notes.md` (credit note account for discounts, GST on advances, the s.34 deadline, Form 16A tracking).
 
 ## Open questions
 
@@ -43,6 +51,21 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (evening)
+
+- B3b screens merged (PR #14). B3c backend on `satyam-books-b3c-be`:
+  - payments received post on save (`RCPT/26-27/00001`);
+  - invoice allocation, oldest due first by default;
+  - bank charges to 6600, customer TDS to 1282, the extra to Customer advances;
+  - credit notes (`CN/26-27/00001`) copied from an invoice, with GST reversed and the credit put on the invoice;
+  - apply, refund and undo of each application; void of payments and credit notes; invoice write-off to Bad debts.
+- Shared `SalesBuilder` (invoice and credit note GST/defaults).
+- Verified:
+  - 8 integration scenarios that check ledger open items against document balances after every step (suite 65);
+  - 113 unit tests;
+  - upgrade of a database that already holds invoices;
+  - all 10 walk-through steps against the running service.
 
 ### 2026-12-10 (afternoon, 4)
 

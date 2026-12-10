@@ -39,7 +39,8 @@ Scope to confirm with client before building; customisations come in step 2.
     - [x] B3a screens (`docs/accounting/07-b3a-screens.md`)
     - [x] B3b invoices backend (`docs/accounting/08-b3b-invoices.md`)
     - [x] B3b invoice screens (`docs/accounting/09-b3b-screens.md`)
-    - [ ] B3c payments received and credit notes
+    - [x] B3c payments received and credit notes backend (`docs/accounting/10-b3c-payments-credit-notes.md`)
+    - [ ] B3c screens
     - [ ] B3d estimates, sales orders, delivery challans, recurring invoices
     - [ ] B3e statements, reminders, PDFs, sending, import/export
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox

@@ -8,6 +8,8 @@ export const DEFAULT_SERIES: ReadonlyArray<
 > = [
   { docType: 'journal', prefix: 'JV', padding: 6, reset: 'fy' },
   { docType: 'invoice', prefix: 'INV', padding: 5, reset: 'fy' },
+  { docType: 'payment_received', prefix: 'RCPT', padding: 5, reset: 'fy' },
+  { docType: 'credit_note', prefix: 'CN', padding: 5, reset: 'fy' },
 ];
 
 /** "JV/26-27/000042" for yearly series, "JV000042" for never-reset ones. */
