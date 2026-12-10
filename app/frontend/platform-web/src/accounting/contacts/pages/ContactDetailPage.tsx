@@ -12,6 +12,7 @@ import { listInvoices } from '../../invoices/invoicesApi';
 import { useEntity } from '../../entityContext';
 import { Address, ContactKind } from '../contactTypes';
 import { StatementCard } from '../../documents/components/StatementCard';
+import { VendorBillsCard } from '../../purchases/components/VendorBillsCard';
 
 /** One customer or vendor: details, addresses, persons; edit, deactivate, delete. */
 export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element {
@@ -133,6 +134,12 @@ export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element 
                 </dd>
                 <dt>MSME</dt>
                 <dd>{c.msmeType ? `${MSME_LABELS[c.msmeType]} · ${c.udyamNumber}` : 'No'}</dd>
+                <dt>Bank</dt>
+                <dd>
+                  {c.bankAccountNumber
+                    ? `${c.bankName ?? ''} · A/c ••${c.bankAccountNumber.slice(-4)} · ${c.bankIfsc}`
+                    : 'Not given (needed for payment runs)'}
+                </dd>
               </>
             )}
             {Object.keys(c.externalRefs).length > 0 && (
@@ -232,9 +239,7 @@ export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element 
         </section>
       )}
       {kind === 'customer' && <StatementCard customerId={c.id} />}
-      {kind === 'vendor' && (
-        <p className="muted small">Bills and payments for this vendor appear here from B4.</p>
-      )}
+      {kind === 'vendor' && <VendorBillsCard vendorId={c.id} />}
       {confirmDelete && (
         <Modal
           title={`Delete ${c.displayName}?`}

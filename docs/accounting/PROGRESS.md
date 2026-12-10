@@ -12,7 +12,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8) |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)             |
 | B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
-| B4    | Purchases, one phase (`16-b4-purchases.md`, ADR-B015)                             | Backend built, screens next            |
+| B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built      |
 | B5    | Banking                                                                           | —                                      |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                      |
 | B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
@@ -20,15 +20,15 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`9002604`) has B0–B3 complete (PRs #7–#20).
-- B4 purchases backend built on **`satyam-books-b4-be`** (from `9002604`), **uncommitted**: purchase orders, goods received (with the warehouse's idempotent entry point), bills with three-way match, GRNI and price variance, landed cost, TDS through the B2 engine, vendor credits, payments made, expenses, payment runs with a bank file, vendor bank details. Also a fix in the B2 GST engine: purchases decide intra/inter-state by the vendor's state. Details and the warehouse contract are in `16-b4-purchases.md`.
+- `satyam-feat` (`c2109ba`) has B0–B3 complete (PRs #7–#20) and the B4 purchases backend (PR #21).
+- B4 screens built on **`satyam-books-b4-fe`** (from `c2109ba`), **uncommitted**: the Purchases menu (Expenses, Purchase Orders, Goods Received, Bills, Payments Made, Vendor Credits, Payment Runs, Purchase Settings), vendor bank details, and bills on the vendor's page. Details in `17-b4-screens.md`. With these, B4 is complete.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, `npm run start:dev -w accounting-service`, then `powershell -ExecutionPolicy Bypass -File docs\accounting\try-purchases.ps1`.
-2. Commit on `satyam-books-b4-be` (`feat(accounting-service): Books B4 purchases`), push, and open a PR into `satyam-feat`.
-3. Share the warehouse contract (`16-b4-purchases.md`, "For the warehouse team") with the WMS team.
-4. B4 screens: Purchases menu (Vendors, Purchase Orders, Goods Received, Bills, Payments Made, Vendor Credits, Expenses, Payment Runs), purchase settings, vendor bank details.
+1. On Windows: `npm run lint`, `npm run typecheck`, `npm test -w platform-web`; then `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, and walk Purchases (see "Try it" in `17-b4-screens.md`).
+2. Commit on `satyam-books-b4-fe` (`feat(platform-web): accounting B4 purchase screens`), push, and open a PR into `satyam-feat`.
+3. Share the warehouse contract (`16-b4-purchases.md`, "For the warehouse team") with the WMS team, if not done yet.
+4. Next phase: B5 (banking) — plan it first; the account-aggregator question (open question 1) decides its feeds.
 5. Waiting on the CA: the earlier list, questions 19–24, and B4's 25–27 below.
 
 ## Open questions
@@ -47,6 +47,13 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 10. Lead: documents inbox (OCR) — which OCR provider or library, and where files are stored (platform).
 
 ## Session log
+
+### 2026-12-10 (night, 4)
+
+- B4 backend merged (PR #21). B4 screens on `satyam-books-b4-fe` (`17-b4-screens.md`): 22 pages under Purchases, vendor bank details, bills on the vendor's page. B4 complete.
+- Found by the browser run and fixed: a vendor credit made from a bill copied GRNI as the account of received goods (now left to the service, which uses Inventory); a draft bill tied to an order showed "No purchase order" as its match.
+- Note for everyone: in platform-web, `tsc -p .` checks nothing (references-only `tsconfig.json`); use `npm run typecheck` (`tsc -b`).
+- Verified: 107 web tests (15 new), root lint, typecheck, tests and build, Chrome run on a fresh database against the built service.
 
 ### 2026-12-10 (night, 3)
 

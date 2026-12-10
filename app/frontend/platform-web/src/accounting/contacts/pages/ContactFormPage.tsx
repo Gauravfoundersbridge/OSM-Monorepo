@@ -438,6 +438,42 @@ function ContactForm({
         </section>
       )}
 
+      {form.isVendor && (
+        <section className="card">
+          <h3>Bank details (for payment runs)</h3>
+          <div className="grid">
+            <label>
+              Account holder name
+              <input
+                value={form.bankAccountName}
+                onChange={(e) => set('bankAccountName', e.target.value)}
+              />
+            </label>
+            <label>
+              Account number
+              <input
+                inputMode="numeric"
+                value={form.bankAccountNumber}
+                onChange={(e) => set('bankAccountNumber', e.target.value)}
+              />
+            </label>
+            <label>
+              IFSC
+              <input
+                value={form.bankIfsc}
+                placeholder="HDFC0001234"
+                maxLength={11}
+                onChange={(e) => set('bankIfsc', e.target.value.toUpperCase())}
+              />
+            </label>
+            <label>
+              Bank
+              <input value={form.bankName} onChange={(e) => set('bankName', e.target.value)} />
+            </label>
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <label>
           Notes

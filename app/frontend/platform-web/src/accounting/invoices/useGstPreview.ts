@@ -13,10 +13,12 @@ export interface GstPreviewInput {
   lines: GstLineInput[];
   /** False until a customer is chosen. */
   ready: boolean;
+  /** Sales by default; purchases take input credit and reverse charge. */
+  direction?: 'sale' | 'purchase';
 }
 
 /**
- * Live GST for a sales form: asks `POST /books/gst/compute` a moment after typing stops.
+ * Live GST for a sales or purchase form: asks `POST /books/gst/compute` a moment after typing stops.
  * The service recomputes on save, so this is a preview only.
  */
 export function useGstPreview(input: GstPreviewInput): GstComputation | null {
@@ -37,7 +39,7 @@ export function useGstPreview(input: GstPreviewInput): GstComputation | null {
         entityId: input.entityId,
         gstRegistrationId: input.gstRegistrationId,
         date: input.date,
-        direction: 'sale',
+        direction: input.direction ?? 'sale',
         treatment: input.treatment,
         counterpartyGstin: input.counterpartyGstin ?? undefined,
         placeOfSupply: input.placeOfSupply,

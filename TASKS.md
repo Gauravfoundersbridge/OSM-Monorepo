@@ -46,7 +46,7 @@ Scope to confirm with client before building; customisations come in step 2.
     - [x] B3e PDFs, statements, sending, reminders, import/export backend (`docs/accounting/14-b3e-documents-messaging.md`)
     - [x] B3e screens (`docs/accounting/15-b3e-screens.md`)
   - [x] B4 purchases backend: POs, goods received, bills (three-way match, GRNI, landed cost, TDS), vendor credits, payments made, expenses, payment runs (`docs/accounting/16-b4-purchases.md`)
-  - [ ] B4 screens
+  - [x] B4 screens: Purchases menu, three-way match handling, payment runs, vendor bank details (`docs/accounting/17-b4-screens.md`)
   - [ ] B4 documents inbox (OCR): waits on provider and file storage
   - [ ] B5 banking: statement import, rules, matching, reconciliation
   - [ ] B6 GST outputs: e-invoice, e-way bill, GSTR-1/3B, 2B reconciliation, TDS returns data
