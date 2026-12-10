@@ -421,3 +421,28 @@ main.accounting {
   gap: 8px 20px;
   margin: 8px 0;
 }
+
+/* ---------- B3b invoices ---------- */
+.accounting .totals dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 24px;
+  margin: 8px 0 0;
+}
+.accounting .totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.accounting .totals .grand {
+  border-top: 1px solid #d0d7de;
+  font-size: 1.1rem;
+  font-weight: 600;
+  padding-top: 6px;
+}
+.accounting .invoice-lines input.code {
+  width: 90px;
+}
+.accounting .invoice-lines td:first-child select {
+  min-width: 160px;
+}

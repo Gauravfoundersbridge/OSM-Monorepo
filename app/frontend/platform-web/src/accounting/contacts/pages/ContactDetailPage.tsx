@@ -7,13 +7,24 @@ import { useAsync } from '../../../shared/useAsync';
 import { DEDUCTEE_KIND_LABELS, STATE_NAMES } from '../../tax/taxLabels';
 import { addressLine, MSME_LABELS, termsLabel, TREATMENT_LABELS } from '../contactForm';
 import { deleteContact, getContact, updateContact } from '../contactsApi';
+import { STATUS_LABELS, STATUS_TONES } from '../../invoices/invoiceForm';
+import { listInvoices } from '../../invoices/invoicesApi';
+import { useEntity } from '../../entityContext';
 import { Address, ContactKind } from '../contactTypes';
 
 /** One customer or vendor: details, addresses, persons; edit, deactivate, delete. */
 export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { entity } = useEntity();
   const data = useAsync(() => getContact(id), id);
+  const invoices = useAsync(
+    () =>
+      kind === 'customer'
+        ? listInvoices(entity.id, { customerId: id, pageSize: 20 })
+        : Promise.resolve(null),
+    `${id}|invoices`,
+  );
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const base = kind === 'customer' ? '/accounting/customers' : '/accounting/vendors';
@@ -159,9 +170,69 @@ export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element 
           </ul>
         </section>
       </div>
-      <p className="muted small">
-        Invoices, payments and statements for this {kind} appear here from B3b onwards.
-      </p>
+      {kind === 'customer' && (
+        <section className="card flush">
+          <div className="group-head">
+            <h2>Invoices</h2>
+            <span className="actions">
+              {invoices.data && invoices.data.counts.all > 0 && (
+                <span className="muted small">
+                  Outstanding{' '}
+                  {formatInr(
+                    invoices.data.items
+                      .filter((i) => i.status === 'posted')
+                      .reduce((t, i) => t + i.balancePaise, 0),
+                  )}
+                </span>
+              )}
+              <Link className="button" to="/accounting/invoices/new">
+                + New invoice
+              </Link>
+            </span>
+          </div>
+          <ErrorList errors={invoices.errors} />
+          {invoices.data && invoices.data.items.length === 0 && (
+            <p className="muted pad">No invoices yet.</p>
+          )}
+          {invoices.data && invoices.data.items.length > 0 && (
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Invoice#</th>
+                  <th>Status</th>
+                  <th>Due</th>
+                  <th className="num">Amount</th>
+                  <th className="num">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.data.items.map((i) => (
+                  <tr key={i.id}>
+                    <td>{formatDate(i.invoiceDate)}</td>
+                    <td>
+                      <Link to={`/accounting/invoices/${i.id}`}>{i.invoiceNo ?? 'Draft'}</Link>
+                    </td>
+                    <td>
+                      <Badge tone={STATUS_TONES[i.displayStatus]}>
+                        {STATUS_LABELS[i.displayStatus]}
+                      </Badge>
+                    </td>
+                    <td>{formatDate(i.dueDate)}</td>
+                    <td className="num">{formatInr(i.totalPaise)}</td>
+                    <td className="num">
+                      {i.status === 'posted' ? formatInr(i.balancePaise) : ''}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+      {kind === 'vendor' && (
+        <p className="muted small">Bills and payments for this vendor appear here from B4.</p>
+      )}
       {confirmDelete && (
         <Modal
           title={`Delete ${c.displayName}?`}

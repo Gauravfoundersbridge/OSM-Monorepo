@@ -64,4 +64,4 @@ Status shown to users: Draft, Unpaid, Overdue (past the due date), Partially pai
 
 ## Next
 
-- B3b screens (`satyam-books-b3b-fe`): invoice list with tabs, invoice form (customer, items grid with live GST, discounts, totals), invoice view with journal, post, void, clone.
+- B3b screens: done, see `09-b3b-screens.md`.
