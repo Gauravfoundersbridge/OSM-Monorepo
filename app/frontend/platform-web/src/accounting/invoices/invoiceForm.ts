@@ -2,7 +2,7 @@ import { BadgeTone } from '../../shared/ui';
 import { paiseToInput, parseRupees } from '../../shared/format';
 import { GstTreatment as ContactTreatment, Item } from '../contacts/contactTypes';
 import { GstLineInput, GstRegistration, GstTreatment } from '../tax/taxTypes';
-import { InvoiceDisplayStatus, InvoiceInput, InvoiceView } from './invoiceTypes';
+import { InvoiceDisplayStatus, InvoiceInput, InvoiceLine, InvoiceView } from './invoiceTypes';
 
 export const STATUS_LABELS: Record<InvoiceDisplayStatus, string> = {
   draft: 'Draft',
@@ -101,22 +101,25 @@ export function invoiceFormFrom(invoice: InvoiceView | null, today: string): Inv
       : '',
     customerNotes: invoice?.customerNotes ?? '',
     terms: invoice?.terms ?? '',
-    rows: invoice?.lines.length
-      ? invoice.lines.map((l) => ({
-          key: nextKey++,
-          itemId: l.itemId ?? '',
-          description: l.description ?? '',
-          hsnSac: l.hsnSac ?? '',
-          isService: l.isService,
-          quantity: String(l.quantity),
-          unit: l.unit ?? '',
-          price: paiseToInput(l.unitPricePaise) || '0',
-          discount: l.discountPaise ? paiseToInput(l.discountPaise) : '',
-          taxCode: l.taxCode,
-          accountId: l.accountId,
-        }))
-      : [blankRow()],
+    rows: invoice?.lines.length ? rowsFromLines(invoice.lines) : [blankRow()],
   };
+}
+
+/** Saved lines → editable rows. */
+export function rowsFromLines(lines: InvoiceLine[]): InvoiceRow[] {
+  return lines.map((l) => ({
+    key: nextKey++,
+    itemId: l.itemId ?? '',
+    description: l.description ?? '',
+    hsnSac: l.hsnSac ?? '',
+    isService: l.isService,
+    quantity: String(l.quantity),
+    unit: l.unit ?? '',
+    price: paiseToInput(l.unitPricePaise) || '0',
+    discount: l.discountPaise ? paiseToInput(l.discountPaise) : '',
+    taxCode: l.taxCode,
+    accountId: l.accountId,
+  }));
 }
 
 /** Invoice date + terms (empty or 0 = due on receipt). */
@@ -175,24 +178,24 @@ const QTY = /^\d+(\.\d{1,4})?$/;
 const isBlank = (r: InvoiceRow) => !r.itemId && !r.description.trim() && !r.price.trim();
 
 /**
- * Form → API input with every problem listed, plus the lines for the GST preview
- * (taxable value after line and overall discounts, as the service will compute).
+ * The lines grid (shared by invoices and credit notes) → API lines, the GST preview lines
+ * (taxable value after line and overall discounts, as the service computes) and problems.
  */
-export function invoiceInput(form: InvoiceFormState): {
-  input: InvoiceInput | null;
+export function salesLinesInput(
+  allRows: InvoiceRow[],
+  overallText: string,
+  docLabel = 'invoice',
+): {
+  lines: NonNullable<InvoiceInput['lines']>;
+  overallPaise: number;
   preview: GstLineInput[];
   problems: string[];
 } {
   const problems: string[] = [];
-  if (!form.customerId) problems.push('Choose a customer');
-  if (!form.invoiceDate) problems.push('Enter the invoice date');
-  if (form.dueDate && form.invoiceDate && form.dueDate < form.invoiceDate)
-    problems.push('Due date is before the invoice date');
-  const rows = form.rows.filter((r) => !isBlank(r));
+  const rows = allRows.filter((r) => !isBlank(r));
   if (!rows.length) problems.push('Add at least one line');
-
   const lines = rows.map((r) => {
-    const n = form.rows.indexOf(r) + 1;
+    const n = allRows.indexOf(r) + 1;
     const qtyText = r.quantity.trim() || '1';
     const quantity = Number(qtyText);
     const price = r.price.trim() ? parseRupees(r.price) : 0;
@@ -210,11 +213,11 @@ export function invoiceInput(form: InvoiceFormState): {
       problems.push(`Line ${n}: discount is more than the line value`);
     return { r, quantity, price: price ?? 0, discount: discount ?? 0, gross };
   });
-  const overall = form.overallDiscount.trim() ? parseRupees(form.overallDiscount) : 0;
+  const overall = overallText.trim() ? parseRupees(overallText) : 0;
   if (overall === null) problems.push('Overall discount must be rupees with up to 2 decimals');
   const afterLine = lines.map((l) => Math.max(0, l.gross - l.discount));
   if ((overall ?? 0) > afterLine.reduce((a, b) => a + b, 0))
-    problems.push('Overall discount is more than the invoice value');
+    problems.push(`Overall discount is more than the ${docLabel} value`);
   const parts = spreadDiscount(afterLine, overall ?? 0);
   const preview: GstLineInput[] = lines.map((l, i) => ({
     description: l.r.description || undefined,
@@ -224,7 +227,41 @@ export function invoiceInput(form: InvoiceFormState): {
     taxableValuePaise: Math.max(0, afterLine[i] - parts[i]),
     taxCode: l.r.taxCode,
   }));
-  if (problems.length) return { input: null, preview, problems };
+  return {
+    lines: lines.map(({ r, quantity, price, discount }) => ({
+      itemId: r.itemId || undefined,
+      description: r.description.trim() || undefined,
+      hsnSac: r.hsnSac.trim() || undefined,
+      isService: r.isService,
+      quantity,
+      unit: r.unit.trim() || undefined,
+      unitPricePaise: price,
+      discountPaise: discount || undefined,
+      taxCode: r.taxCode,
+      accountId: r.accountId || undefined,
+    })),
+    overallPaise: overall ?? 0,
+    preview,
+    problems,
+  };
+}
+
+/**
+ * Form → API input with every problem listed, plus the lines for the GST preview.
+ */
+export function invoiceInput(form: InvoiceFormState): {
+  input: InvoiceInput | null;
+  preview: GstLineInput[];
+  problems: string[];
+} {
+  const problems: string[] = [];
+  if (!form.customerId) problems.push('Choose a customer');
+  if (!form.invoiceDate) problems.push('Enter the invoice date');
+  if (form.dueDate && form.invoiceDate && form.dueDate < form.invoiceDate)
+    problems.push('Due date is before the invoice date');
+  const built = salesLinesInput(form.rows, form.overallDiscount);
+  problems.push(...built.problems);
+  if (problems.length) return { input: null, preview: built.preview, problems };
 
   return {
     input: {
@@ -235,23 +272,12 @@ export function invoiceInput(form: InvoiceFormState): {
       paymentTermsDays: form.termsDays === '' ? null : Number(form.termsDays),
       referenceNo: form.referenceNo.trim() || null,
       placeOfSupply: form.placeOfSupply || undefined,
-      overallDiscountPaise: overall ?? 0,
+      overallDiscountPaise: built.overallPaise,
       customerNotes: form.customerNotes.trim() || null,
       terms: form.terms.trim() || null,
-      lines: lines.map(({ r, quantity, price, discount }) => ({
-        itemId: r.itemId || undefined,
-        description: r.description.trim() || undefined,
-        hsnSac: r.hsnSac.trim() || undefined,
-        isService: r.isService,
-        quantity,
-        unit: r.unit.trim() || undefined,
-        unitPricePaise: price,
-        discountPaise: discount || undefined,
-        taxCode: r.taxCode,
-        accountId: r.accountId || undefined,
-      })),
+      lines: built.lines,
     },
-    preview,
+    preview: built.preview,
     problems,
   };
 }

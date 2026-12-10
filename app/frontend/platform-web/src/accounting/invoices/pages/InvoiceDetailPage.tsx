@@ -22,6 +22,9 @@ import {
   voidInvoice,
 } from '../invoicesApi';
 import { InvoiceView } from '../invoiceTypes';
+import { useEntity } from '../../entityContext';
+import { ApplicationsTable, ReasonModal } from '../../receivables/components/ReceivableParts';
+import { customerCredits, writeOffInvoice } from '../../receivables/receivablesApi';
 
 /** One invoice (Zoho invoice view): header, bill/ship to, lines, tax breakup, actions. */
 export function InvoiceDetailPage(): JSX.Element {
@@ -35,6 +38,13 @@ export function InvoiceDetailPage(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [writingOff, setWritingOff] = useState(false);
+  const { entity } = useEntity();
+  const open = data.data?.status === 'posted' && data.data.balancePaise > 0;
+  const credits = useAsync(
+    async () => (open ? customerCredits(entity.id, data.data!.customerId) : null),
+    `${entity.id}|${data.data?.customerId}|${open}|credits`,
+  );
 
   if (data.loading && !data.data) return <Loading />;
   if (!data.data) return <ErrorList errors={data.errors} />;
@@ -117,6 +127,24 @@ export function InvoiceDetailPage(): JSX.Element {
                 </button>
               </>
             )}
+            {posted && inv.balancePaise > 0 && (
+              <Link
+                className="button primary"
+                to={`/accounting/payments-received/new?customerId=${inv.customerId}&invoiceId=${inv.id}`}
+              >
+                Record payment
+              </Link>
+            )}
+            {posted && (
+              <Link className="button" to={`/accounting/credit-notes/new?invoiceId=${inv.id}`}>
+                Create credit note
+              </Link>
+            )}
+            {posted && inv.balancePaise > 0 && (
+              <button type="button" disabled={busy} onClick={() => setWritingOff(true)}>
+                Write off
+              </button>
+            )}
             {posted && !inv.sentAt && (
               <button
                 type="button"
@@ -174,6 +202,25 @@ export function InvoiceDetailPage(): JSX.Element {
         <p className="notice">
           Draft: no number and no accounting entry yet. Post it to give it its number and book the
           sale.
+        </p>
+      )}
+
+      {credits.data && credits.data.totalPaise > 0 && (
+        <p className="notice">
+          {inv.customerName} has {formatInr(credits.data.totalPaise)} of unused credit:{' '}
+          {credits.data.payments.map((p) => (
+            <span key={p.id}>
+              <Link to={`/accounting/payments-received/${p.id}`}>{p.paymentNo}</Link> (
+              {formatInr(p.unappliedPaise)}){' '}
+            </span>
+          ))}
+          {credits.data.creditNotes.map((c) => (
+            <span key={c.id}>
+              <Link to={`/accounting/credit-notes/${c.id}`}>{c.creditNoteNo}</Link> (
+              {formatInr(c.balancePaise)}){' '}
+            </span>
+          ))}
+          — open one and choose <strong>Apply to invoices</strong>.
         </p>
       )}
 
@@ -336,6 +383,41 @@ export function InvoiceDetailPage(): JSX.Element {
         </section>
       </div>
 
+      {inv.status !== 'draft' && (
+        <section className="card flush">
+          <h3 className="pad">Payments and credits</h3>
+          <ApplicationsTable
+            applications={inv.applications ?? []}
+            side="invoice"
+            canUndo={posted}
+            onChanged={() => {
+              data.reload();
+              credits.reload();
+            }}
+          />
+        </section>
+      )}
+
+      {writingOff && (
+        <ReasonModal
+          title={`Write off ${inv.invoiceNo}`}
+          action={`Write off ${formatInr(inv.balancePaise)}`}
+          withDate
+          minDate={inv.invoiceDate}
+          onClose={() => setWritingOff(false)}
+          onSubmit={(reason, date) =>
+            writeOffInvoice(inv.id, date, reason).then((v) => {
+              setWritingOff(false);
+              data.setData(v);
+            })
+          }
+        >
+          <p>
+            The {formatInr(inv.balancePaise)} still due is booked to Bad debts and the invoice shows
+            as paid. You can undo it from the list of payments and credits.
+          </p>
+        </ReasonModal>
+      )}
       {voiding && (
         <VoidModal
           invoice={inv}
@@ -417,8 +499,7 @@ function VoidModal({
       <ErrorList errors={errors} />
       <p>
         The invoice keeps its number but stops counting: its journal is reversed on{' '}
-        {formatDate(invoice.invoiceDate)}. To correct part of an invoice, use a credit note instead
-        (coming in B3c).
+        {formatDate(invoice.invoiceDate)}. To correct part of an invoice, use a credit note instead.
       </p>
       <form id="void-form" className="stack" onSubmit={submit}>
         <label>
