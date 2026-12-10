@@ -39,6 +39,15 @@ import { Invoice, InvoiceLine } from '../invoices/invoice.entities';
 import { InvoicesController } from '../invoices/invoices.controller';
 import { InvoicesService } from '../invoices/invoices.service';
 import { SalesBuilder } from '../sales/sales-builder';
+import { RecurringInvoice } from '../sales/recurring-invoices.entities';
+import { RecurringInvoicesScheduler } from '../sales/recurring-invoices.scheduler';
+import { RecurringInvoicesService } from '../sales/recurring-invoices.service';
+import {
+  RecurringInvoicesController,
+  SalesDocumentsController,
+} from '../sales/sales-documents.controller';
+import { SalesDocument, SalesDocumentLine } from '../sales/sales-documents.entities';
+import { SalesDocumentsService } from '../sales/sales-documents.service';
 import { CreditNotesService } from '../receivables/credit-notes.service';
 import { PaymentsReceivedService } from '../receivables/payments-received.service';
 import {
@@ -95,11 +104,15 @@ export const BOOKS_ENTITIES = [
   CreditNote,
   CreditNoteLine,
   ReceivableApplication,
+  SalesDocument,
+  SalesDocumentLine,
+  RecurringInvoice,
 ];
 
 /**
  * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b),
- * payments received and credit notes (B3c). Areas stay in their own folders
+ * payments received and credit notes (B3c), estimates, sales orders, challans and
+ * recurring invoices (B3d). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -124,6 +137,8 @@ export const BOOKS_ENTITIES = [
     PaymentsReceivedController,
     CreditNotesController,
     ReceivablesController,
+    SalesDocumentsController,
+    RecurringInvoicesController,
   ],
   providers: [
     OrgContext,
@@ -147,6 +162,9 @@ export const BOOKS_ENTITIES = [
     ReceivablesService,
     PaymentsReceivedService,
     CreditNotesService,
+    SalesDocumentsService,
+    RecurringInvoicesService,
+    RecurringInvoicesScheduler,
   ],
   exports: [
     JournalsService,

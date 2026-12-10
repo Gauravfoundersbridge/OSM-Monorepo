@@ -184,7 +184,8 @@ suite('Books payments received and credit notes (PostgreSQL)', () => {
     const exists = async () =>
       (await db.query(`SELECT to_regclass('books.payments_received') IS NOT NULL AS e`))[0]
         .e as boolean;
-    await db.undoLastMigration();
+    for (let i = 0; i < BOOKS_MIGRATIONS.length && (await exists()); i++)
+      await db.undoLastMigration();
     expect(await exists()).toBe(false);
     const [{ values }] = await db.query(
       `SELECT array_to_string(enum_range(NULL::books.journal_source), ',') AS values`,

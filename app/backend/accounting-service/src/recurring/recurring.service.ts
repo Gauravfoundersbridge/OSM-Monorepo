@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { DataSource, EntityManager } from 'typeorm';
 import { BusinessRuleException, PG, pgCode } from '../common/books-errors';
 import { OrgContext } from '../common/org-context.service';
+import { savepoint } from '../common/savepoint';
 import { JournalSource, JournalType } from '../ledger/entities/ledger.enums';
 import { assertIsoDate } from '../ledger/fiscal-calendar';
 import {
@@ -578,19 +579,6 @@ export class RecurringService {
 /** A template line with no amount yet still has to name a valid account; check it as 1 paisa. */
 function fillForCheck(line: TemplateLine): TemplateLine {
   return line.debitPaise === 0 && line.creditPaise === 0 ? { ...line, debitPaise: 1 } : line;
-}
-
-/** Runs `work` in a savepoint so a refused posting leaves the outer transaction usable. */
-async function savepoint<T>(
-  manager: EntityManager,
-  work: (inner: EntityManager) => Promise<T>,
-): Promise<T> {
-  return manager.transaction(async (inner) => {
-    const result = await work(inner);
-    await inner.query('SET CONSTRAINTS ALL IMMEDIATE');
-    await inner.query('SET CONSTRAINTS ALL DEFERRED');
-    return result;
-  });
 }
 
 function duplicateName(kind: string, name: string) {

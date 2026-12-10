@@ -25,7 +25,7 @@ import {
   PostInvoiceDto,
   UpdateInvoiceDto,
 } from './invoice.dto';
-import { Invoice, InvoiceDisplayStatus, InvoiceLine } from './invoice.entities';
+import { Invoice, InvoiceDisplayStatus, InvoiceLine, InvoiceSource } from './invoice.entities';
 
 export interface InvoiceView extends Invoice {
   lines: InvoiceLine[];
@@ -151,27 +151,59 @@ export class InvoicesService {
   // ---------- drafts ----------
 
   create(organisationId: string, dto: CreateInvoiceDto, actor: string): Promise<InvoiceView> {
-    return this.run(organisationId, async (manager) => {
-      const problems: string[] = [];
-      if (!dto.customerId) problems.push('Choose a customer');
-      if (!dto.invoiceDate) problems.push('Enter the invoice date');
-      if (!dto.lines?.length) problems.push('Add at least one line');
-      if (problems.length) throw new BusinessRulesException('invoice.invalid', problems);
-      const entity = await this.entity(manager, organisationId, dto.entityId);
-      const invoice = manager.create(Invoice, {
-        organisationId,
-        entityId: entity.id,
-        status: 'draft',
-        currency: 'INR',
-        reverseCharge: false,
-        source: 'manual',
-        createdBy: actor,
-      });
-      const { lines, gst } = await this.build(manager, invoice, dto, true);
-      const saved = await this.saveDraft(manager, invoice, lines);
-      if (dto.post) return this.view(manager, await this.postIn(manager, saved, {}, actor), []);
-      return this.view(manager, saved, gst.issues);
+    return this.run(organisationId, (manager) =>
+      this.createIn(manager, organisationId, dto, actor, { source: 'manual' }),
+    );
+  }
+
+  /**
+   * Creates (and with `dto.post` posts) an invoice inside the caller's transaction. Used by
+   * conversions from estimates, sales orders and challans and by recurring invoices (B3d).
+   */
+  async createIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreateInvoiceDto,
+    actor: string,
+    origin: InvoiceOrigin,
+  ): Promise<InvoiceView> {
+    const problems: string[] = [];
+    if (!dto.customerId) problems.push('Choose a customer');
+    if (!dto.invoiceDate) problems.push('Enter the invoice date');
+    if (!dto.lines?.length) problems.push('Add at least one line');
+    if (problems.length) throw new BusinessRulesException('invoice.invalid', problems);
+    const entity = await this.entity(manager, organisationId, dto.entityId);
+    const invoice = manager.create(Invoice, {
+      organisationId,
+      entityId: entity.id,
+      status: 'draft',
+      currency: 'INR',
+      reverseCharge: false,
+      source: origin.source,
+      sourceDocumentId: origin.sourceDocumentId ?? null,
+      recurringProfileId: origin.recurringProfileId ?? null,
+      createdBy: actor,
     });
+    const { lines, gst } = await this.build(manager, invoice, dto, true);
+    const saved = await this.saveDraft(manager, invoice, lines);
+    if (dto.post)
+      return this.view(
+        manager,
+        await this.postIn(
+          manager,
+          saved,
+          { overrideCreditLimit: origin.overrideCreditLimit },
+          actor,
+        ),
+        [],
+      );
+    return this.view(manager, saved, gst.issues);
+  }
+
+  /** Posts a draft inside the caller's transaction (recurring invoices). */
+  async postDraftIn(manager: EntityManager, organisationId: string, id: string, actor: string) {
+    const invoice = await this.find(manager, organisationId, id, true);
+    return this.postIn(manager, invoice, {}, actor);
   }
 
   update(organisationId: string, id: string, dto: UpdateInvoiceDto): Promise<InvoiceView> {
@@ -227,7 +259,7 @@ export class InvoicesService {
           overallDiscountPaise: source.overallDiscountPaise,
           customerNotes: source.customerNotes,
           terms: source.terms,
-          lines: lines.map(lineToDto),
+          lines: lines.map((l) => ({ ...lineToDto(l), sourceLineId: undefined })),
         },
         true,
       );
@@ -351,9 +383,15 @@ export class InvoicesService {
       problems: dueDate < date ? ['Due date is before the invoice date'] : [],
     });
     const { gst } = built;
-    const lines = built.lines.map((l) =>
-      manager.create(InvoiceLine, { ...l, organisationId: invoice.organisationId }),
+    const inputs = dto.lines ?? [];
+    const lines = built.lines.map((l, i) =>
+      manager.create(InvoiceLine, {
+        ...l,
+        organisationId: invoice.organisationId,
+        sourceLineId: inputs[i]?.sourceLineId ?? null,
+      }),
     );
+    await this.checkSourceLines(manager, invoice, lines);
     const t = gst.totals;
     Object.assign(invoice, {
       customerId: built.customer.id,
@@ -513,6 +551,44 @@ export class InvoicesService {
     return this.saveDraft(manager, invoice, lines, true);
   }
 
+  /**
+   * Lines linked to a sales order or challan must come from that document and stay within
+   * what is left on each line (other invoices not void count; this one does not).
+   */
+  private async checkSourceLines(
+    manager: EntityManager,
+    invoice: Invoice,
+    lines: InvoiceLine[],
+  ): Promise<void> {
+    const linked = lines.filter((l) => l.sourceLineId);
+    if (!linked.length) return;
+    const ids = [...new Set(linked.map((l) => l.sourceLineId!))];
+    const rows: Array<{ id: string; line_no: number; quantity: string; invoiced: string }> =
+      await manager.query(
+        `SELECT s.id, s.line_no, s.quantity,
+                COALESCE((SELECT sum(il.quantity) FROM books.invoice_lines il
+                            JOIN books.invoices i ON i.id = il.invoice_id
+                           WHERE il.source_line_id = s.id AND i.status <> 'void'
+                             AND i.id IS DISTINCT FROM $3::uuid), 0) AS invoiced
+           FROM books.sales_document_lines s
+          WHERE s.id = ANY($1) AND s.document_id = $2`,
+        [ids, invoice.sourceDocumentId, invoice.id ?? null],
+      );
+    const problems: string[] = [];
+    for (const id of ids) {
+      const row = rows.find((r) => r.id === id);
+      const mine = linked
+        .filter((l) => l.sourceLineId === id)
+        .reduce((a, l) => a + Number(l.quantity), 0);
+      if (!row) problems.push('A line is linked to a document this invoice was not made from');
+      else if (Number(row.invoiced) + mine > Number(row.quantity) + 1e-9)
+        problems.push(
+          `Line ${row.line_no} of the order: ${Number(row.quantity) - Number(row.invoiced)} left to invoice, not ${mine}`,
+        );
+    }
+    if (problems.length) throw new BusinessRulesException('invoice.source_lines', problems);
+  }
+
   private async saveDraft(
     manager: EntityManager,
     invoice: Invoice,
@@ -638,6 +714,14 @@ export class InvoicesService {
   }
 }
 
+/** Where an invoice comes from (B3d). */
+export interface InvoiceOrigin {
+  source: InvoiceSource;
+  sourceDocumentId?: string | null;
+  recurringProfileId?: string | null;
+  overrideCreditLimit?: boolean;
+}
+
 /** A saved line back to its input form (for re-computing, posting and cloning). */
 function lineToDto(line: InvoiceLine): InvoiceLineDto {
   return {
@@ -651,5 +735,6 @@ function lineToDto(line: InvoiceLine): InvoiceLineDto {
     discountPaise: line.discountPaise,
     taxCode: line.taxCode,
     accountId: line.accountId,
+    sourceLineId: line.sourceLineId ?? undefined,
   };
 }
