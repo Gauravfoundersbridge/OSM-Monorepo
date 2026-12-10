@@ -77,9 +77,27 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P9 + dashboard** (frontend PR after #5): app shell with sidebar listing only shipped features (Orders dashboard, All orders, Create order, Import CSV, System health); dashboard with KPIs, orders-per-day chart, payment mix, status breakdown, recent orders; all-orders page with search/filters/pagination in the URL; CSV import page; design tokens with light/dark in `src/styles/app.css` (ready for the new design). Unbuilt modules removed from navigation.
 - System health page moved to `/system-health` (`/health` is the static container probe file).
 
+### 2026-12-09 — ClickPost replica phase plan, Phase 1 started
+
+- Read Build Spec 1 (`~/Downloads/D2C-OS-Spec-1-OMS-Orders-and-Shipping.pdf`, 50 pages). Split into 10 phases (P1–P8 = ClickPost replica, P9–P10 = rest of the spec); every §1 parity row mapped to tasks.
+- Repo tracker: `docs/order-management/TRACKER.md`. Live sheet (phases, 117 tasks, code changes, spec coverage): https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU. Phase plan doc: https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL.
+- Phase 1 started: P1-12 + P1-18 done in `platform-web` — sidebar with the full OMS module map; 18 module screens (`src/oms/screens.ts` config, `src/oms/ModuleScreen.tsx`) with spec tabs, columns, filters and actions, empty until their phase. Routes stay under `/orders` (spec says `/oms`: decision open). 27 web tests, typecheck, lint pass. Not committed.
+- Local run note: `nest start --watch` failed with `Cannot find module dist/main` because a stale `.tsbuildinfo` survives `deleteOutDir`; deleting it fixed it. Proposed fix: `prestart:dev` that removes `.tsbuildinfo` (not applied).
+- Decided: keep `/orders` routes. Added `prestart:dev` (`rimraf dist .tsbuildinfo`) to all 9 backend services; verified the order service restarts cleanly.
+- P1-01 done: `docs/order-management/03-phase-1-foundation-and-order-spine.md` (status machines, migration plan with old→new status map, Phase 1 APIs, acceptance).
+- P1-02 done: new library `app/packages/oms-domain` (`@oms/oms-domain`): status-machine engine with guards and plain-word refusals, order (12 states), shipment (14, with ClickPost status codes), return (12) machines, `deriveLineStatus`, `deriveOrderStatus`. 209 Jest tests incl. every status × action pair and every 0–3 line combination.
+- Read ClickPost public site + API docs (status codes, NDR buckets, API shapes); gaps listed at the end of `TRACKER.md`.
+- Demo data: module screens show marked sample rows in development (`src/oms/sample.ts`; `VITE_SAMPLE_DATA=false` or `SAMPLE_DATA` in env.js turns it off/on; off in production builds). 60 more demo orders seeded via `npm run seed:demo -w order-management-service` (re-run safe) → 89 orders.
+- P1-05 done: migration `1765280000000-OrderSpineV2` (reversible; up → down → up verified on local Postgres, totals unchanged: ₹3,45,948.96 open / ₹51,288.49 cancelled). Orders: 12 spec statuses (`new`→`received` etc.), money in `_paise bigint`, spec names (`order_no`, `order_date`, `ship_from_location_id`, `channel_raw`, `cancel_note`), new header fields (source, payment_status, priority, B2B/PO, SLA timestamps, risk, tags, exceptions, version…). Lines: `line_no`, `title_snapshot`, `qty_*` quantities, `line_status`, tax split columns, paise. Local DB backup before migrating: scratchpad `oms-before-p1-05.dump` (session-only).
+- **API change (breaking):** money in paise everywhere (`totalPaise`, `unitPricePaise`…), `orderNo`/`orderDate`, cancel body is `{ reasonCode, note? }` (catalogue in `CANCEL_REASONS`), cancel runs through the `@oms/oms-domain` status machine (refusal reason returned as 409), optimistic `version`. CSV import file stays in rupees and is converted. Web updated (form still in rupees, converts on send).
+- Correction: web typecheck is `npm run typecheck` (`tsc -b`); `tsc --noEmit -p .` in platform-web checks nothing. Real typecheck now clean.
+- Checks: backend 25 tests + lint + build; oms-domain 209 tests; web 29 tests + `tsc -b` + lint; live smoke test (create ₹872.64 COD order → cancel → second cancel refused).
+- Next: P1-03 status history + outbox (every transition writes history and an event in one transaction), then P1-06 `/v1` + list helper with status-tab counts.
+
 ### Next session — start here
 
-1. Merge PR #5 then the frontend PR; share spec parts 1–2 with the client for sign-off.
-2. Align the shipment status table in spec part 1 with S-P1 once Satyam finishes it.
-3. Decide the Trivy RBAC exception, then plan the dependency-upgrade PR (S-P5 impact check feeds it).
-4. Assign owners and dates to backlog items for the next sprint; add the Design section to the tracker.
+1. Start: datastores (`brew services start postgresql@18 redis` if stopped), then `npm run start:dev -w order-management-service` + `npm run dev -w platform-web` (or `npm run dev`). Web http://localhost:3000.
+2. Commit the 9 Dec work on `gaurav-feat` (not committed yet), backend and frontend as separate PRs into `development`.
+3. Phase 1 next: P1-03 status history + outbox → P1-06 `/v1` + list helper with status-tab counts → P1-07 confirm/hold/release + bulk. Tracker: `docs/order-management/TRACKER.md`.
+4. Tell Nisha/Satyam about the order API change (paise fields, `orderNo`, cancel `{ reasonCode, note }`).
+5. Open: Excel library approval; Spec 0; courier sandbox accounts; WhatsApp BSP + SES; Shopify dev store; Amazon SP-API app.
