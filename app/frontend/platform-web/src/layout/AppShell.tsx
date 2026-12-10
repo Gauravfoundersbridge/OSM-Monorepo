@@ -57,6 +57,12 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/orders/couriers', label: 'Courier accounts', icon: TruckIcon, end: true },
       { to: '/orders/couriers/rate-cards', label: 'Rate cards', icon: RupeeIcon, end: true },
       {
+        to: '/orders/couriers/rate-calculator',
+        label: 'Rate calculator',
+        icon: RupeeIcon,
+        end: true,
+      },
+      {
         to: '/orders/couriers/serviceability',
         label: 'Serviceability',
         icon: RouteIcon,
@@ -90,6 +96,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/orders\/new/, 'Create order'],
   [/^\/orders\/import/, 'Bulk import'],
   [/^\/orders\/exceptions/, 'Exceptions'],
+  [/^\/orders\/couriers\/rate-calculator/, 'Rate calculator'],
+  [/^\/orders\/couriers\/rate-cards\/[^/]+/, 'Rate card'],
   ...SCREENS.map((s): [RegExp, string] => [new RegExp(`^/orders/${s.path}/?$`), s.title]),
   [/^\/orders\/[^/]+/, 'Order details'],
   [/^\/system-health/, 'System health'],

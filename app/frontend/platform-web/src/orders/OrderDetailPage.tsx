@@ -1,6 +1,7 @@
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorList } from '../components/ErrorList';
+import { CourierOptionsCard } from '../couriers/CourierOptionsCard';
 import { StatusBadge } from '../components/StatusBadge';
 import {
   addNote,
@@ -712,6 +713,8 @@ function OverviewTab({
           )}
         </div>
       </div>
+      {/* Phase 2: expected courier cost for this lane (§8.5); read-only until allocation (P5). */}
+      <CourierOptionsCard order={order} />
     </>
   );
 }
