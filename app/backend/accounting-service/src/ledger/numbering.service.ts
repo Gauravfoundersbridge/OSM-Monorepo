@@ -13,6 +13,11 @@ export const DEFAULT_SERIES: ReadonlyArray<
   { docType: 'estimate', prefix: 'EST', padding: 5, reset: 'fy' },
   { docType: 'sales_order', prefix: 'SO', padding: 5, reset: 'fy' },
   { docType: 'delivery_challan', prefix: 'DC', padding: 5, reset: 'fy' },
+  { docType: 'purchase_order', prefix: 'PO', padding: 5, reset: 'fy' },
+  { docType: 'purchase_receive', prefix: 'PR', padding: 5, reset: 'fy' },
+  { docType: 'vendor_credit', prefix: 'VC', padding: 5, reset: 'fy' },
+  { docType: 'payment_made', prefix: 'PAY', padding: 5, reset: 'fy' },
+  { docType: 'payment_run', prefix: 'PRUN', padding: 5, reset: 'fy' },
 ];
 
 /** "JV/26-27/000042" for yearly series, "JV000042" for never-reset ones. */

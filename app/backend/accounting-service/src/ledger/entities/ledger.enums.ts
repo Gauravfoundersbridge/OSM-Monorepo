@@ -136,6 +136,9 @@ export enum JournalSource {
   Receipt = 'receipt',
   Recurring = 'recurring',
   CreditNote = 'credit_note',
+  VendorCredit = 'vendor_credit',
+  Expense = 'expense',
+  PurchaseReceive = 'purchase_receive',
 }
 
 export enum JournalStatus {

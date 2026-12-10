@@ -288,7 +288,14 @@ export function computeGst(input: GstDocumentInput): GstResult {
   // Purchases from an unregistered vendor carry no GST unless reverse charge applies.
   const unregisteredVendor = !sale && !input.counterpartyGstin;
 
-  const supplyType = supplyTypeOf(reg.stateCode, input.placeOfSupply, input.treatment);
+  // The supplier's state decides intra or inter: ours on sales; on purchases the vendor's
+  // (from its GSTIN), else ours when the vendor is unregistered and its state is unknown.
+  const supplierState = sale
+    ? reg.stateCode
+    : input.counterpartyGstin && isStateCode(input.counterpartyGstin.slice(0, 2))
+      ? input.counterpartyGstin.slice(0, 2)
+      : reg.stateCode;
+  const supplyType = supplyTypeOf(supplierState, input.placeOfSupply, input.treatment);
   const hsnDigits = hsnDigitsRequired(input.date, reg.aatoAbove5Cr);
   const hsnRequired = sale && (reg.aatoAbove5Cr || input.treatment !== 'b2c');
 

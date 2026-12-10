@@ -7,6 +7,8 @@ import { BooksReceivables1765785600000 } from './1765785600000-BooksReceivables'
 import { BooksSalesDocuments1765872000000 } from './1765872000000-BooksSalesDocuments';
 import { BooksMessaging1765958400000 } from './1765958400000-BooksMessaging';
 
+import { BooksPurchases1766044800000 } from './1766044800000-BooksPurchases';
+
 /** Every Books migration in order; used by the CLI data source and the integration tests. */
 export const BOOKS_MIGRATIONS = [
   CreateBooksLedgerCore1765267200000,
@@ -17,4 +19,5 @@ export const BOOKS_MIGRATIONS = [
   BooksReceivables1765785600000,
   BooksSalesDocuments1765872000000,
   BooksMessaging1765958400000,
+  BooksPurchases1766044800000,
 ];

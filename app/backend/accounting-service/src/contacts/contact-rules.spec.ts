@@ -47,6 +47,26 @@ describe('contacts', () => {
     ).toEqual(['PAN AAACG1234K does not match the GSTIN (PAN AAPFU0939F)']);
   });
 
+  it('vendor bank details: digits and IFSC checked, both or neither', () => {
+    const ok = normaliseContact(
+      contact({ isVendor: true, bankAccountNumber: '5010 0012 3456 78', bankIfsc: 'hdfc0001234' }),
+    );
+    expect(ok.problems).toEqual([]);
+    expect(ok.contact).toMatchObject({
+      bankAccountNumber: '50100012345678',
+      bankIfsc: 'HDFC0001234',
+    });
+    expect(
+      normaliseContact(contact({ bankAccountNumber: '12AB', bankIfsc: 'HDFC1234' })).problems,
+    ).toEqual([
+      'Bank account number must be 6 to 18 digits',
+      'IFSC must look like HDFC0001234 (4 letters, 0, then 6 letters or digits)',
+    ]);
+    expect(normaliseContact(contact({ bankIfsc: 'HDFC0001234' })).problems).toEqual([
+      'Give both the bank account number and the IFSC',
+    ]);
+  });
+
   it('place of supply: overseas is 96; otherwise GSTIN, then shipping, then billing state', () => {
     expect(normaliseContact(contact({ gstTreatment: 'overseas' })).contact.placeOfSupply).toBe(
       '96',

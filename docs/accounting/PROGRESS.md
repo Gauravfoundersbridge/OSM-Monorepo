@@ -6,29 +6,30 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Where we are (updated 2026-12-10)
 
-| Phase | Scope                                                                             | Status                                         |
-| ----- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
-| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
-| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
-| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3d and B3e BE merged; B3e screens built   |
-| B4    | Purchases                                                                         | —                                              |
-| B5    | Banking                                                                           | —                                              |
-| B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
-| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                              |
-| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                              |
+| Phase | Scope                                                                             | Status                                 |
+| ----- | --------------------------------------------------------------------------------- | -------------------------------------- |
+| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                           |
+| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8) |
+| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)             |
+| B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
+| B4    | Purchases, one phase (`16-b4-purchases.md`, ADR-B015)                             | Backend built, screens next            |
+| B5    | Banking                                                                           | —                                      |
+| B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                      |
+| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
+| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                      |
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`1ddd66d`) has B0–B2, B3a–B3d and the B3e backend (PRs #7–#19).
-- B3e screens built on **`satyam-books-b3e-fe`** (from `1ddd66d`), **uncommitted**: PDF / Print, Download and Send on every sales document, sent messages per document, the payment reminders card on invoices, the customer's statement of account, and four pages under **Documents and messages** (Sending Log, Payment Reminders, Message Templates, Import and Export). Two small backend fixes ride along (file names visible to the browser; import problems once each, by column, address included). Details are in `15-b3e-screens.md`. **With these, B3 (sales) is complete.**
+- `satyam-feat` (`9002604`) has B0–B3 complete (PRs #7–#20).
+- B4 purchases backend built on **`satyam-books-b4-be`** (from `9002604`), **uncommitted**: purchase orders, goods received (with the warehouse's idempotent entry point), bills with three-way match, GRNI and price variance, landed cost, TDS through the B2 engine, vendor credits, payments made, expenses, payment runs with a bank file, vendor bank details. Also a fix in the B2 GST engine: purchases decide intra/inter-state by the vendor's state. Details and the warehouse contract are in `16-b4-purchases.md`.
 
 ## Next steps (in order)
 
-1. On Windows: restart `npm run start:dev -w accounting-service` (it picks up the small backend fix) and `npm run dev -w platform-web`, then open http://localhost:3000/accounting: an invoice (PDF / Print, Send), a customer (Statement of account), and Documents and messages in the menu.
-2. Commit on `satyam-books-b3e-fe` (`feat(platform-web): accounting B3e PDFs, statements, sending, reminders, import/export screens`), push, and open a PR into `satyam-feat`.
-3. B3 is then complete. Next phase: B4 purchases (vendors' bills, expenses, payments made), backend first. When the team wants it, `satyam-feat` → `development` by PR (team decision).
-4. Waiting on the CA: the earlier list, plus questions 19–24.
+1. On Windows: `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, `npm run start:dev -w accounting-service`, then `powershell -ExecutionPolicy Bypass -File docs\accounting\try-purchases.ps1`.
+2. Commit on `satyam-books-b4-be` (`feat(accounting-service): Books B4 purchases`), push, and open a PR into `satyam-feat`.
+3. Share the warehouse contract (`16-b4-purchases.md`, "For the warehouse team") with the WMS team.
+4. B4 screens: Purchases menu (Vendors, Purchase Orders, Goods Received, Bills, Payments Made, Vendor Credits, Expenses, Payment Runs), purchase settings, vendor bank details.
+5. Waiting on the CA: the earlier list, questions 19–24, and B4's 25–27 below.
 
 ## Open questions
 
@@ -41,8 +42,17 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 5. One-platform deployment: platform-web calls each service on its own URL (`ACCOUNTING_API_BASE_URL`); an API gateway/ingress path routing would remove per-service URLs — team decision.
 6. Client (CA) to confirm the tax rule tables and business facts (see `04-b2-tax.md`, law changes after the spec).
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
+8. CA (B4): 25. MSME 45-day rule — warnings and a pay-by date only, or also a report of deductions at risk at year end? 26. TDS on bills whose GST is shown separately is on the taxable value (CBDT circular 23/2017): confirm. 27. TDS on advances paid to vendors, and 194Q on purchases of goods: needed now?
+9. WMS team: they own nothing of purchasing in Books' design (ADR-B015) and send goods receipts with their GRN id; please confirm they agree before they build receiving.
+10. Lead: documents inbox (OCR) — which OCR provider or library, and where files are stored (platform).
 
 ## Session log
+
+### 2026-12-10 (night, 3)
+
+- B3e screens merged (PR #20): B3 complete. B4 purchases backend on `satyam-books-b4-be` as one phase, Zoho Books style, with keys for the warehouse (`16-b4-purchases.md`).
+- Found by the tests and fixed: the B2 GST engine decided intra/inter-state for purchases by our state (a Karnataka vendor billing us in Maharashtra came out as CGST+SGST); its unit test had the same assumption and was corrected.
+- Verified: 192 unit tests, 92 integration tests (12 new), root checks, upgrade with data, built-service walk-through.
 
 ### 2026-12-10 (night, 2)
 
