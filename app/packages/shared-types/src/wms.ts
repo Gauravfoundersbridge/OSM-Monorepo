@@ -1,0 +1,348 @@
+/**
+ * Warehouse Management (WMS) shared contracts — P1-BE-08.
+ * Source: D2C OS Spec 2 (WMS), mapped in task.md §5 (stock model), §9 (events), §12 (roles).
+ * Values marked "proposed" in task.md are included so code can reference them; they still
+ * need owner approval before they are used in postings (see task.md D-11, D-15).
+ */
+
+/** Stock states (`inventory_items.state`, task.md §5.1). Only `available` is sellable. */
+export const WMS_STOCK_STATES = [
+  'received',
+  'qc_hold',
+  'available',
+  'reserved',
+  'picked',
+  'packed',
+  'dispatched',
+  'returned',
+  'damaged',
+  'scrapped',
+] as const;
+export type WmsStockState = (typeof WMS_STOCK_STATES)[number];
+
+/** Ledger reason codes (task.md §5.2): spec list + proposed additions. */
+export const WMS_LEDGER_REASONS = [
+  'receipt',
+  'putaway',
+  'pick',
+  'pack',
+  'dispatch',
+  'return_receipt',
+  'grade',
+  'adjust_count',
+  'adjust_damage',
+  'adjust_found',
+  'transfer_out',
+  'transfer_in',
+  'kit_build',
+  'kit_break',
+  'scrap',
+  // proposed (D-11, D-15 and §5.2)
+  'opening_balance',
+  'reserve',
+  'unreserve',
+  'unpack',
+  'move',
+  'replenish',
+  'qc_accept',
+  'qc_reject',
+] as const;
+export type WmsLedgerReason = (typeof WMS_LEDGER_REASONS)[number];
+
+/** Ledger document kinds (task.md §5.3): spec list + proposed additions. */
+export const WMS_DOCUMENT_KINDS = [
+  'grn',
+  'picklist',
+  'package',
+  'manifest',
+  'count',
+  'adjustment',
+  'stn',
+  'return_receipt',
+  'kitting_order',
+  // proposed
+  'stock_import',
+  'move_task',
+  'replenishment_task',
+  'putaway_task',
+  'reservation',
+] as const;
+export type WmsDocumentKind = (typeof WMS_DOCUMENT_KINDS)[number];
+
+export const WMS_LOCATION_KINDS = ['warehouse', 'owned_not_controlled', 'in_transit'] as const;
+export type WmsLocationKind = (typeof WMS_LOCATION_KINDS)[number];
+
+export const WMS_ZONE_KINDS = [
+  'receiving',
+  'qc',
+  'bulk',
+  'pick',
+  'packing',
+  'staging',
+  'returns',
+  'quarantine',
+  'damaged',
+] as const;
+export type WmsZoneKind = (typeof WMS_ZONE_KINDS)[number];
+
+export const WMS_BIN_STATUSES = ['active', 'blocked', 'full'] as const;
+export type WmsBinStatus = (typeof WMS_BIN_STATUSES)[number];
+
+export const WMS_APPROVAL_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type WmsApprovalStatus = (typeof WMS_APPROVAL_STATUSES)[number];
+
+/** Permission codes (spec §14, task.md §12). */
+export const WMS_PERMISSIONS = [
+  'wms.read',
+  'wms.setup.manage',
+  'wms.inbound.receive',
+  'wms.inbound.qc',
+  'wms.inbound.post_grn',
+  'wms.putaway.execute',
+  'wms.stock.adjust',
+  'wms.stock.approve_adjustment',
+  'wms.stock.hold',
+  'wms.stock.move',
+  'wms.batches.block',
+  'wms.waves.manage',
+  'wms.picking.execute',
+  'wms.picking.assign',
+  'wms.packing.execute',
+  'wms.packing.override_weight',
+  'wms.packing.unpack',
+  'wms.dispatch.scan',
+  'wms.dispatch.close',
+  'wms.returns.receive',
+  'wms.returns.grade',
+  'wms.counts.manage',
+  'wms.counts.execute',
+  'wms.counts.approve',
+  'wms.transfers.create',
+  'wms.transfers.approve',
+  'wms.transfers.dispatch',
+  'wms.transfers.receive',
+  'wms.kitting.execute',
+  'wms.valuation.read',
+  'wms.devices.supervisor_override',
+  'wms.reports.read',
+] as const;
+export type WmsPermission = (typeof WMS_PERMISSIONS)[number];
+
+/** Roles (spec §2, plus Owner per D-18). */
+export const WMS_ROLES = [
+  'warehouse_manager',
+  'supervisor',
+  'floor',
+  'qc',
+  'ops_head',
+  'finance',
+  'admin',
+  'owner',
+] as const;
+export type WmsRole = (typeof WMS_ROLES)[number];
+
+/** Default role → permission map (task.md §12, proposed; owner to confirm). */
+export const WMS_ROLE_PERMISSIONS: Record<WmsRole, readonly WmsPermission[]> = {
+  warehouse_manager: [
+    'wms.read',
+    'wms.setup.manage',
+    'wms.inbound.receive',
+    'wms.putaway.execute',
+    'wms.inbound.qc',
+    'wms.inbound.post_grn',
+    'wms.stock.adjust',
+    'wms.stock.move',
+    'wms.stock.hold',
+    'wms.stock.approve_adjustment',
+    'wms.batches.block',
+    'wms.waves.manage',
+    'wms.picking.assign',
+    'wms.picking.execute',
+    'wms.packing.execute',
+    'wms.dispatch.scan',
+    'wms.packing.override_weight',
+    'wms.devices.supervisor_override',
+    'wms.dispatch.close',
+    'wms.packing.unpack',
+    'wms.returns.receive',
+    'wms.returns.grade',
+    'wms.counts.manage',
+    'wms.counts.execute',
+    'wms.counts.approve',
+    'wms.transfers.create',
+    'wms.transfers.approve',
+    'wms.transfers.dispatch',
+    'wms.transfers.receive',
+    'wms.kitting.execute',
+    'wms.reports.read',
+  ],
+  supervisor: [
+    'wms.read',
+    'wms.inbound.receive',
+    'wms.putaway.execute',
+    'wms.inbound.post_grn',
+    'wms.stock.adjust',
+    'wms.stock.move',
+    'wms.stock.hold',
+    'wms.waves.manage',
+    'wms.picking.assign',
+    'wms.picking.execute',
+    'wms.packing.execute',
+    'wms.dispatch.scan',
+    'wms.packing.override_weight',
+    'wms.devices.supervisor_override',
+    'wms.dispatch.close',
+    'wms.packing.unpack',
+    'wms.returns.receive',
+    'wms.returns.grade',
+    'wms.counts.manage',
+    'wms.counts.execute',
+    'wms.counts.approve',
+    'wms.transfers.dispatch',
+    'wms.transfers.receive',
+    'wms.kitting.execute',
+    'wms.reports.read',
+  ],
+  floor: [
+    'wms.read',
+    'wms.inbound.receive',
+    'wms.putaway.execute',
+    'wms.stock.move',
+    'wms.picking.execute',
+    'wms.packing.execute',
+    'wms.dispatch.scan',
+    'wms.returns.receive',
+    'wms.returns.grade',
+    'wms.counts.execute',
+    'wms.kitting.execute',
+  ],
+  qc: [
+    'wms.read',
+    'wms.inbound.qc',
+    'wms.stock.hold',
+    'wms.batches.block',
+    'wms.returns.grade',
+    'wms.reports.read',
+  ],
+  ops_head: ['wms.read', 'wms.setup.manage', 'wms.valuation.read', 'wms.reports.read'],
+  finance: ['wms.read', 'wms.valuation.read', 'wms.reports.read'],
+  admin: ['wms.read', 'wms.setup.manage'],
+  owner: [
+    'wms.read',
+    'wms.setup.manage',
+    'wms.stock.adjust',
+    'wms.stock.move',
+    'wms.stock.hold',
+    'wms.stock.approve_adjustment',
+    'wms.batches.block',
+    'wms.counts.manage',
+    'wms.counts.execute',
+    'wms.counts.approve',
+    'wms.transfers.create',
+    'wms.transfers.approve',
+    'wms.transfers.dispatch',
+    'wms.transfers.receive',
+    'wms.valuation.read',
+    'wms.reports.read',
+  ],
+};
+
+/** Machine error codes carried at the start of `exceptionMessage` (P1-BE-04). */
+export const WMS_ERROR_CODES = {
+  DUPLICATE_CODE: 409,
+  INSUFFICIENT_AVAILABLE: 409,
+  VERSION_CONFLICT: 409,
+  BIN_HAS_STOCK: 409,
+  CAPACITY_EXCEEDED: 422,
+  MIXED_SKU_NOT_ALLOWED: 422,
+  BATCH_REQUIRED: 422,
+  EXPIRY_REQUIRED: 422,
+  BIN_BLOCKED: 422,
+} as const;
+export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
+
+/** Events WMS publishes (task.md §9). Phase 1 defines the envelope; payloads grow per phase. */
+export type WmsEventType =
+  | 'wms.stock.changed'
+  | 'wms.stock.reserved'
+  | 'wms.stock.released'
+  | 'wms.stock.adjusted'
+  | 'wms.stock.moved'
+  | 'wms.batch.blocked'
+  | 'wms.batch.recalled'
+  | 'wms.grn.created'
+  | 'wms.grn.qc_completed'
+  | 'wms.grn.posted'
+  | 'wms.putaway.completed'
+  | 'wms.system.ping';
+
+export interface WmsEventEnvelope<TPayload = Record<string, unknown>> {
+  eventId: string;
+  eventType: WmsEventType;
+  organisationId: string;
+  aggregateKind: string;
+  aggregateId: string;
+  occurredAt: string;
+  payload: TPayload;
+}
+
+/** Standard paginated list response (P1-BE-03). */
+export interface WmsListResponse<T> {
+  data: T[];
+  meta: { page: number; page_size: number; total: number };
+}
+
+/**
+ * OMS ↔ WMS inventory contract (task.md P3-BE-10). order-management-service calls these over
+ * HTTP with its service token; the typed client on the OMS side is to be agreed with its owner.
+ */
+export interface WmsAvailability {
+  skuId: string;
+  skuCode: string;
+  locationId: string;
+  locationCode: string;
+  sellableAvailable: number;
+  reservedUnpinned: number;
+  reservedPinned: number;
+  /** sellable available − unpinned reservations, floored at 0 */
+  availableToPromise: number;
+  negativeRisk: boolean;
+}
+
+/** GET /wms/inventory/available?sku_ids=a,b&location_id= */
+export interface WmsInventoryQuery {
+  available(skuIds: string[], locationId?: string): Promise<WmsAvailability[]>;
+}
+
+export interface WmsReserveRequest {
+  locationId: string;
+  skuId: string;
+  qty: number;
+  ownerKind: 'order_line' | 'transfer_line' | 'kitting';
+  ownerId: string;
+  /** ISO time; defaults to the warehouse's reservation expiry (24 h). */
+  expiresAt?: string;
+}
+
+export interface WmsReservation {
+  id: string;
+  locationId: string;
+  skuId: string;
+  binId: string | null;
+  batchId: string | null;
+  qty: number;
+  pickedQty: number;
+  ownerKind: WmsReserveRequest['ownerKind'];
+  ownerId: string;
+  status: 'active' | 'picked' | 'released' | 'expired' | 'consumed';
+  expiresAt: string | null;
+}
+
+/**
+ * POST /wms/reservations (idempotent per owner + SKU; 409 INSUFFICIENT_AVAILABLE when short),
+ * POST /wms/reservations/:id/release { reason }.
+ */
+export interface WmsInventoryCommand {
+  reserve(request: WmsReserveRequest): Promise<WmsReservation[]>;
+  release(reservationId: string, reason: string): Promise<WmsReservation>;
+}

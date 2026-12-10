@@ -18,3 +18,5 @@ export type ServiceName =
   | 'notification-service'
   | 'cron-scheduler'
   | 'log-tracer';
+
+export * from './wms';

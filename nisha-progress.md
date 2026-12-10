@@ -1,0 +1,98 @@
+# Nisha — Session Handoff (Warehouse Management)
+
+> **What this file is for:** one session = one task. At the end of every session, update **Start here** and add a log entry, so the next session can pick up without re-reading everything.
+>
+> **Where the rest lives:**
+>
+> - **What to build** (phases, task IDs, data model, rules): [`task.md`](task.md) — the 10 phases are in section 17.
+> - **Project-wide status** (all modules, phase table for WMS): [`PROGRESS.md`](PROGRESS.md) → "Module status".
+> - **Spec:** _D2C OS — WMS: Warehouse (Build Spec 2)_, 7 Dec 2026, local copy `C:\Users\NISHA\Downloads\D2C-OS-Spec-2-WMS-Warehouse.pdf` (Confidential, not in git).
+>
+> **Branch:** `nisha-feat` only. Never commit or push to `main` or `development`.
+> **Done rule:** a task is done only when it is on `nisha-feat`, its tests pass, and `npm run build`, `lint`, `typecheck` and `test` are green.
+
+---
+
+## Start here (next session)
+
+| Item                              | Value                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current phase                     | **P2 + P3 code complete (2026-12-11), awaiting your review** → next **P4 — Inventory screens, holds, adjustments**                                                                                                                                                                                                                                                                         |
+| Next task                         | Review P2/P3 locally. Then the P3 leftovers (see Session 3 "Open"), then **P4-FE-01** stock by SKU.                                                                                                                                                                                                                                                                                        |
+| Run locally                       | Postgres + Redis up · DB: `npm run db:setup -w warehouse-management-service` (build → migrate → full §18 seed, ≈40 s) · API: `npm run start:dev -w warehouse-management-service` · Web: `npm run dev -w platform-web` → /warehouse. This session ran them on **API :3104** and **web :3100** (`VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104`) because older processes hold 3004/3000. |
+| Integration tests                 | `npm run test:e2e -w warehouse-management-service` — creates and migrates a throwaway DB `wms_it` (dropped and recreated every run)                                                                                                                                                                                                                                                        |
+| Read first                        | `task.md` §17 P4 · §5.6 stock columns · §7.2 holds/adjustments                                                                                                                                                                                                                                                                                                                             |
+| Blockers                          | None                                                                                                                                                                                                                                                                                                                                                                                       |
+| Open questions waiting on someone | OMS typed client for the inventory contract (Gaurav, P3-BE-10); cron-scheduler wiring for partitions + invariants (P3-DB-05, P3-BE-11); XLSX import and PDF labels need dependency approval; floor-app deps (D-07, P6); approval thresholds (D-05/Q5, P4)                                                                                                                                  |
+
+---
+
+## Session log
+
+Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 3 — 2026-12-10/11 — P2 (warehouse setup) + P3 (stock ledger core)
+
+- **Tasks ticked:** all P2 except P2-QA-02; P3-DB-01…04, 06, P3-BE-01…04, 06…09, P3-SEED-01, P3-QA-01…03.
+- **Migrations:** `1796947200000-CreateSetupAndCatalogue` (locations, warehouse_profiles, zones, bin_types, bins with `used_*`, skus, sku_barcodes, bundle_components, reason_codes, qc_checklists, label_templates) and `1797033600000-CreateInventoryCore` (batches, partitioned append-only `stock_ledger` + `ensure_ledger_partitions()`, inventory_items, stock_summary, cost_layers, reservations, holds, `refresh_stock_summary()`, `refresh_bin_usage()`, `v_ledger_positions`, `check_invariants()`). Both up → down → up tested.
+- **P2 backend** (`src/setup/`, `src/catalogue/skus/`): warehouses (list/get/create/update/open/close/default ship-from/clone, thresholds), zones, bin types, bins (filters incl. aisle/rack/shelf and utilisation band, detail with contents + history, block/unblock with reason code, bulk create with dry run/10k cap/conflicts, CSV import with row report, tree with roll-ups, labels as ZPL or printable HTML with a Code 128 encoder), reason codes, QC checklists, label templates, SKU read-model (list/detail/categories/barcode lookup/create). Every write audited; optimistic `version`.
+- **P3 backend** (`src/inventory/`): `LedgerService.post()` — the only way stock changes: validation (batch/expiry flags, bins at the location, blocked/receivable/fixed-SKU, mixing, capacity → `CAPACITY_EXCEEDED` unless forced → `over_capacity`), idempotency via `idempotency_keys`, deterministic locking, ledger rows per posting, positions, summary, bin usage, FIFO cost layers, audit + `wms.stock.changed` outbox event. Reservations (claim on sellable stock; pinned via FEFO + ledger `reserve` at strict-FEFO warehouses; release; expiry job; events). Read APIs: `/wms/inventory`, `/inventory/positions`, `/inventory/available`, `/inventory/skus/:id`, `/batches` with expiry buckets, `/ledger` (keyset + CSV), `/dashboard/summary`, `/system/invariants`. Opening-balance posting. OMS contract types in `@oms/shared-types`.
+- **Seed (§18, through the services, deterministic):** 30 reason codes, 6 bin types, label template, 2 QC checklists, BLR-WH1 (default ship-from), DEL-WH2, MUM-WH3 (cool zone, strict FEFO), AMZ-BLR8, IN-TRANSIT; 1,111 bins; 48 SKUs + 3 bundles with EAN-13s; 120 batches across expiry buckets (2 blocked, 1 recalled); ≈60k units via opening balance → put-away → QC / damaged / returned / in-transit / FC; 5 near-full and 2 over-capacity bins; 150 reservations (5 expiring soon, pinned at MUM) and 3 negative-risk SKUs (their pick bins blocked). Users bound to BLR/DEL. Ends with `check_invariants()` = healthy.
+- **Web (P2 screens + live dashboard):** setup home, locations list/form/detail, zones, bin types, bins tree + list + detail, bulk-create wizard, CSV import, reason codes / QC, thresholds, SKU catalogue list + detail, working location switcher, Catalogue in sidebar. Dashboard now shows live stock KPIs, units by state, batches by expiry, 7-day movements, negative-risk SKUs (inventory value only with `wms.valuation.read`).
+- **Bugs found by tests and fixed:** oversell race — `refresh_stock_summary` computed its values before waiting for the row lock (now plpgsql: lock, then compute); mixing check used `DISTINCT` in a window function; SKU list parameter numbering.
+- **Tests:** turbo build/lint/typecheck/test for the 3 workspaces **12/12 green**; backend unit **55**; integration (real Postgres) **12** — posting, idempotent replay, append-only, insufficient stock writes nothing, batch/expiry/capacity/mixing/blocked rules, sellable excludes blocked bins and expired batches, FIFO layers, 30 concurrent reservations → no oversell, strict-FEFO pin + release, bulk create/CSV report, invariants; web vitest **78**. Headless-Chrome screenshots of dashboard, bins and SKUs reviewed.
+- **Open (not done):** P2-QA-02 timing test; P3-DB-05 / P3-BE-11 cron-scheduler wiring (runs in-process every 6 h for now); P3-BE-05 consume (comes with picking, P7); P3-BE-10 OMS client (Gaurav); P3-QA-04 50/s load test; P3-QA-05 contract test; holds not seeded (P4). Deviations: labels are printable HTML not PDF; ledger CSV buffered (≤50k rows) not streamed; ≈1,080 seed ledger rows vs ≈2,500 target.
+- **Commit:** none (not asked to commit).
+- **Stopped at:** P2 + P3 running locally for review.
+
+### Session 2 — 2026-12-10 — P1 (all 18 tasks)
+
+- **Tasks:** P1-DB-01…04, P1-BE-01…08, P1-FE-01…03, P1-QA-01…03.
+- **Done (backend, `warehouse-management-service`):**
+  - TypeORM + `pg` added (same ranges as order-management, root lockfile). `TypeOrmModule.forRootAsync` (`synchronize: false`, `autoLoadEntities`, entities declare schema `wms`), BullModule.
+  - `src/database/data-source.ts`, migration `1796860800000-CreateWmsSchemaAndShared` (schema `wms`, `pgcrypto`, `tenants`, `outbox_events`, `audit_entries` (append-only trigger), `approvals`, `idempotency_keys`, `user_location_scopes` (`UNIQUE NULLS NOT DISTINCT`)). Migration history table is `wms_typeorm_migrations`, so it doesn't collide with order-management's `typeorm_migrations` in the shared `oms` DB.
+  - Scripts: `migration:run|revert|show`, `seed`, `db:setup`. CLI loads `.env` via `node --env-file-if-exists`. `predev`/`prestart:dev` delete the stale `.tsbuildinfo` (without it, watch mode emitted nothing and crashed on `dist/main`).
+  - `access/`: `WmsAccessGuard` (global, `/wms/*` only): deny by default, `@RequirePermission`, `x-wms-user` dev header only while `AUTH_DISABLED=true`, location scope on params, query and body. `CostStripInterceptor` strips cost/valuation fields without `wms.valuation.read`.
+  - `common/`: `OrganisationId` decorator, `WmsError` (stable codes → 409/422 in `exceptionMessage`), list query helper (`page`, `page_size` ≤ 200, whitelisted `sort`, `q`) + `{ data, meta }` envelope.
+  - `outbox/`: `OutboxService.enqueue(manager, …)` + `OutboxRelayService` (SKIP LOCKED batches → Bull `wms-events`, job id = event id, records `last_error`). `audit/AuditService`. `files/` `FileStore` + `LocalDiskFileStore` (path-traversal safe; `FILE_STORE_DIR`, `var/` gitignored).
+  - Endpoints: `GET /wms/dev/users` (dev only), `GET /wms/me`, `GET /wms/system/status`, `POST /wms/system/ping-event` (`wms.setup.manage`).
+  - Seed (P1 scope): tenant `Demo D2C Brand` (id = platform-web `DEV_ORGANISATION_ID`) + 9 demo users from §18. Refuses unless `NODE_ENV=development`.
+- **Done (shared-types):** `src/wms.ts`: stock states, reason codes, document kinds, zone/location/bin enums, 32 permission codes, 8 roles + role→permission map (§12, proposed), error codes, event envelope, list response.
+- **Done (web, `platform-web` `/warehouse`):** `src/warehouse/` (same pattern as `src/orders/`, which settles D-16): axios `warehouseClient` (Authorization, x-request-id, x-organisation-id, x-wms-user) + RTK Query `warehouseApi` in the store; `WAREHOUSE_API_BASE_URL` in `env.sh`/`vite-env.d.ts`/`.env.example`. Layout with collapsible sidebar (10 sections + UI kit), location switcher (disabled until P2), dev "acting as" switcher, env badge, breadcrumbs. Dashboard: live foundation checks + 10 operations KPIs shown as "Available from Pn" (no fake numbers). Placeholder page per section with phase + spec §. Kit: DataTable, Pagination, SearchInput, FilterBar, StatusBadge/ExpiryBadge, CapacityBar, KpiCard, Drawer, Modal, ConfirmDialog (reason select), form fields, Toast, EmptyState, ErrorState, Skeleton/Spinner, Tabs, Tree, PermissionGate, PageHeader/Breadcrumbs. Styles are plain CSS scoped under `.wms` (matches `orders.css`; no CSS Modules).
+- **Tests:** `turbo run build lint typecheck test` for warehouse-management-service, platform-web, shared-types: **12/12 tasks green**; backend jest **41 passed** (migration SQL, errors, pagination, guard, cost strip, outbox relay, file store, health); web vitest **34 passed** (kit + shell). Prettier check clean on changed files. Against real Postgres 16: migration up → down → up OK; seed OK; UPDATE/DELETE on `audit_entries` rejected by trigger; seed refuses `NODE_ENV=production`. Live smoke: 401 without user, 403 unknown user, 403 picker on ping-event, admin ping → outbox → Redis queue. Headless-Chrome screenshots of dashboard + kit reviewed.
+- **Commit:** none (not asked to commit).
+- **Stopped at:** P1 complete, running locally for review.
+- **Notes / questions:**
+  - Location-scoped demo users (mgr.blr etc.) currently see all locations because locations don't exist yet; P2 seed binds them.
+  - `wms-events` jobs stay "waiting" until consumers exist (OMS/Books, P3+). Expected.
+  - The dev DB has one manual `audit_entries` row (`action = 'test'`) from the append-only trigger check; it can't be deleted by design (TRUNCATE if needed).
+  - An older WMS process (pre-P1 build) was already holding port 3004 and an older Vite was on 3000 before this session; they were not stopped.
+
+### Session 1 — 2026-12-10 — Plan
+
+- **Tasks:** planning only (no task ID).
+- **Done:**
+  - Read the full spec (42 pp.) and checked the repo after the five-module restructure: `warehouse-management-service` (port 3004) is still a skeleton; `platform-web` mounts `/warehouse` as a placeholder.
+  - Rewrote `task.md` around **10 phases (P1–P10)** with task IDs `P<n>-<area>-<nn>`. Retargeted from the old names (`inventory-api-service`, `oms-ops-web`, `wms-contracts`) to `warehouse-management-service`, `platform-web` and `@oms/shared-types`. Resolved D-02, D-03, D-06, D-14 by following the approved architecture and order-management conventions (`organisation_id` from `x-organisation-id`, no `/v1` prefix).
+  - Added "Module status" and the WMS phase table to `PROGRESS.md`.
+  - Turned this file into the session handoff file.
+- **Tests:** none (documentation only).
+- **Stopped at:** plan complete; no WMS code written.
+- **Notes:** untracked leftover folders from before the restructure (`app/backend/inventory-api-service`, `order-api-service`, `catalog-api-service`, `payment-api-service`, `app/frontend/oms-ops-web`, `oms-admin-web`, `app/packages/wms-contracts`) are not used. They can be deleted locally once confirmed nothing is needed from them.
+
+---
+
+## Session template (copy for each new session)
+
+```markdown
+### Session N — YYYY-MM-DD — <task ID(s)>
+
+- **Tasks:** P?-??-??
+- **Done:** what changed (files, endpoints, screens, migrations)
+- **Tests:** commands run and results (build / lint / typecheck / test)
+- **Commit:** <hash> <message>
+- **Stopped at:** exact point
+- **Notes / questions:** anything the next session must know
+```
+
+After the entry: update **Start here**, tick the task boxes in `task.md`, and update the phase row in `PROGRESS.md` when a phase finishes.

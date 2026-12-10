@@ -9,6 +9,17 @@ import { ServiceModule } from './warehouse_management_service/warehouse_manageme
 import { ClientsModule } from './clients/clients.module';
 import { ServiceAuthGuard } from './clients/service-auth.guard';
 import { AuditInterceptor } from './clients/audit.interceptor';
+import { BullModule } from '@nestjs/bull';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AccessModule } from './access/access.module';
+import { WmsAccessGuard } from './access/wms-access.guard';
+import { CostStripInterceptor } from './access/cost-strip.interceptor';
+import { AuditModule } from './audit/audit.module';
+import { FilesModule } from './files/files.module';
+import { OutboxModule } from './outbox/outbox.module';
+import { SystemModule } from './system/system.module';
+import { SetupModule } from './setup/setup.module';
+import { InventoryModule } from './inventory/inventory.module';
 
 @Module({
   imports: [
@@ -32,10 +43,54 @@ import { AuditInterceptor } from './clients/audit.interceptor';
     ClientsModule,
     HealthModule,
     ServiceModule,
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const settings = config.getOrThrow<AppConfig>('app');
+        return {
+          prefix: settings.redisQueuePrefix,
+          redis: {
+            host: settings.redisHost,
+            port: settings.redisPort,
+            ...(settings.redisEnableSsl ? { tls: {} } : {}),
+          },
+        };
+      },
+    }),
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const settings = config.getOrThrow<AppConfig>('app');
+        return {
+          type: 'postgres' as const,
+          host: settings.postgresHost,
+          port: settings.postgresPort,
+          username: settings.postgresUser,
+          password: settings.postgresPassword,
+          database: settings.postgresDatabase,
+          // Every WMS entity declares schema 'wms'; migrations own the DDL.
+          autoLoadEntities: true,
+          synchronize: false,
+          retryAttempts: 1,
+        };
+      },
+    }),
+    AccessModule,
+    AuditModule,
+    OutboxModule,
+    FilesModule,
+    SystemModule,
+    SetupModule,
+    InventoryModule,
   ],
   providers: [
+    // Order matters: platform auth first, then WMS permission + location scope.
     { provide: APP_GUARD, useClass: ServiceAuthGuard },
+    { provide: APP_GUARD, useClass: WmsAccessGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: CostStripInterceptor },
   ],
 })
 export class AppModule {}
