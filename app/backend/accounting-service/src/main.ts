@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import * as Sentry from '@sentry/node';
 import { Logger } from 'nestjs-pino';
@@ -8,7 +9,9 @@ import { AppModule } from './app.module';
 import { AppConfig } from './config/config';
 import { HttpExceptionFilter } from './exceptions/http-exception.filter';
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // CSV imports (B3e) send up to 1 MB of text.
+  app.useBodyParser('json', { limit: '2mb' });
   const config = app.get(ConfigService).getOrThrow<AppConfig>('app');
   if (config.sentryDsn) Sentry.init({ dsn: config.sentryDsn });
   app.useLogger(app.get(Logger));

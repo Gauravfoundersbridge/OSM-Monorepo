@@ -2,7 +2,25 @@
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": ".",
   "testRegex": ".int-spec.ts$",
-  "transform": { "^.+\\.(t|j)s$": "ts-jest" },
+  "transform": {
+    "^.+\\.ts$": "ts-jest",
+    "^.+\\.js$": [
+      "ts-jest",
+      {
+        "tsconfig": {
+          "allowJs": true,
+          "esModuleInterop": true
+        },
+        "isolatedModules": true
+      }
+    ]
+  },
   "testEnvironment": "node",
-  "testTimeout": 60000
+  "testTimeout": 60000,
+  "transformIgnorePatterns": [
+    "^(?!.*/node_modules/(@noble/hashes|@noble/ciphers|linebreak|unicode-trie|fontkit|brotli|dfa|restructure|unicode-properties|png-js)/).*/node_modules/"
+  ],
+  "moduleNameMapper": {
+    "^#binary-trie$": "<rootDir>/shims/binary-trie.ts"
+  }
 }

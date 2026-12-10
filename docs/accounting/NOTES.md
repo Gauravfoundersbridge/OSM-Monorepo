@@ -109,6 +109,16 @@ Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gap
 - Raw SQL returning a `date` column: select it as `::text`, or it comes back as a JS Date shifted by the time zone.
 - Walk-through: `docs\accounting\try-sales-documents.ps1`. Details: `12-b3d-sales-documents.md`.
 
+## PDFs, statements, sending, reminders, import/export (B3e)
+
+- Code in `src/documents/`. PDFs with pdfmake 0.3 (`PdfService`), locked to its own font files; layouts are pure functions in `pdf-layouts.ts`.
+- pdfmake's font code is ESM. Node 22 loads it natively (`require(esm)`); Jest cannot, so both Jest configs compile those packages (`transformIgnorePatterns`) and map `#binary-trie` to `test/shims/binary-trie.ts`. If pdfmake is upgraded and Jest breaks, look there first.
+- Sending: Books' own outbox `books.outbound_messages` plus a `MessageSender` (token `BOOKS_MESSAGE_SENDER`). Today `NoProviderSender` leaves messages `queued`. Do not change `notification-service` (platform team); connect it by writing a new sender.
+- Reminders: `reminder_rules` (offset from the due date), `reminder_log` unique per invoice and rule (written first, so two servers cannot send twice), daily at 08:15 IST through the `scheduler_scan` policy, off with `BOOKS_SCHEDULER_ENABLED=false`.
+- CSV: write with `toCsv` (BOM, CRLF, formula guard), read with `readCsv` (papaparse). Imports validate each row with the API's own DTO classes, then create it in a savepoint; a preview rolls everything back.
+- Route order matters: a parameter route such as `:resource/:id/pdf` also matches `statements/:id/pdf`. Write the paths out.
+- Walk-through: `docs\accounting\try-documents.ps1`. Details: `14-b3e-documents-messaging.md`.
+
 ## Running the screens
 
 ```powershell
@@ -122,7 +132,7 @@ The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend
 
 - 10 Dec: migrations read `app/backend/accounting-service/.env` (Node's built-in `process.loadEnvFile`, no new package); shell variables still override.
 - 10 Dec: GSP (ClearTax / Masters India / IRIS) decided when B6 starts; mock until then.
-- Libraries for B3 (PDF, Excel, CSV): see `PROGRESS.md` open questions.
+- 10 Dec: B3e libraries, trusted only: pdfmake (PDF) and papaparse (CSV reading); ExcelJS rejected (known high vulnerabilities), Excel output is CSV. See ADR-B014.
 - The client is the CA: all tax-rule and business questions go to them (`04-b2-tax.md`).
 
 ## Branches

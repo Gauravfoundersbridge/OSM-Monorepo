@@ -44,6 +44,8 @@
     "class-validator": "^0.14.1",
     "mysql2": "^3.12.0",
     "nestjs-pino": "^4.4.0",
+    "papaparse": "^5.7.1",
+    "pdfmake": "^0.3.16",
     "pg": "^8.13.1",
     "pino": "^9.6.0",
     "pino-http": "^10.5.0",
@@ -78,12 +80,28 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "^.+\\.js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "esModuleInterop": true
+          },
+          "isolatedModules": true
+        }
+      ]
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "transformIgnorePatterns": [
+      "^(?!.*/node_modules/(@noble/hashes|@noble/ciphers|linebreak|unicode-trie|fontkit|brotli|dfa|restructure|unicode-properties|png-js)/).*/node_modules/"
+    ],
+    "moduleNameMapper": {
+      "^#binary-trie$": "<rootDir>/../test/shims/binary-trie.ts"
+    }
   }
 }

@@ -11,7 +11,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3c merged; B3d BE merged, screens built   |
+| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3d merged; B3e BE built, screens next     |
 | B4    | Purchases                                                                         | —                                              |
 | B5    | Banking                                                                           | —                                              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
@@ -20,14 +20,14 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`fb54eb0`) has B0–B2, B3a–B3c and the B3d backend (PRs #11–#17).
-- B3d screens built on **`satyam-books-b3d-fe`** (from `fb54eb0`), **uncommitted**: Sales → Estimates, Sales Orders, Delivery Challans (one list/form/view for the three, a convert dialog for part invoicing) and Recurring Invoices (list, form, view with pause/resume/stop/run now). Invoices show "Made from"; converted drafts keep their order-line links when edited. Details are in `13-b3d-screens.md`. With these, B3d is complete.
+- `satyam-feat` (`7cb7a4e`) has B0–B2 and B3a–B3d (PRs #7–#18).
+- B3e backend built on **`satyam-books-b3e-be`** (from `7cb7a4e`), **uncommitted**: PDFs of every sales document, customer statements (screen, PDF, CSV), sending by email/WhatsApp through Books' own outbox (messages stay queued until delivery is connected), message templates, payment reminder rules with a daily run, CSV export and customer/item import. New libraries: pdfmake and papaparse. Details are in `14-b3e-documents-messaging.md`.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, then open http://localhost:3000/accounting → Sales → Estimates / Sales Orders / Delivery Challans / Recurring Invoices.
-2. Commit on `satyam-books-b3d-fe` (`feat(platform-web): accounting B3d estimates, sales orders, challans, recurring invoice screens`), push, and open a PR into `satyam-feat`.
-3. B3e (statements, reminders, PDFs, sending, import/export). First approve the libraries: pdfmake, ExcelJS, papaparse.
+1. On Windows: `npm ci` (new libraries), `npm run build -w accounting-service`, `npm run migration:run -w accounting-service`, `npm run start:dev -w accounting-service`, then `powershell -ExecutionPolicy Bypass -File docs\accounting\try-documents.ps1` (PDFs and CSVs land in `%TEMP%\books-try`).
+2. Commit on `satyam-books-b3e-be` (`feat(accounting-service): Books B3e PDFs, statements, sending, reminders, import/export`), push, and open a PR into `satyam-feat`.
+3. B3e screens: PDF/print buttons, send dialog and sending log, statement tab on the customer, reminder settings and per-invoice stop, template editor, import/export pages. With these, B3 is complete.
 4. Waiting on the CA: the earlier list, plus questions 19–24.
 
 ## Open questions
@@ -35,7 +35,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 Satyam is the lead (decides project questions); the client is the CA (tax and business questions).
 
 1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP for B5 also open.
-2. Lead: libraries for B3e — recommended pdfmake (PDF, MIT, open source), ExcelJS (Excel), papaparse (CSV); to decide at B3e.
+2. Team (FYI from B3e): `npm audit` already lists advisories in packages the whole repo uses (NestJS, Sentry, multer, bull, typeorm, react-router…). B3e adds none (the list is the same before and after). Worth a shared upgrade pass. Real email/WhatsApp delivery waits for the platform notification service.
 3. Lead: permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
 5. One-platform deployment: platform-web calls each service on its own URL (`ACCOUNTING_API_BASE_URL`); an API gateway/ingress path routing would remove per-service URLs — team decision.
@@ -43,6 +43,13 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (night)
+
+- B3d screens merged (PR #18). B3e backend on `satyam-books-b3e-be` (`14-b3e-documents-messaging.md`).
+- Lead decision (trusted libraries only): pdfmake and papaparse (MIT, maintained, no known vulnerabilities); ExcelJS rejected (2 high vulnerabilities in its zip reader, no release since 2024), so Excel output is CSV.
+- Verified: 168 unit tests, 80 integration tests (8 new), root checks, upgrade with data, built service with PDFs looked at page by page.
+- Bugs found and fixed while testing: the generic PDF route also caught `/statements/:id/pdf` (now one route per document); CSV rows with extra cells crashed the reader; a one-column CSV showed a delimiter warning.
 
 ### 2026-12-10 (evening, 4)
 

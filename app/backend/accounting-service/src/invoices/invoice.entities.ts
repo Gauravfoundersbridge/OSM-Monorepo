@@ -83,6 +83,11 @@ export class Invoice {
   /** Recurring invoice schedule that created it (B3d). */
   @Column({ name: 'recurring_profile_id', type: 'uuid', nullable: true })
   recurringProfileId!: string | null;
+  /** No payment reminders for this invoice (B3e), e.g. while disputed. */
+  @Column({ name: 'reminders_stopped', type: 'boolean', default: false })
+  remindersStopped!: boolean;
+  @Column({ name: 'reminders_stop_reason', type: 'text', nullable: true })
+  remindersStopReason!: string | null;
   @Column({ name: 'cloned_from_id', type: 'uuid', nullable: true }) clonedFromId!: string | null;
   @Column({ name: 'journal_id', type: 'uuid', nullable: true }) journalId!: string | null;
   @Column({ name: 'posted_at', type: 'timestamptz', nullable: true }) postedAt!: Date | null;

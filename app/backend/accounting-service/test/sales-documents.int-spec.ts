@@ -133,7 +133,8 @@ suite('Books estimates, sales orders, challans, recurring invoices (PostgreSQL)'
     const exists = async () =>
       (await db.query(`SELECT to_regclass('books.sales_documents') IS NOT NULL AS e`))[0]
         .e as boolean;
-    await db.undoLastMigration();
+    for (let i = 0; i < BOOKS_MIGRATIONS.length && (await exists()); i++)
+      await db.undoLastMigration();
     expect(await exists()).toBe(false);
     await db.runMigrations();
     expect(await exists()).toBe(true);

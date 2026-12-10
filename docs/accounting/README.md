@@ -53,10 +53,12 @@ Follows Spec 3 §18, adapted to this repo's service architecture. Each phase shi
 
 **ADR-B013 — Documents before the invoice.** Estimates, sales orders and delivery challans share one table (`sales_documents`, `kind` decides the rules) and write no journals. They become invoices through `InvoicesService.createIn`, so invoice rules stay in one place. Invoice lines keep `source_line_id`, and how much of an order or challan is invoiced is always calculated from invoices that are not void. Recurring invoices are schedules that make ordinary invoices (draft, or posted with a draft fallback), one per run date.
 
+**ADR-B014 — Documents and messages without new infrastructure.** PDFs are drawn by pdfmake in the service (no browser in the container) and CSV is read by papaparse; both are MIT, maintained and free of known vulnerabilities, and ExcelJS was turned down for its vulnerable zip reader, so "Excel" is CSV. Email and WhatsApp go through Books' own outbox (`outbound_messages`) and a replaceable `MessageSender`, because the platform notification service does not deliver yet; until it does, messages stay queued and nothing is marked sent. Reminders are rules relative to the due date, logged once per invoice and rule.
+
 ## Open questions
 
 1. Which GSP (ClearTax, Masters India, IRIS) and which account-aggregator TSP? Needed by B5/B6; mocks until then.
-2. New dependencies need approval (CLAUDE.md rule 10) before B3: Playwright (PDFs), ExcelJS, a CSV parser.
+2. ~~New dependencies for B3e~~ — decided: pdfmake and papaparse (ADR-B014).
 3. Approval chains and permissions: Spec 3 relies on platform approval chains and permission codes; auth (B-14) has neither yet. Books will add `@RequirePermission` checks once tokens carry permissions; until then manual entries into soft-closed periods are simply refused.
 4. Who sends `occurred_at` business dates: confirm OMS/WMS/Recon events carry the document date (`invoice_date`) explicitly; rules fall back to `occurred_at` in India time.
 5. CA / Founders Bridge to confirm the tax rule tables (`04-b2-tax.md`, "Law changes after the spec was written"): B2C-large ₹1 lakh, GST TCS 0.5%, 206C(1H) and 206AB omitted from Apr 2025, 2025 TDS limits, 40% GST slab.

@@ -39,6 +39,25 @@ import { Invoice, InvoiceLine } from '../invoices/invoice.entities';
 import { InvoicesController } from '../invoices/invoices.controller';
 import { InvoicesService } from '../invoices/invoices.service';
 import { SalesBuilder } from '../sales/sales-builder';
+import {
+  MessagesController,
+  PdfController,
+  RemindersController,
+  StatementsController,
+  TransferController,
+} from '../documents/documents.controller';
+import {
+  MessageTemplateRow,
+  OutboundMessage,
+  ReminderLog,
+  ReminderRule,
+} from '../documents/messaging.entities';
+import { MESSAGE_SENDER, MessagingService, NoProviderSender } from '../documents/messaging.service';
+import { PdfService } from '../documents/pdf.service';
+import { PrintService } from '../documents/print.service';
+import { RemindersService } from '../documents/reminders.service';
+import { StatementsService } from '../documents/statements.service';
+import { TransferService } from '../documents/transfer.service';
 import { RecurringInvoice } from '../sales/recurring-invoices.entities';
 import { RecurringInvoicesScheduler } from '../sales/recurring-invoices.scheduler';
 import { RecurringInvoicesService } from '../sales/recurring-invoices.service';
@@ -107,12 +126,16 @@ export const BOOKS_ENTITIES = [
   SalesDocument,
   SalesDocumentLine,
   RecurringInvoice,
+  MessageTemplateRow,
+  OutboundMessage,
+  ReminderRule,
+  ReminderLog,
 ];
 
 /**
  * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b),
  * payments received and credit notes (B3c), estimates, sales orders, challans and
- * recurring invoices (B3d). Areas stay in their own folders
+ * recurring invoices (B3d), PDFs, statements, sending, reminders, import/export (B3e). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -139,6 +162,11 @@ export const BOOKS_ENTITIES = [
     ReceivablesController,
     SalesDocumentsController,
     RecurringInvoicesController,
+    PdfController,
+    StatementsController,
+    MessagesController,
+    RemindersController,
+    TransferController,
   ],
   providers: [
     OrgContext,
@@ -165,6 +193,13 @@ export const BOOKS_ENTITIES = [
     SalesDocumentsService,
     RecurringInvoicesService,
     RecurringInvoicesScheduler,
+    PdfService,
+    PrintService,
+    StatementsService,
+    MessagingService,
+    { provide: MESSAGE_SENDER, useClass: NoProviderSender },
+    RemindersService,
+    TransferService,
   ],
   exports: [
     JournalsService,
