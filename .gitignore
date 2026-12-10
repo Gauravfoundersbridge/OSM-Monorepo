@@ -25,3 +25,6 @@ pnpm-lock.yaml
 .mcp.json
 app/mobile/oms-mobile-flutter/.dart_tool
 app/mobile/oms-mobile-flutter/build
+
+# WMS local FileStore (FILE_STORE_DIR)
+app/backend/*/var/

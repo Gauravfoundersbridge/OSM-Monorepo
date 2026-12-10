@@ -25,6 +25,11 @@ export interface AppConfig {
   postgresUser: string;
   postgresPassword: string;
   postgresDatabase: string;
+  nodeEnv: string;
+  /** How often the outbox relay drains `wms.outbox_events`, in ms. 0 disables it. */
+  outboxRelayIntervalMs: number;
+  /** Local-disk FileStore root (D-10, P1-BE-06). */
+  fileStoreDir: string;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -34,6 +39,15 @@ function readPort(name: string, fallback: number): number {
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error(`${name} must be a valid port`);
   return port;
+}
+
+function readNonNegativeInt(name: string, fallback: number): number {
+  const value = process.env[name];
+  if (!value) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0)
+    throw new Error(`${name} must be a non-negative integer`);
+  return parsed;
 }
 
 export const appConfig = registerAs('app', (): AppConfig => ({
@@ -62,4 +76,7 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   postgresUser: process.env.POSTGRES_USER ?? 'oms',
   postgresPassword: process.env.POSTGRES_PASSWORD ?? 'replace-me',
   postgresDatabase: process.env.POSTGRES_DATABASE ?? 'oms',
+  nodeEnv: process.env.NODE_ENV ?? 'development',
+  outboxRelayIntervalMs: readNonNegativeInt('WMS_OUTBOX_RELAY_INTERVAL_MS', 5000),
+  fileStoreDir: process.env.FILE_STORE_DIR ?? './var/files',
 }));
