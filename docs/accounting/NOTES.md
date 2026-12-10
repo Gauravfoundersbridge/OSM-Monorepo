@@ -72,6 +72,10 @@ With `API_DOCUMENTATION=true` in `app/backend/accounting-service/.env`, open **h
 
 Law tables live in `app/backend/accounting-service/src/tax/rules/*.ts`, one row per change with `from`/`to` and its legal basis. To change a rate or limit: close the current row (`to: day before`), add a new row, add a test in the matching `*.spec.ts`. Company data (GSTINs, rate list, certificates, TAN) is in `books.gst_registrations`, `tax_rates`, `tax_settings`, `tds_certificates`; TDS register in `tds_deductions`. Walk-through: `docs\accounting\try-tax.ps1`. Details: `04-b2-tax.md`.
 
+## Contacts and items (B3a)
+
+Books' own customer/vendor and item lists (`books.contacts`, `books.items`). Ids from other modules go in `externalRefs` (`oms.customerId`, `wms.skuId`); find with `?externalRef=key:value`. A form error returns every problem in `errors[]`. Walk-through: `docs\accounting\try-contacts.ps1`. Details: `06-b3a-contacts-items.md`.
+
 ## Running the screens
 
 ```powershell

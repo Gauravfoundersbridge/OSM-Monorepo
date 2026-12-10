@@ -33,3 +33,17 @@ export function pgMessage(error: unknown): string {
   const message = candidate?.driverError?.message ?? candidate?.message;
   return typeof message === 'string' ? message : 'Unknown database error';
 }
+
+/**
+ * Several rule failures at once (e.g. every problem of a contact form): 422 with each
+ * message in `errors[]` and `code: first; second` as the exception message.
+ */
+export class BusinessRulesException extends HttpException {
+  constructor(
+    readonly code: string,
+    readonly problems: string[],
+  ) {
+    super({ message: problems, code }, HttpStatus.UNPROCESSABLE_ENTITY);
+    this.message = `${code}: ${problems.join('; ')}`;
+  }
+}

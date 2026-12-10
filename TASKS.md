@@ -34,7 +34,13 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B1 screens in `platform-web` `/accounting` (`docs/accounting/03-b1-screens.md`)
   - [x] B2 tax engine backend: GST, TDS, TCS, GST registrations (`docs/accounting/04-b2-tax.md`)
   - [x] B2 screens in `platform-web` `/accounting` (`docs/accounting/05-b2-screens.md`)
-  - [ ] B3 sales: contacts, items, invoices, credit notes, payments received, statements, PDFs
+  - [ ] B3 sales (five parts, ADR-B011)
+    - [x] B3a contacts and items backend (`docs/accounting/06-b3a-contacts-items.md`)
+    - [ ] B3a screens
+    - [ ] B3b invoices
+    - [ ] B3c payments received and credit notes
+    - [ ] B3d estimates, sales orders, delivery challans, recurring invoices
+    - [ ] B3e statements, reminders, PDFs, sending, import/export
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox
   - [ ] B5 banking: statement import, rules, matching, reconciliation
   - [ ] B6 GST outputs: e-invoice, e-way bill, GSTR-1/3B, 2B reconciliation, TDS returns data

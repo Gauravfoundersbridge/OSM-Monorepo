@@ -373,11 +373,13 @@ suite('Books tax engine (PostgreSQL)', () => {
   });
 
   it('migration down and up again', async () => {
-    await db.undoLastMigration();
-    const [{ exists }] = await db.query(
-      `SELECT to_regclass('books.tax_rates') IS NOT NULL AS exists`,
-    );
-    expect(exists).toBe(false);
+    // Undo later phases' migrations too, down to and including the tax engine's.
+    const exists = async () =>
+      (await db.query(`SELECT to_regclass('books.tax_rates') IS NOT NULL AS e`))[0].e as boolean;
+    for (let i = 0; i < BOOKS_MIGRATIONS.length && (await exists()); i++)
+      await db.undoLastMigration();
+    expect(await exists()).toBe(false);
     await db.runMigrations();
+    expect(await exists()).toBe(true);
   });
 });
