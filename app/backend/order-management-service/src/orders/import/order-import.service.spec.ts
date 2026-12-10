@@ -6,8 +6,8 @@ import { OrderImportService } from './order-import.service';
 const ORG = '0b5f7c1e-7a2d-4d3e-9a51-2f3b4c5d6e7f';
 
 function setup() {
-  const create = jest.fn(async (_org: string, dto: { orderNumber?: string }) => ({
-    order: { id: `id-${dto.orderNumber}` },
+  const create = jest.fn(async (_org: string, dto: { orderNo?: string }) => ({
+    order: { id: `id-${dto.orderNo}` },
     duplicate: false,
   }));
   const service = new OrderImportService({ create } as unknown as OrdersService);
@@ -19,7 +19,7 @@ describe('OrderImportService', () => {
     const { service, create } = setup();
     const summary = await service.importCsv(ORG, ORDER_CSV_TEMPLATE);
     expect(summary).toMatchObject({ totalRows: 3, totalOrders: 2, created: 2, failed: 0 });
-    expect(summary.results.map((r) => [r.orderNumber, r.lines])).toEqual([
+    expect(summary.results.map((r) => [r.orderNo, r.lines])).toEqual([
       ['WEB-1001', [2, 3]],
       ['WEB-1002', [4]],
     ]);
@@ -28,10 +28,19 @@ describe('OrderImportService', () => {
       channel: 'csv',
       channelOrderId: 'WEB-1001',
       paymentMode: 'cod',
-      shippingAmount: 60,
+      shippingChargedPaise: 6000,
       shippingAddress: { pincode: '411001', landmark: 'Near City Mall' },
     });
-    expect((first.lines as unknown[]).length).toBe(2);
+    expect(first.lines).toEqual([
+      expect.objectContaining({
+        sku: 'MUG-1',
+        title: 'Ceramic mug',
+        qty: 2,
+        unitPricePaise: 25000,
+        weightG: 350,
+      }),
+      expect.objectContaining({ sku: 'CAP-1', qty: 1, unitPricePaise: 19900, discountPaise: 2000 }),
+    ]);
   });
 
   it('reports invalid rows per order without creating them', async () => {
@@ -47,8 +56,8 @@ describe('OrderImportService', () => {
     expect(summary.failed).toBe(3);
     expect(summary.results[0].errors).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/paymentMode/),
-        expect.stringMatching(/customerPhone/),
+        expect.stringMatching(/^payment_mode/),
+        expect.stringMatching(/^customer_phone/),
       ]),
     );
     expect(summary.results[1]).toMatchObject({ lines: [3], errors: ['order_number is required'] });

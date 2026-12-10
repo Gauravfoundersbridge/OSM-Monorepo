@@ -10,6 +10,7 @@ import {
   OrderCsvColumn,
   REQUIRED_COLUMNS,
   toCreateOrderPayload,
+  toCsvFieldNames,
 } from './order-csv';
 
 export const MAX_IMPORT_ROWS = 5000;
@@ -18,7 +19,7 @@ export const MAX_IMPORT_ORDERS = 1000;
 export type ImportOutcome = 'created' | 'duplicate' | 'failed';
 
 export interface ImportedOrderResult {
-  orderNumber: string;
+  orderNo: string;
   /** Line numbers in the uploaded file (header is line 1). */
   lines: number[];
   outcome: ImportOutcome;
@@ -78,7 +79,7 @@ export class OrderImportService {
       const orderNumber = record.order_number?.trim() ?? '';
       if (!orderNumber) {
         results.push({
-          orderNumber: '',
+          orderNo: '',
           lines: [row.line],
           outcome: 'failed',
           errors: ['order_number is required'],
@@ -110,26 +111,28 @@ export class OrderImportService {
 
   private async importOne(
     organisationId: string,
-    orderNumber: string,
+    orderNo: string,
     lines: number[],
     records: CsvRecord[],
   ): Promise<ImportedOrderResult> {
     const dto = plainToInstance(CreateOrderDto, toCreateOrderPayload(records));
     const errors = flattenErrors(await validate(dto, { whitelist: true })).map((message) =>
-      message.replace(/^lines\.(\d+)\./, (_, index: string) => `item ${Number(index) + 1}: `),
+      toCsvFieldNames(
+        message.replace(/^lines\.(\d+)\./, (_, index: string) => `item ${Number(index) + 1}: `),
+      ),
     );
-    if (errors.length) return { orderNumber, lines, outcome: 'failed', errors };
+    if (errors.length) return { orderNo, lines, outcome: 'failed', errors };
     try {
       const { order, duplicate } = await this.orders.create(organisationId, dto);
       return {
-        orderNumber,
+        orderNo,
         lines,
         outcome: duplicate ? 'duplicate' : 'created',
         orderId: order.id,
       };
     } catch (error) {
       if (error instanceof HttpException)
-        return { orderNumber, lines, outcome: 'failed', errors: [error.message] };
+        return { orderNo, lines, outcome: 'failed', errors: [error.message] };
       throw error;
     }
   }

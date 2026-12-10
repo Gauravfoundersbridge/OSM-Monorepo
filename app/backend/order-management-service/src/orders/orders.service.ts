@@ -5,22 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { orderMachine, transition } from '@oms/oms-domain';
 import { Brackets, DataSource, Repository } from 'typeorm';
-import { CreateOrderDto } from './dto/create-order.dto';
+import { CancelOrderDto, CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersQuery } from './dto/list-orders.query';
 import { OrderLine } from './entities/order-line.entity';
 import { Order } from './entities/order.entity';
-import { OrderStatus, PaymentMode } from './entities/order.enums';
+import { OrderSource } from './entities/order.enums';
 import { computeOrderTotals } from './order-totals';
-
-/** Statuses from which an order can still be cancelled (before courier pickup). */
-export const CANCELLABLE_STATUSES: readonly OrderStatus[] = [
-  OrderStatus.New,
-  OrderStatus.OnHold,
-  OrderStatus.ReadyToShip,
-  OrderStatus.CourierAssigned,
-  OrderStatus.PickupScheduled,
-];
 
 export interface OrderPage {
   items: Order[];
@@ -36,6 +28,12 @@ export interface CreateOrderResult {
 }
 
 const UNIQUE_VIOLATION = '23505';
+
+const SOURCE_BY_CHANNEL: Record<string, OrderSource> = {
+  csv: 'import',
+  api: 'api',
+  manual: 'manual',
+};
 
 @Injectable()
 export class OrdersService {
@@ -56,25 +54,33 @@ export class OrdersService {
 
     let totals;
     try {
-      totals = computeOrderTotals(dto.lines, dto.shippingAmount, dto.discountAmount);
+      totals = computeOrderTotals(dto.lines, dto);
     } catch (error) {
       throw new BadRequestException((error as Error).message);
     }
 
+    const prepaid = dto.paymentMode === 'prepaid';
     const order = this.orders.create({
       organisationId,
-      orderNumber: dto.orderNumber ?? generateOrderNumber(),
+      orderNo: dto.orderNo ?? generateOrderNo(),
       channel,
       channelOrderId: dto.channelOrderId ?? null,
-      status: OrderStatus.New,
+      channelOrderNo: dto.channelOrderNo ?? null,
+      source: dto.isB2b ? 'b2b' : (SOURCE_BY_CHANNEL[channel] ?? 'channel'),
+      status: 'received',
+      orderDate: dto.orderDate ? new Date(dto.orderDate) : new Date(),
       paymentMode: dto.paymentMode,
+      paymentStatus: prepaid ? 'paid' : 'pending',
       currency: 'INR',
-      subtotalAmount: totals.subtotalAmount,
-      shippingAmount: totals.shippingAmount,
-      discountAmount: totals.discountAmount,
-      taxAmount: totals.taxAmount,
-      totalAmount: totals.totalAmount,
-      codAmount: dto.paymentMode === PaymentMode.Cod ? totals.totalAmount : '0.00',
+      subtotalPaise: totals.subtotalPaise,
+      discountPaise: totals.discountPaise,
+      shippingChargedPaise: totals.shippingChargedPaise,
+      codChargePaise: totals.codChargePaise,
+      giftwrapPaise: totals.giftwrapPaise,
+      taxPaise: totals.taxPaise,
+      totalPaise: totals.totalPaise,
+      paidPaise: prepaid ? totals.totalPaise : 0,
+      codToCollectPaise: dto.paymentMode === 'cod' ? totals.totalPaise : 0,
       customerName: dto.customerName,
       customerPhone: dto.customerPhone.replace(/^\+91/, ''),
       customerEmail: dto.customerEmail ?? null,
@@ -82,20 +88,31 @@ export class OrdersService {
       billingAddress: dto.billingAddress
         ? { ...dto.billingAddress, country: dto.billingAddress.country ?? 'IN' }
         : null,
-      pickupLocationId: dto.pickupLocationId ?? null,
-      orderedAt: dto.orderedAt ? new Date(dto.orderedAt) : new Date(),
-      channelPayload: dto.channelPayload ?? null,
+      shipFromLocationId: dto.shipFromLocationId ?? null,
+      priority: dto.priority ?? false,
+      isGift: dto.isGift ?? false,
+      isB2b: dto.isB2b ?? false,
+      poNumber: dto.poNumber ?? null,
+      poDate: dto.poDate ?? null,
+      paymentTermsDays: dto.paymentTermsDays ?? null,
+      tags: dto.tags ?? [],
+      exceptions: [],
+      customerNote: dto.customerNote ?? null,
       notes: dto.notes ?? null,
+      weightEstimateG: estimateWeight(dto),
+      channelRaw: dto.channelRaw ?? null,
       lines: dto.lines.map((line, index) =>
         Object.assign(new OrderLine(), {
-          lineNumber: index + 1,
+          lineNo: index + 1,
           sku: line.sku,
-          name: line.name,
+          channelSku: line.channelSku ?? null,
+          titleSnapshot: line.title,
           hsnCode: line.hsnCode ?? null,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice.toFixed(2),
+          status: 'open',
+          qtyOrdered: line.qty,
+          unitPricePaise: line.unitPricePaise,
           taxRate: (line.taxRate ?? 0).toFixed(2),
-          weightGrams: line.weightGrams ?? null,
+          weightG: line.weightG ?? null,
           ...totals.lines[index],
         }),
       ),
@@ -106,7 +123,7 @@ export class OrdersService {
       return { order: saved, duplicate: false };
     } catch (error) {
       if ((error as { code?: string }).code === UNIQUE_VIOLATION)
-        throw new ConflictException(`Order ${order.orderNumber} already exists for ${channel}`);
+        throw new ConflictException(`Order ${order.orderNo} already exists for ${channel}`);
       throw error;
     }
   }
@@ -119,14 +136,14 @@ export class OrdersService {
     if (query.paymentMode)
       builder.andWhere('o.payment_mode = :paymentMode', { paymentMode: query.paymentMode });
     if (query.channel) builder.andWhere('o.channel = :channel', { channel: query.channel });
-    if (query.from) builder.andWhere('o.ordered_at >= :from', { from: query.from });
-    if (query.to) builder.andWhere('o.ordered_at <= :to', { to: query.to });
+    if (query.from) builder.andWhere('o.order_date >= :from', { from: query.from });
+    if (query.to) builder.andWhere('o.order_date <= :to', { to: query.to });
     if (query.search) {
       const term = `%${query.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
       builder.andWhere(
         new Brackets((q) =>
           q
-            .where('o.order_number ILIKE :term')
+            .where('o.order_no ILIKE :term')
             .orWhere('o.channel_order_id ILIKE :term')
             .orWhere('o.customer_name ILIKE :term')
             .orWhere('o.customer_phone ILIKE :term'),
@@ -135,7 +152,7 @@ export class OrdersService {
       );
     }
     const [items, total] = await builder
-      .orderBy('o.ordered_at', 'DESC')
+      .orderBy('o.order_date', 'DESC')
       .addOrderBy('o.id', 'DESC')
       .skip((query.page - 1) * query.pageSize)
       .take(query.pageSize)
@@ -161,28 +178,28 @@ export class OrdersService {
         .getRawMany<{ key: string; count: number }>(),
       scoped()
         .select(
-          `COALESCE(SUM(o.total_amount) FILTER (WHERE o.status <> 'cancelled'), 0)::text`,
+          `COALESCE(SUM(o.total_paise) FILTER (WHERE o.status <> 'cancelled'), 0)::text`,
           'booked',
         )
         .addSelect(`COUNT(*) FILTER (WHERE o.status <> 'cancelled')::int`, 'active')
         .addSelect(
-          `COALESCE(SUM(o.cod_amount) FILTER (WHERE o.status NOT IN ('delivered','rto','cancelled')), 0)::text`,
+          `COALESCE(SUM(o.cod_to_collect_paise) FILTER (WHERE o.status IN ('received','pending_confirmation','confirmed','on_hold','allocated','packed','shipped')), 0)::text`,
           'codPending',
         )
         .addSelect(
-          `COUNT(*) FILTER (WHERE (o.ordered_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date)::int`,
+          `COUNT(*) FILTER (WHERE (o.order_date AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date)::int`,
           'today',
         )
         .getRawOne<{ booked: string; active: number; codPending: string; today: number }>(),
       scoped()
-        .select(`to_char((o.ordered_at AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD')`, 'date')
+        .select(`to_char((o.order_date AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD')`, 'date')
         .addSelect('COUNT(*)::int', 'orders')
         .addSelect(
-          `COALESCE(SUM(o.total_amount) FILTER (WHERE o.status <> 'cancelled'), 0)::text`,
+          `COALESCE(SUM(o.total_paise) FILTER (WHERE o.status <> 'cancelled'), 0)::text`,
           'value',
         )
         .andWhere(
-          `o.ordered_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '13 days') AT TIME ZONE 'Asia/Kolkata'`,
+          `o.order_date >= (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '13 days') AT TIME ZONE 'Asia/Kolkata'`,
         )
         .groupBy('1')
         .getRawMany<{ date: string; orders: number; value: string }>(),
@@ -196,15 +213,15 @@ export class OrdersService {
     const daily = lastDaysIst(14).map((date) => ({
       date,
       orders: Number(dailyByDate.get(date)?.orders ?? 0),
-      value: Number(dailyByDate.get(date)?.value ?? 0).toFixed(2),
+      valuePaise: Number(dailyByDate.get(date)?.value ?? 0),
     }));
     return {
       totalOrders,
       byStatus,
       byPaymentMode,
-      bookedValue: booked.toFixed(2),
-      codPendingValue: Number(money?.codPending ?? 0).toFixed(2),
-      averageOrderValue: (active ? booked / active : 0).toFixed(2),
+      bookedPaise: booked,
+      codPendingPaise: Number(money?.codPending ?? 0),
+      averageOrderPaise: active ? Math.round(booked / active) : 0,
       ordersToday: Number(money?.today ?? 0),
       daily,
     };
@@ -214,24 +231,38 @@ export class OrdersService {
     const order = await this.orders.findOne({
       where: { id, organisationId },
       relations: { lines: true },
-      order: { lines: { lineNumber: 'ASC' } },
+      order: { lines: { lineNo: 'ASC' } },
     });
     if (!order) throw new NotFoundException(`Order ${id} not found`);
     return order;
   }
 
-  async cancel(organisationId: string, id: string, reason: string): Promise<Order> {
+  /** Cancels through the order status machine (§4, §10): refused after shipping or while packed. */
+  async cancel(organisationId: string, id: string, dto: CancelOrderDto): Promise<Order> {
     const order = await this.findOne(organisationId, id);
-    if (!CANCELLABLE_STATUSES.includes(order.status))
-      throw new ConflictException(`Order in status ${order.status} cannot be cancelled`);
-    order.status = OrderStatus.Cancelled;
-    order.cancelledAt = new Date();
-    order.cancellationReason = reason;
-    await this.orders.update(
-      { id, organisationId },
-      { status: order.status, cancelledAt: order.cancelledAt, cancellationReason: reason },
+    const result = transition(orderMachine, order.status, 'cancel', {}, dto.reasonCode);
+    if (!result.ok) throw new ConflictException(result.reason);
+    const cancelledAt = new Date();
+    const updated = await this.orders.update(
+      { id, organisationId, version: order.version },
+      {
+        status: result.to,
+        cancelledAt,
+        cancelReasonCode: dto.reasonCode,
+        cancelNote: dto.note ?? null,
+        version: order.version + 1,
+      },
     );
-    return order;
+    if (!updated.affected)
+      throw new ConflictException('The order changed meanwhile; reload and try again.');
+    // Every open line is cancelled with the order.
+    await this.dataSource
+      .createQueryBuilder()
+      .update(OrderLine)
+      .set({ status: 'cancelled', qtyCancelled: () => 'qty_ordered' })
+      .where('order_id = :id', { id })
+      .execute();
+    return this.findOne(organisationId, id);
   }
 }
 
@@ -245,7 +276,13 @@ function lastDaysIst(count: number, now = new Date()): string[] {
   });
 }
 
-function generateOrderNumber(): string {
+/** Sum of line weights, when every line has one (§10 declared weight before packing). */
+function estimateWeight(dto: CreateOrderDto): number | null {
+  if (!dto.lines.every((line) => line.weightG)) return null;
+  return dto.lines.reduce((sum, line) => sum + (line.weightG ?? 0) * line.qty, 0);
+}
+
+function generateOrderNo(): string {
   const random = Math.floor(Math.random() * 36 ** 4)
     .toString(36)
     .padStart(4, '0');
@@ -256,12 +293,12 @@ export interface OrderStats {
   totalOrders: number;
   byStatus: Record<string, number>;
   byPaymentMode: Record<string, number>;
-  /** Value of orders that are not cancelled. */
-  bookedValue: string;
-  /** COD amount on orders not yet delivered, returned or cancelled. */
-  codPendingValue: string;
-  averageOrderValue: string;
+  /** Value of orders that are not cancelled, in paise. */
+  bookedPaise: number;
+  /** COD still to collect on open orders (not delivered, RTO, returned, completed or cancelled). */
+  codPendingPaise: number;
+  averageOrderPaise: number;
   ordersToday: number;
   /** Order counts for the last 14 days (oldest first), by IST calendar day. */
-  daily: { date: string; orders: number; value: string }[];
+  daily: { date: string; orders: number; valuePaise: number }[];
 }

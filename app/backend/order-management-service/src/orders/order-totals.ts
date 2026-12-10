@@ -1,62 +1,80 @@
-import { CreateOrderLineDto } from './dto/create-order.dto';
+/** Order totals in whole paise (Build Spec 1 §9), so sums never drift. */
 
-/** Work in paise (integers) so totals never drift; return rupee strings for numeric columns. */
-const toPaise = (rupees: number | undefined): number => Math.round((rupees ?? 0) * 100);
-const toRupees = (paise: number): string => (paise / 100).toFixed(2);
+export interface LineInput {
+  sku: string;
+  qty: number;
+  unitPricePaise: number;
+  discountPaise?: number;
+  /** Percent, e.g. 18 or 12.5. */
+  taxRate?: number;
+}
 
 export interface LineTotals {
-  discountAmount: string;
-  taxAmount: string;
-  lineTotal: string;
+  discountPaise: number;
+  taxPaise: number;
+  lineTotalPaise: number;
+}
+
+export interface OrderCharges {
+  shippingChargedPaise?: number;
+  codChargePaise?: number;
+  giftwrapPaise?: number;
+  /** Order-level discount on top of line discounts. */
+  discountPaise?: number;
 }
 
 export interface OrderTotals {
   lines: LineTotals[];
-  subtotalAmount: string;
-  discountAmount: string;
-  taxAmount: string;
-  shippingAmount: string;
-  totalAmount: string;
+  subtotalPaise: number;
+  discountPaise: number;
+  taxPaise: number;
+  shippingChargedPaise: number;
+  codChargePaise: number;
+  giftwrapPaise: number;
+  totalPaise: number;
 }
 
 /**
- * subtotal = Σ quantity × unit price
- * line tax = (quantity × unit price − line discount) × tax rate, rounded to the paisa
- * total    = subtotal − (line discounts + order discount) + tax + shipping
+ * subtotal = Σ qty × unit price
+ * line tax = (qty × unit price − line discount) × tax rate, rounded to the paisa
+ * total    = subtotal − (line discounts + order discount) + tax + shipping + COD charge + gift wrap
  */
-export function computeOrderTotals(
-  lines: CreateOrderLineDto[],
-  shippingAmount?: number,
-  orderDiscount?: number,
-): OrderTotals {
+export function computeOrderTotals(lines: LineInput[], charges: OrderCharges = {}): OrderTotals {
   let subtotal = 0;
   let lineDiscounts = 0;
   let tax = 0;
   const lineTotals = lines.map((line) => {
-    const gross = toPaise(line.unitPrice) * line.quantity;
-    const discount = toPaise(line.discountAmount);
+    const gross = line.unitPricePaise * line.qty;
+    const discount = line.discountPaise ?? 0;
     if (discount > gross) throw new RangeError(`discount on ${line.sku} exceeds its value`);
     const taxable = gross - discount;
-    const lineTax = Math.round((taxable * toPaise(line.taxRate)) / 10000);
+    // taxRate has at most 2 decimals: work in hundredths of a percent to stay in integers.
+    const lineTax = Math.round((taxable * Math.round((line.taxRate ?? 0) * 100)) / 10000);
     subtotal += gross;
     lineDiscounts += discount;
     tax += lineTax;
-    return {
-      discountAmount: toRupees(discount),
-      taxAmount: toRupees(lineTax),
-      lineTotal: toRupees(taxable + lineTax),
-    };
+    return { discountPaise: discount, taxPaise: lineTax, lineTotalPaise: taxable + lineTax };
   });
-  const discount = lineDiscounts + toPaise(orderDiscount);
-  const shipping = toPaise(shippingAmount);
-  const total = subtotal - discount + tax + shipping;
+  const discount = lineDiscounts + (charges.discountPaise ?? 0);
+  const shipping = charges.shippingChargedPaise ?? 0;
+  const codCharge = charges.codChargePaise ?? 0;
+  const giftwrap = charges.giftwrapPaise ?? 0;
+  const total = subtotal - discount + tax + shipping + codCharge + giftwrap;
   if (total < 0) throw new RangeError('order discount exceeds the order value');
   return {
     lines: lineTotals,
-    subtotalAmount: toRupees(subtotal),
-    discountAmount: toRupees(discount),
-    taxAmount: toRupees(tax),
-    shippingAmount: toRupees(shipping),
-    totalAmount: toRupees(total),
+    subtotalPaise: subtotal,
+    discountPaise: discount,
+    taxPaise: tax,
+    shippingChargedPaise: shipping,
+    codChargePaise: codCharge,
+    giftwrapPaise: giftwrap,
+    totalPaise: total,
   };
 }
+
+/** "499.00" or 499 (rupees, from a CSV cell) → 49900 paise; NaN when not a number. */
+export const rupeesToPaise = (rupees: number | string): number => {
+  const value = typeof rupees === 'number' ? rupees : Number(rupees);
+  return Number.isFinite(value) ? Math.round(value * 100) : NaN;
+};

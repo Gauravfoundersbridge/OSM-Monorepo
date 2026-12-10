@@ -9,11 +9,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Order } from './order.entity';
+import { LINE_STATUSES, LineStatus, paise } from './order.enums';
 
-const money = { type: 'numeric', precision: 12, scale: 2, default: 0 } as const;
-
+/** One SKU on an order (Build Spec 1 §9 `order_lines`). Status is derived from the quantities. */
 @Entity({ name: 'order_lines' })
-@Index('uq_order_lines_order_line_number', ['orderId', 'lineNumber'], { unique: true })
+@Index('uq_order_lines_order_line_no', ['orderId', 'lineNo'], { unique: true })
 @Index('ix_order_lines_sku', ['sku'])
 export class OrderLine {
   @PrimaryGeneratedColumn('uuid')
@@ -26,42 +26,62 @@ export class OrderLine {
   @JoinColumn({ name: 'order_id', foreignKeyConstraintName: 'fk_order_lines_order' })
   order!: Order;
 
-  @Column({ name: 'line_number', type: 'integer' })
-  lineNumber!: number;
+  @Column({ name: 'line_no', type: 'integer' })
+  lineNo!: number;
 
+  /** Seller SKU code as received; `skuId` links to the SKU master once mapped (P1-09). */
   @Column({ type: 'varchar', length: 64 })
   sku!: string;
 
-  @Column({ type: 'varchar', length: 255 })
-  name!: string;
+  @Column({ name: 'sku_id', type: 'uuid', nullable: true }) skuId!: string | null;
+  @Column({ name: 'channel_sku', type: 'varchar', length: 128, nullable: true })
+  channelSku!: string | null;
+  @Column({ name: 'listing_id', type: 'uuid', nullable: true }) listingId!: string | null;
+
+  @Column({ name: 'title_snapshot', type: 'varchar', length: 255 })
+  titleSnapshot!: string;
 
   @Column({ name: 'hsn_code', type: 'varchar', length: 16, nullable: true })
   hsnCode!: string | null;
 
-  @Column({ type: 'integer' })
-  quantity!: number;
+  @Column({
+    type: 'enum',
+    enum: LINE_STATUSES as unknown as string[],
+    enumName: 'line_status',
+    default: 'open',
+  })
+  status!: LineStatus;
 
-  @Column({ name: 'unit_price', ...money })
-  unitPrice!: string;
+  @Column({ name: 'qty_ordered', type: 'integer' }) qtyOrdered!: number;
+  @Column({ name: 'qty_cancelled', type: 'integer', default: 0 }) qtyCancelled!: number;
+  @Column({ name: 'qty_allocated', type: 'integer', default: 0 }) qtyAllocated!: number;
+  @Column({ name: 'qty_packed', type: 'integer', default: 0 }) qtyPacked!: number;
+  @Column({ name: 'qty_shipped', type: 'integer', default: 0 }) qtyShipped!: number;
+  @Column({ name: 'qty_delivered', type: 'integer', default: 0 }) qtyDelivered!: number;
+  @Column({ name: 'qty_returned', type: 'integer', default: 0 }) qtyReturned!: number;
 
-  @Column({ name: 'discount_amount', ...money })
-  discountAmount!: string;
-
+  @Column({ name: 'unit_price_paise', ...paise }) unitPricePaise!: number;
+  @Column({ name: 'discount_paise', ...paise }) discountPaise!: number;
   @Column({ name: 'tax_rate', type: 'numeric', precision: 5, scale: 2, default: 0 })
   taxRate!: string;
+  /** Total tax on the line; the CGST/SGST/IGST split is filled at invoicing (P9-04). */
+  @Column({ name: 'tax_paise', ...paise }) taxPaise!: number;
+  @Column({ name: 'cgst_paise', ...paise }) cgstPaise!: number;
+  @Column({ name: 'sgst_paise', ...paise }) sgstPaise!: number;
+  @Column({ name: 'igst_paise', ...paise }) igstPaise!: number;
+  @Column({ name: 'cess_paise', ...paise }) cessPaise!: number;
+  @Column({ name: 'line_total_paise', ...paise }) lineTotalPaise!: number;
 
-  @Column({ name: 'tax_amount', ...money })
-  taxAmount!: string;
+  @Column({ name: 'weight_g', type: 'integer', nullable: true }) weightG!: number | null;
 
-  @Column({ name: 'line_total', ...money })
-  lineTotal!: string;
+  @Column({ name: 'bundle_parent_line_id', type: 'uuid', nullable: true })
+  bundleParentLineId!: string | null;
+  @Column({ name: 'reservation_id', type: 'uuid', nullable: true })
+  reservationId!: string | null;
+  @Column({ name: 'shipment_id', type: 'uuid', nullable: true }) shipmentId!: string | null;
+  @Column({ name: 'batch_no', type: 'varchar', length: 64, nullable: true })
+  batchNo!: string | null;
 
-  @Column({ name: 'weight_grams', type: 'integer', nullable: true })
-  weightGrams!: number | null;
-
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
-  createdAt!: Date;
-
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
-  updatedAt!: Date;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }

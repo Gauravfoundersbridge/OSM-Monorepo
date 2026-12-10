@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
-  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -10,14 +9,14 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { OrderStatus, PaymentMode } from '../entities/order.enums';
+import { ORDER_STATUSES, OrderStatus, PAYMENT_MODES, PaymentMode } from '../entities/order.enums';
 import { ORDER_CHANNELS, OrderChannel } from './create-order.dto';
 
 export class ListOrdersQuery {
-  @IsOptional() @IsEnum(OrderStatus) status?: OrderStatus;
-  @IsOptional() @IsEnum(PaymentMode) paymentMode?: PaymentMode;
+  @IsOptional() @IsIn(ORDER_STATUSES) status?: OrderStatus;
+  @IsOptional() @IsIn(PAYMENT_MODES) paymentMode?: PaymentMode;
   @IsOptional() @IsIn(ORDER_CHANNELS) channel?: OrderChannel;
-  /** Matches order number, channel order id, customer name or phone. */
+  /** Matches order no, channel order id, customer name or phone. */
   @IsOptional() @IsString() @MaxLength(100) search?: string;
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;

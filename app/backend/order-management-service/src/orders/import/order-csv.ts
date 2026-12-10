@@ -65,16 +65,21 @@ const number = (value: string | undefined): number | string | undefined => {
   return Number.isFinite(parsed) ? parsed : trimmed;
 };
 
-/** Builds the create-order payload (before validation) from the rows of one order. */
+/** A rupee cell → paise; non-numeric text is kept so validation reports it. */
+const paiseCell = (value: string | undefined): number | string | undefined => {
+  const parsed = number(value);
+  return typeof parsed === 'number' ? Math.round(parsed * 100) : parsed;
+};
+
+/** Builds the create-order payload (before validation) from the rows of one order. Amounts in the CSV are rupees. */
 export function toCreateOrderPayload(records: CsvRecord[]): Record<string, unknown> {
   const first = records[0];
-  const orderDate = optional(first.order_date);
   return {
-    orderNumber: optional(first.order_number),
+    orderNo: optional(first.order_number),
     channel: 'csv',
     // Re-uploading the same file returns the existing order instead of failing.
     channelOrderId: optional(first.channel_order_id) ?? optional(first.order_number),
-    orderedAt: orderDate,
+    orderDate: optional(first.order_date),
     paymentMode: optional(first.payment_mode)?.toLowerCase(),
     customerName: optional(first.customer_name),
     customerPhone: optional(first.customer_phone)?.replace(/[\s-]/g, ''),
@@ -87,18 +92,42 @@ export function toCreateOrderPayload(records: CsvRecord[]): Record<string, unkno
       state: optional(first.state),
       pincode: optional(first.pincode),
     },
-    shippingAmount: number(first.shipping_amount),
-    discountAmount: number(first.order_discount),
+    shippingChargedPaise: paiseCell(first.shipping_amount),
+    discountPaise: paiseCell(first.order_discount),
     notes: optional(first.notes),
     lines: records.map((record) => ({
       sku: optional(record.sku),
-      name: optional(record.item_name),
+      title: optional(record.item_name),
       hsnCode: optional(record.hsn_code),
-      quantity: number(record.quantity),
-      unitPrice: number(record.unit_price),
-      discountAmount: number(record.line_discount),
+      qty: number(record.quantity),
+      unitPricePaise: paiseCell(record.unit_price),
+      discountPaise: paiseCell(record.line_discount),
       taxRate: number(record.tax_rate),
-      weightGrams: number(record.weight_grams),
+      weightG: number(record.weight_grams),
     })),
   };
 }
+
+/** API field → CSV column, so import errors name the column the user typed in. */
+export const CSV_FIELD_NAMES: [RegExp, string][] = [
+  [/^item (\d+): discountPaise/, 'item $1: line_discount'],
+  [/^item (\d+): unitPricePaise/, 'item $1: unit_price'],
+  [/^item (\d+): qty/, 'item $1: quantity'],
+  [/^item (\d+): title/, 'item $1: item_name'],
+  [/^item (\d+): weightG/, 'item $1: weight_grams'],
+  [/^item (\d+): taxRate/, 'item $1: tax_rate'],
+  [/^item (\d+): hsnCode/, 'item $1: hsn_code'],
+  [/^shippingChargedPaise/, 'shipping_amount'],
+  [/^discountPaise/, 'order_discount'],
+  [/^orderNo/, 'order_number'],
+  [/^orderDate/, 'order_date'],
+  [/^paymentMode/, 'payment_mode'],
+  [/^customerName/, 'customer_name'],
+  [/^customerPhone/, 'customer_phone'],
+  [/^customerEmail/, 'customer_email'],
+  [/^shippingAddress\.line1/, 'address_line1'],
+  [/^shippingAddress\.(\w+)/, '$1'],
+];
+
+export const toCsvFieldNames = (message: string): string =>
+  CSV_FIELD_NAMES.reduce((text, [pattern, name]) => text.replace(pattern, name), message);

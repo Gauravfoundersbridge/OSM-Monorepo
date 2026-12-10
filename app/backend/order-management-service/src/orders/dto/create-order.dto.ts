@@ -3,9 +3,9 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEmail,
-  IsEnum,
   IsIn,
   IsInt,
   IsNumber,
@@ -25,7 +25,11 @@ import { PaymentMode } from '../entities/order.enums';
 export const ORDER_CHANNELS = ['manual', 'api', 'csv'] as const;
 export type OrderChannel = (typeof ORDER_CHANNELS)[number];
 
-const money = { maxDecimalPlaces: 2 };
+/** Modes a new order can be created with; `partial` arrives only from channels. */
+export const CREATE_PAYMENT_MODES: readonly PaymentMode[] = ['cod', 'prepaid', 'credit'];
+
+/** Money is whole paise (₹1 = 100), Build Spec 1 §9. Max ₹1 crore per field. */
+const PAISE_MAX = 1_000_000_000;
 
 export class AddressDto {
   @IsString() @Length(1, 255) line1!: string;
@@ -40,34 +44,52 @@ export class AddressDto {
 
 export class CreateOrderLineDto {
   @IsString() @Length(1, 64) sku!: string;
-  @IsString() @Length(1, 255) name!: string;
+  @IsString() @Length(1, 255) title!: string;
+  @IsOptional() @IsString() @MaxLength(128) channelSku?: string;
   @IsOptional() @IsString() @MaxLength(16) hsnCode?: string;
-  @IsInt() @Min(1) @Max(100000) quantity!: number;
-  @IsNumber(money) @Min(0) unitPrice!: number;
-  @IsOptional() @IsNumber(money) @Min(0) discountAmount?: number;
-  @IsOptional() @IsNumber(money) @Min(0) @Max(100) taxRate?: number;
-  @IsOptional() @IsInt() @Min(1) weightGrams?: number;
+  @IsInt() @Min(1) @Max(100000) qty!: number;
+  @IsInt() @Min(0) @Max(PAISE_MAX) unitPricePaise!: number;
+  @IsOptional() @IsInt() @Min(0) @Max(PAISE_MAX) discountPaise?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) taxRate?: number;
+  @IsOptional() @IsInt() @Min(1) weightG?: number;
 }
 
 export class CreateOrderDto {
   /** Generated when left out (manual orders). */
-  @IsOptional() @IsString() @Length(1, 64) orderNumber?: string;
+  @IsOptional() @IsString() @Length(1, 64) orderNo?: string;
   @IsOptional() @IsIn(ORDER_CHANNELS) channel?: OrderChannel;
   @IsOptional() @IsString() @Length(1, 128) channelOrderId?: string;
-  @IsEnum(PaymentMode) paymentMode!: PaymentMode;
-  @IsOptional() @IsNumber(money) @Min(0) shippingAmount?: number;
+  @IsOptional() @IsString() @Length(1, 128) channelOrderNo?: string;
+  @IsIn(CREATE_PAYMENT_MODES) paymentMode!: PaymentMode;
+  @IsOptional() @IsInt() @Min(0) @Max(PAISE_MAX) shippingChargedPaise?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(PAISE_MAX) codChargePaise?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(PAISE_MAX) giftwrapPaise?: number;
   /** Order-level discount on top of line discounts. */
-  @IsOptional() @IsNumber(money) @Min(0) discountAmount?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(PAISE_MAX) discountPaise?: number;
   @IsString() @Length(1, 255) customerName!: string;
   @Matches(/^(\+91)?[6-9][0-9]{9}$/, { message: 'customerPhone must be a 10-digit Indian mobile' })
   customerPhone!: string;
   @IsOptional() @IsEmail() customerEmail?: string;
   @ValidateNested() @Type(() => AddressDto) shippingAddress!: AddressDto;
   @IsOptional() @ValidateNested() @Type(() => AddressDto) billingAddress?: AddressDto;
-  @IsOptional() @IsUUID() pickupLocationId?: string;
-  @IsOptional() @IsDateString() orderedAt?: string;
+  @IsOptional() @IsUUID() shipFromLocationId?: string;
+  @IsOptional() @IsDateString() orderDate?: string;
+  @IsOptional() @IsBoolean() priority?: boolean;
+  @IsOptional() @IsBoolean() isGift?: boolean;
+  @IsOptional() @IsBoolean() isB2b?: boolean;
+  @IsOptional() @IsString() @MaxLength(64) poNumber?: string;
+  @IsOptional() @IsDateString() poDate?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermsDays?: number;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Length(1, 40, { each: true })
+  tags?: string[];
+  @IsOptional() @IsString() @MaxLength(2000) customerNote?: string;
+  /** Internal note (moves to order notes in P1-08). */
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
-  @IsOptional() @IsObject() channelPayload?: Record<string, unknown>;
+  @IsOptional() @IsObject() channelRaw?: Record<string, unknown>;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(200)
@@ -76,6 +98,20 @@ export class CreateOrderDto {
   lines!: CreateOrderLineDto[];
 }
 
+/** Cancellation reason catalogue (§8.8 Cancellation); `note` adds free text. */
+export const CANCEL_REASONS = [
+  'customer_request',
+  'duplicate',
+  'address_unserviceable',
+  'payment_failed',
+  'out_of_stock',
+  'fraud_suspected',
+  'channel_cancelled',
+  'other',
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
 export class CancelOrderDto {
-  @IsString() @Length(1, 500) reason!: string;
+  @IsIn(CANCEL_REASONS) reasonCode!: CancelReason;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
 }

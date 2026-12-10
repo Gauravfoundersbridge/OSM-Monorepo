@@ -130,6 +130,6 @@ export class OrdersController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CancelOrderDto,
   ): Promise<Order> {
-    return this.ordersService.cancel(organisationId, id, dto.reason);
+    return this.ordersService.cancel(organisationId, id, dto);
   }
 }
