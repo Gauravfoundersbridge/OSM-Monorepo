@@ -13,6 +13,14 @@ import { InvoiceDetailPage } from './invoices/pages/InvoiceDetailPage';
 import { InvoiceFormPage } from './invoices/pages/InvoiceFormPage';
 import { InvoicesPage } from './invoices/pages/InvoicesPage';
 import { ExceptionsPage } from './pages/ExceptionsPage';
+import {
+  RecurringInvoiceDetailPage,
+  RecurringInvoiceFormPage,
+  RecurringInvoicesPage,
+} from './salesdocs/pages/RecurringInvoicePages';
+import { SalesDocDetailPage } from './salesdocs/pages/SalesDocDetailPage';
+import { SalesDocFormPage } from './salesdocs/pages/SalesDocFormPage';
+import { SalesDocsPage } from './salesdocs/pages/SalesDocsPage';
 import { CreditNoteDetailPage } from './receivables/pages/CreditNoteDetailPage';
 import { CreditNoteFormPage } from './receivables/pages/CreditNoteFormPage';
 import { CreditNotesPage } from './receivables/pages/CreditNotesPage';
@@ -53,7 +61,11 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
       heading: 'Sales',
       links: [
         { to: '/accounting/customers', label: 'Customers' },
+        { to: '/accounting/estimates', label: 'Estimates' },
+        { to: '/accounting/sales-orders', label: 'Sales Orders' },
+        { to: '/accounting/delivery-challans', label: 'Delivery Challans' },
         { to: '/accounting/invoices', label: 'Invoices' },
+        { to: '/accounting/recurring-invoices', label: 'Recurring Invoices' },
         { to: '/accounting/payments-received', label: 'Payments Received' },
         { to: '/accounting/credit-notes', label: 'Credit Notes' },
       ],
@@ -185,6 +197,55 @@ export function AccountingSection(): JSX.Element {
             <Route path="invoices/new" element={<InvoiceFormPage />} />
             <Route path="invoices/:id" element={<InvoiceDetailPage />} />
             <Route path="invoices/:id/edit" element={<InvoiceFormPage />} />
+            <Route path="estimates" element={<SalesDocsPage key="estimate" kind="estimate" />} />
+            <Route
+              path="estimates/new"
+              element={<SalesDocFormPage key="estimate" kind="estimate" />}
+            />
+            <Route
+              path="estimates/:id"
+              element={<SalesDocDetailPage key="estimate" kind="estimate" />}
+            />
+            <Route
+              path="estimates/:id/edit"
+              element={<SalesDocFormPage key="estimate" kind="estimate" />}
+            />
+            <Route
+              path="sales-orders"
+              element={<SalesDocsPage key="sales_order" kind="sales_order" />}
+            />
+            <Route
+              path="sales-orders/new"
+              element={<SalesDocFormPage key="sales_order" kind="sales_order" />}
+            />
+            <Route
+              path="sales-orders/:id"
+              element={<SalesDocDetailPage key="sales_order" kind="sales_order" />}
+            />
+            <Route
+              path="sales-orders/:id/edit"
+              element={<SalesDocFormPage key="sales_order" kind="sales_order" />}
+            />
+            <Route
+              path="delivery-challans"
+              element={<SalesDocsPage key="challan" kind="challan" />}
+            />
+            <Route
+              path="delivery-challans/new"
+              element={<SalesDocFormPage key="challan" kind="challan" />}
+            />
+            <Route
+              path="delivery-challans/:id"
+              element={<SalesDocDetailPage key="challan" kind="challan" />}
+            />
+            <Route
+              path="delivery-challans/:id/edit"
+              element={<SalesDocFormPage key="challan" kind="challan" />}
+            />
+            <Route path="recurring-invoices" element={<RecurringInvoicesPage />} />
+            <Route path="recurring-invoices/new" element={<RecurringInvoiceFormPage />} />
+            <Route path="recurring-invoices/:id" element={<RecurringInvoiceDetailPage />} />
+            <Route path="recurring-invoices/:id/edit" element={<RecurringInvoiceFormPage />} />
             <Route path="payments-received" element={<PaymentsPage />} />
             <Route path="payments-received/new" element={<PaymentFormPage />} />
             <Route path="payments-received/:id" element={<PaymentDetailPage />} />

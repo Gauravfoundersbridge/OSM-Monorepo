@@ -11,7 +11,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                   |
 | B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)         |
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | BE merged (PR #9); screens done, not committed |
-| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3c merged; B3d backend built              |
+| B3    | Sales documents (five parts, ADR-B011)                                            | B3a–B3c merged; B3d BE merged, screens built   |
 | B4    | Purchases                                                                         | —                                              |
 | B5    | Banking                                                                           | —                                              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                              |
@@ -20,15 +20,15 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`f4eefa1`) has B0–B2, B3a, B3b and B3c (PRs #11–#16).
-- B3d backend built on **`satyam-books-b3d-be`** (from `f4eefa1`), **uncommitted**: estimates, sales orders, delivery challans (one `sales_documents` table, conversions to invoices, part invoicing) and recurring invoices (daily scheduler at 00:45). Details are in `12-b3d-sales-documents.md`.
+- `satyam-feat` (`fb54eb0`) has B0–B2, B3a–B3c and the B3d backend (PRs #11–#17).
+- B3d screens built on **`satyam-books-b3d-fe`** (from `fb54eb0`), **uncommitted**: Sales → Estimates, Sales Orders, Delivery Challans (one list/form/view for the three, a convert dialog for part invoicing) and Recurring Invoices (list, form, view with pause/resume/stop/run now). Invoices show "Made from"; converted drafts keep their order-line links when edited. Details are in `13-b3d-screens.md`. With these, B3d is complete.
 
 ## Next steps (in order)
 
-1. On Windows: stop the service, then `npm run build -w accounting-service` and `npm run migration:run -w accounting-service` (adds `BooksSalesDocuments`). Start the service and run `docs\accounting\try-sales-documents.ps1`.
-2. Commit on `satyam-books-b3d-be` (`feat(accounting-service): B3d estimates, sales orders, delivery challans, recurring invoices`), push, and open a PR into `satyam-feat`.
-3. B3d screens on `satyam-books-b3d-fe`.
-4. Waiting on the CA: the earlier list, plus questions 19–24 (`10-…` and `12-…`).
+1. On Windows: `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, then open http://localhost:3000/accounting → Sales → Estimates / Sales Orders / Delivery Challans / Recurring Invoices.
+2. Commit on `satyam-books-b3d-fe` (`feat(platform-web): accounting B3d estimates, sales orders, challans, recurring invoice screens`), push, and open a PR into `satyam-feat`.
+3. B3e (statements, reminders, PDFs, sending, import/export). First approve the libraries: pdfmake, ExcelJS, papaparse.
+4. Waiting on the CA: the earlier list, plus questions 19–24.
 
 ## Open questions
 
@@ -43,6 +43,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
 
 ## Session log
+
+### 2026-12-10 (evening, 4)
+
+- B3d backend merged (PR #17); `try-sales-documents.ps1` now picks (or creates) a company with a GSTIN and stops on the first error.
+- B3d screens on `satyam-books-b3d-fe` (`13-b3d-screens.md`).
+- Verified: 78 web tests, full repo checks, and the browser run against the real service (estimate → order → part invoices → edited draft; challan; recurring run now).
 
 ### 2026-12-10 (evening, 3)
 

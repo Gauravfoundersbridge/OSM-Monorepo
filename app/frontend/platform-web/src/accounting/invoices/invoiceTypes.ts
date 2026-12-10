@@ -29,6 +29,8 @@ export interface InvoiceLine {
   cessPaise: number;
   amountPaise: number;
   accountId: string;
+  /** The sales order or challan line it invoices (B3d). */
+  sourceLineId?: string | null;
 }
 
 export interface Invoice {
@@ -68,6 +70,10 @@ export interface Invoice {
   customerNotes: string | null;
   terms: string | null;
   source: string;
+  /** Estimate, sales order or challan it was made from (B3d). */
+  sourceDocumentId?: string | null;
+  /** Recurring invoice schedule that made it (B3d). */
+  recurringProfileId?: string | null;
   clonedFromId: string | null;
   journalId: string | null;
   postedAt: string | null;
@@ -104,6 +110,7 @@ export interface InvoiceLineInput {
   discountPaise?: number;
   taxCode?: string;
   accountId?: string;
+  sourceLineId?: string;
 }
 
 export interface InvoiceInput {

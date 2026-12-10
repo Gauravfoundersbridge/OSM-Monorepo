@@ -35,6 +35,8 @@ export interface InvoiceRow {
   discount: string;
   taxCode: string;
   accountId: string;
+  /** Sales order or challan line this row invoices (kept when a converted draft is edited). */
+  sourceLineId?: string;
 }
 
 export interface InvoiceFormState {
@@ -119,6 +121,7 @@ export function rowsFromLines(lines: InvoiceLine[]): InvoiceRow[] {
     discount: l.discountPaise ? paiseToInput(l.discountPaise) : '',
     taxCode: l.taxCode,
     accountId: l.accountId,
+    sourceLineId: l.sourceLineId ?? undefined,
   }));
 }
 
@@ -239,6 +242,7 @@ export function salesLinesInput(
       discountPaise: discount || undefined,
       taxCode: r.taxCode,
       accountId: r.accountId || undefined,
+      sourceLineId: r.sourceLineId || undefined,
     })),
     overallPaise: overall ?? 0,
     preview,

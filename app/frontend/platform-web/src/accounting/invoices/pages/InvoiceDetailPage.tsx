@@ -254,6 +254,26 @@ export function InvoiceDetailPage(): JSX.Element {
               <dd>{inv.referenceNo ?? '—'}</dd>
               <dt>Terms</dt>
               <dd>{inv.paymentTermsDays ? `Net ${inv.paymentTermsDays}` : 'Due on receipt'}</dd>
+              {inv.sourceDocumentId && SOURCE_PATHS[inv.source] && (
+                <>
+                  <dt>Made from</dt>
+                  <dd>
+                    <Link to={`${SOURCE_PATHS[inv.source]![0]}/${inv.sourceDocumentId}`}>
+                      {SOURCE_PATHS[inv.source]![1]}
+                    </Link>
+                  </dd>
+                </>
+              )}
+              {inv.recurringProfileId && (
+                <>
+                  <dt>Made by</dt>
+                  <dd>
+                    <Link to={`/accounting/recurring-invoices/${inv.recurringProfileId}`}>
+                      Recurring invoice
+                    </Link>
+                  </dd>
+                </>
+              )}
               {inv.journalId && (
                 <>
                   <dt>Journal</dt>
@@ -515,3 +535,10 @@ function VoidModal({
     </Modal>
   );
 }
+
+/** Where an invoice made from another document links to (B3d). */
+const SOURCE_PATHS: Record<string, [string, string] | undefined> = {
+  estimate: ['/accounting/estimates', 'Estimate'],
+  sales_order: ['/accounting/sales-orders', 'Sales order'],
+  challan: ['/accounting/delivery-challans', 'Delivery challan'],
+};
