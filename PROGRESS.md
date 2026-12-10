@@ -94,10 +94,16 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - Checks: backend 25 tests + lint + build; oms-domain 209 tests; web 29 tests + `tsc -b` + lint; live smoke test (create ₹872.64 COD order → cancel → second cancel refused).
 - Next: P1-03 status history + outbox (every transition writes history and an event in one transaction), then P1-06 `/v1` + list helper with status-tab counts.
 
+### 2026-12-10 — Phase 1 built (Gaurav)
+
+- 9 Dec work committed locally in 5 commits. Then all remaining Phase 1 tasks (P1-03 … P1-19) built and verified: history + outbox, event dispatcher to Bull queues, `/v1` prefix, list helper with status-tab counts and cursor paging, confirm/hold/release/cancel/complete + bulk, notes/tags/timeline, order edits with version check, exceptions queue, master data (locations, SKUs, 169 pincodes), customers with hashed/masked PII, import v2 (mapping, preview, background job, errors file), 16 sub-module list endpoints, web orders list v2 / order record v2 / create v2 / import wizard / exceptions / customers.
+- **API change:** every order-management route is now under `/v1` (`/health` unchanged). Tell Nisha/Satyam.
+- 7 new migrations (`1765370000000` … `1765370600000`) verified up → down → up. Seeds: `seed:master`, `backfill:customers`, `seed:lifecycle`. Tenant leak check: `check:tenant-leak` (0 leaks).
+- Checks: backend 201 tests, oms-domain 209, web 42; typecheck, lint, prettier clean. Details and open gaps: `docs/order-management/TRACKER.md` "Phase 1 notes", `GAURAV_PROGRESS.md`.
+
 ### Next session — start here
 
-1. Start: datastores (`brew services start postgresql@18 redis` if stopped), then `npm run start:dev -w order-management-service` + `npm run dev -w platform-web` (or `npm run dev`). Web http://localhost:3000.
-2. Commit the 9 Dec work on `gaurav-feat` (not committed yet), backend and frontend as separate PRs into `development`.
-3. Phase 1 next: P1-03 status history + outbox → P1-06 `/v1` + list helper with status-tab counts → P1-07 confirm/hold/release + bulk. Tracker: `docs/order-management/TRACKER.md`.
-4. Tell Nisha/Satyam about the order API change (paise fields, `orderNo`, cancel `{ reasonCode, note }`).
-5. Open: Excel library approval; Spec 0; courier sandbox accounts; WhatsApp BSP + SES; Shopify dev store; Amazon SP-API app.
+1. Start: `brew services start postgresql@18 redis`, then `npm run start:dev -w order-management-service` + `npm run dev -w platform-web`. Web http://localhost:3000. New DB? run `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle` (all `-w order-management-service`).
+2. Phase 1 is committed locally on `gaurav-feat`, not pushed (client demo hold). Push / PR decision pending.
+3. Next: Phase 2 — couriers, rate cards, serviceability (§8.4–8.6). Tracker: `docs/order-management/TRACKER.md`.
+4. Decisions needed: xlsx library approval; India Post pincode master source; production `CUSTOMER_HASH_PEPPER`.

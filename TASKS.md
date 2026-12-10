@@ -14,7 +14,7 @@ Roadmap order is defined in `CLAUDE.md` (steps 1–6). Tick items as they merge 
 Scope to confirm with client before building; customisations come in step 2.
 
 - [x] Write module spec: entities, statuses, flows (reference: Clickpost) — `docs/order-management/` (awaiting client sign-off)
-- [ ] Order intake: create/import orders (manual, CSV, API), order + line items persistence (tables + migration done, G-P4)
+- [x] Order intake: create/import orders (manual, CSV, API), order + line items persistence — Phase 1 (10 Dec, local)
 - [ ] Courier partners: courier master, serviceability by pincode, credentials per courier
 - [ ] Courier allocation rules engine (cost, SLA, zone, priority)
 - [ ] Shipment creation: AWB, labels, manifests, pickup scheduling

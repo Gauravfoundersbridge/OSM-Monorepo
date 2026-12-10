@@ -2,7 +2,32 @@
 
 Personal work log for Gaurav Shukla. Task IDs match the live tracker (https://claude.ai/artifact/4YnzG8Fbf2KzbbWazCCLb8). Team-wide status stays in `PROGRESS.md`.
 
-Last updated: 2026-12-09 (Phase 1 started) · **Status: Phase 1 in progress — work is local and not committed yet** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
+Last updated: 2026-12-10 (Phase 1 push) · **Status: Phase 1 built (19/19) and committed locally, not pushed; next Phase 2** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
+
+## ClickPost parity — core modules vs. what we have (checked 10 Dec 2026)
+
+Source: spec §1 parity checklist (Build Spec 1 p.1–3) + ClickPost's public product (courier integrations, allocation, tracking, NDR, returns, COD, analytics). Legend: ✅ built · 🔨 building today · 🖥️ screen only (sample rows, no backend) · ⬜ not started.
+
+| #   | ClickPost core module                                       | Spec §        | Our phase  | Status today                                                                                                            |
+| --- | ----------------------------------------------------------- | ------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1   | Order intake: one list, manual / CSV / API orders           | §5, §9        | P1         | ✅ create, list, cancel, CSV import, stats · ✅ status tabs + counts, bulk actions, saved views, import v2 with mapping |
+| 2   | Order status machine + timeline + audit                     | §4, §9, §12   | P1         | ✅ 12-state machine, history + outbox (P1-03) · ✅ timeline, notes, tags, holds, edits, event dispatcher                |
+| 3   | Master data: pickup locations, SKUs, pincodes, customers    | §7.5, §9, §13 | P1         | ✅ locations, SKUs, pincode master (169 seeded), customers with masked PII                                              |
+| 4   | Courier integrations (Delhivery, Bluedart, Xpressbees…)     | §8.4, §13     | P2, P3, P8 | 🖥️ couriers screen · ⬜ connectors                                                                                      |
+| 5   | Rate cards + rate calculator                                | §8.5          | P2         | 🖥️ screen · ⬜ backend                                                                                                  |
+| 6   | Serviceability by pincode / payment mode / weight           | §8.6          | P2         | 🖥️ screen · ⬜ backend (pincode master arrives in P1-09)                                                                |
+| 7   | Courier allocation rules engine (cost, SLA, performance)    | §6.1, §8.7    | P5         | 🖥️ screen · ⬜ backend                                                                                                  |
+| 8   | Shipment creation: AWB, label, pickup, manifest             | §6.2–6.4      | P3         | 🖥️ screens · ⬜ backend (shipment status machine with ClickPost codes ✅ in `@oms/oms-domain`)                          |
+| 9   | Unified tracking + branded tracking page + notifications    | §6.5          | P4         | 🖥️ screen · ⬜ backend                                                                                                  |
+| 10  | NDR management (17 ClickPost buckets, WhatsApp, re-attempt) | §7.1          | P6         | 🖥️ screen · ⬜ backend                                                                                                  |
+| 11  | Returns + reverse pickup + QC + refunds                     | §7.2, §7.4    | P7         | 🖥️ screens · ⬜ backend (return status machine ✅)                                                                      |
+| 12  | RTO handling                                                | §7.3          | P7         | 🖥️ screen · ⬜ backend                                                                                                  |
+| 13  | COD visibility per AWB, courier invoice data                | §1, §6.6      | P9         | ⬜                                                                                                                      |
+| 14  | SLA tracking (processing, pickup, delivery, NDR response)   | §10           | P5         | ⬜ (SLA columns exist on orders since P1-05)                                                                            |
+| 15  | Analytics: courier performance, ops dashboard, reports      | §7.6, §15     | P10        | ✅ basic orders dashboard · ⬜ courier performance, reports                                                             |
+| 16  | Channels (Shopify, Amazon, Flipkart…) + inventory sync      | §8.1–8.3, §13 | P10        | 🖥️ screens · ⬜ connectors                                                                                              |
+
+**Coverage today (end of 10 Dec):** 3 of 16 modules have working backend + screens (order intake, status spine, master data/customers); 11 are screens with sample data only; analytics has the basic dashboard. Phase 1 is the base the remaining 11 build on: tables, status machines, events, list helper.
 
 > **9 Dec update:** the M0–M13 milestones below were replaced by a **10-phase plan** that covers the whole spec (P1–P8 = ClickPost replica, P9–P10 = rest). Live phase/task tracker: `docs/order-management/TRACKER.md` · sheet https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU · phase plan doc https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL. Sections 0–7 stay as background.
 
@@ -242,12 +267,33 @@ G-P4 verified: build, typecheck, lint, unit tests pass; migration runs, reverts 
 
 Not committed yet (about 50 files). Suggested commits: startup fix · oms-domain + design note · backend migration · web changes.
 
-### Start here tomorrow (10 Dec)
+### Phase 1 — 10 Dec (all 19 tasks built)
 
-1. Start the datastores, then the app: `brew services start postgresql@18 redis` (if they were stopped), `npm run start:dev -w order-management-service` and `npm run dev -w platform-web` (or `npm run dev` for everything). Open http://localhost:3000.
-2. Decide and make the commits above (backend and frontend in separate PRs into `development`).
-3. Continue Phase 1: **P1-03** status history + outbox (history row + event in the same transaction), then **P1-06** `/v1` prefix + list helper with status-tab counts, then P1-07 confirm/hold/release + bulk.
-4. Still open: Excel parsing library approval (P1-11, P2-05); Spec 0 document; Delhivery sandbox; WhatsApp BSP + SES; Shopify dev store; Amazon SP-API app.
+| Task     | What                                                                                                  | Where                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| P1-03    | Status change + history row + outbox event in one transaction                                         | `src/orders/status/order-status.ts`, migration `1765366400000`            |
+| P1-04    | Event envelope, outbox dispatcher → Bull queues per consumer, retries, dead letter                    | `@oms/shared-types` `events.ts`, `src/outbox/`, migration `1765370300000` |
+| P1-06    | `/v1` prefix, list helper (cursor, sort, status-tab facets), trigram search                           | `src/common/list/`, migration `1765370000000`                             |
+| P1-07    | Confirm / hold / release / cancel / complete + bulk (≤ 1,000), holds table                            | `orders.controller.ts`, `src/orders/holds/`, migration `1765370100000`    |
+| P1-08    | Notes, tags, merged timeline                                                                          | `src/orders/record/`, migration `1765370200000`                           |
+| P1-09    | Locations, SKUs, pincode master (169 seeded)                                                          | `src/master-data/`, migration `1765370400000`, `npm run seed:master`      |
+| P1-10    | Customers with hashed + masked phone/email, linked on order create                                    | `src/customers/`, migration `1765370500000`                               |
+| P1-11    | Import v2: column mapping (Shopify/Amazon/Unicommerce), preview, job, errors file                     | `src/orders/import/`, migration `1765370600000`                           |
+| P1-13–15 | Orders list v2, order record v2 (9 tabs, action bar), create v2, import wizard, exceptions, customers | `platform-web/src/orders/`                                                |
+| P1-16    | Tenant leak check (20 endpoints, 0 leaks), status combination tests                                   | `npm run check:tenant-leak -w order-management-service`                   |
+| P1-17    | 16 sub-module folders with list endpoints                                                             | `src/shipments/`, `src/ndr/`, … `src/oms-modules.module.ts`               |
+| P1-19    | Edit header / lines / shipping address with version check; exceptions queue                           | `src/orders/record/`                                                      |
+
+Demo data: `npm run seed:lifecycle -w order-management-service` moves demo orders through confirm / hold / cancel / notes / exceptions via the real API (now 32 received, 26 confirmed, 14 on hold, 20 cancelled, 7 exceptions).
+Found and fixed during live testing: Shopify "Payment Method = Shopify Payments" was rejected by import v2; now read as prepaid.
+Open items and spec gaps: see "Phase 1 notes" in `docs/order-management/TRACKER.md`.
+
+### Start here next session
+
+1. Start: `brew services start postgresql@18 redis`, `npm run start:dev -w order-management-service`, `npm run dev -w platform-web`. Web http://localhost:3000.
+2. Phase 1 committed locally on `gaurav-feat` (not pushed — push only after client demo decision). Review, then PRs into `development` (backend and frontend separate).
+3. Start **Phase 2**: couriers, rate cards, serviceability (§8.4–8.6).
+4. Decisions needed: xlsx library (import + rate cards), pincode master source (~19k rows), production `CUSTOMER_HASH_PEPPER`.
 
 ## Tested (2026-12-06)
 
