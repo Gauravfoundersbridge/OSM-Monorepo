@@ -18,6 +18,13 @@ import { RecurringPage } from './pages/RecurringPage';
 import { SetupPage } from './pages/SetupPage';
 import { TemplatesPage } from './pages/TemplatesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
+import { GstRegistrationsPage } from './tax/pages/GstRegistrationsPage';
+import { TaxCalculatorPage } from './tax/pages/TaxCalculatorPage';
+import { TaxRatesPage } from './tax/pages/TaxRatesPage';
+import { TdsCertificatesPage } from './tax/pages/TdsCertificatesPage';
+import { TdsRegisterPage } from './tax/pages/TdsRegisterPage';
+import { TdsSettingsPage } from './tax/pages/TdsSettingsPage';
+import { TdsThresholdsPage } from './tax/pages/TdsThresholdsPage';
 import './accounting.css';
 
 const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; end?: boolean }> }> =
@@ -32,6 +39,23 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
         { to: '/accounting/accounts', label: 'Chart of Accounts' },
         { to: '/accounting/periods', label: 'Periods and Locks' },
         { to: '/accounting/exceptions', label: 'Posting Exceptions' },
+      ],
+    },
+    {
+      heading: 'Tax',
+      links: [
+        { to: '/accounting/tax/calculator', label: 'Tax Calculator' },
+        { to: '/accounting/tax/tds', label: 'TDS Register', end: true },
+        { to: '/accounting/tax/tds/thresholds', label: 'TDS Limits by Vendor' },
+        { to: '/accounting/tax/tds/certificates', label: 'TDS Certificates' },
+      ],
+    },
+    {
+      heading: 'Tax settings',
+      links: [
+        { to: '/accounting/tax/gst', label: 'GST Registrations' },
+        { to: '/accounting/tax/rates', label: 'Taxes' },
+        { to: '/accounting/tax/tds/settings', label: 'TDS Settings' },
       ],
     },
     {
@@ -136,6 +160,13 @@ export function AccountingSection(): JSX.Element {
             <Route path="exceptions" element={<ExceptionsPage />} />
             <Route path="reports/trial-balance" element={<TrialBalancePage />} />
             <Route path="reports/general-ledger" element={<GeneralLedgerPage />} />
+            <Route path="tax/calculator" element={<TaxCalculatorPage />} />
+            <Route path="tax/gst" element={<GstRegistrationsPage />} />
+            <Route path="tax/rates" element={<TaxRatesPage />} />
+            <Route path="tax/tds" element={<TdsRegisterPage />} />
+            <Route path="tax/tds/thresholds" element={<TdsThresholdsPage />} />
+            <Route path="tax/tds/certificates" element={<TdsCertificatesPage />} />
+            <Route path="tax/tds/settings" element={<TdsSettingsPage />} />
           </Routes>
         </main>
       </div>

@@ -46,9 +46,9 @@ Database and migrations:
 ```powershell
 copy infra\docker\.env.example infra\docker\.env      # set POSTGRES_PASSWORD
 docker compose -f infra/docker/docker-compose.yml up -d oms-postgres
-$env:POSTGRES_PASSWORD="<same password>"
+copy app\backend\accounting-service\.env.example app\backend\accounting-service\.env   # same POSTGRES_PASSWORD, AUTH_DISABLED=true
+npm run build -w accounting-service
 npm run migration:run -w accounting-service            # also migration:show / migration:revert
-copy app\backend\accounting-service\.env.example app\backend\accounting-service\.env   # set POSTGRES_PASSWORD, AUTH_DISABLED=true
 npm run start:dev -w accounting-service                # http://localhost:3006/books/entities
 ```
 
@@ -79,7 +79,14 @@ npm run start:dev -w accounting-service     # API on http://localhost:3006 (AUTH
 npm run dev -w platform-web                 # http://localhost:3000/accounting
 ```
 
-The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen list: `03-b1-screens.md`.
+The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen lists: `03-b1-screens.md` (ledger), `05-b2-screens.md` (tax: left menu → Tax, Tax settings). The tax calculator needs a GST registration first (Tax settings → GST Registrations).
+
+## Decisions by the lead (Satyam)
+
+- 10 Dec: migrations read `app/backend/accounting-service/.env` (Node's built-in `process.loadEnvFile`, no new package); shell variables still override.
+- 10 Dec: GSP (ClearTax / Masters India / IRIS) decided when B6 starts; mock until then.
+- Libraries for B3 (PDF, Excel, CSV): see `PROGRESS.md` open questions.
+- The client is the CA: all tax-rule and business questions go to them (`04-b2-tax.md`).
 
 ## Branches
 
@@ -93,7 +100,7 @@ The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend
 - `migration:run` reads env vars from the shell, not from `.env` (same as OMS).
 
 - `Cannot find module ...dist\main` on `start:dev`: stale TypeScript build cache. Fixed 2026-12-09 by keeping the build cache inside `dist` (`tsconfig.build.json` → `tsBuildInfoFile`), so `deleteOutDir` clears both. Other services still have the old setting.
-- `password authentication failed for user "oms"`: `infra/docker/.env`, the service `.env` and `$env:POSTGRES_PASSWORD` must all hold the same password, and Postgres only takes the password when its volume is first created — after changing it run `docker compose -f infra/docker/docker-compose.yml down -v` and `up -d` again (wipes local data).
+- `password authentication failed for user "oms"`: `infra/docker/.env` and the service `.env` must hold the same password (migrations read the service `.env` since 10 Dec; a `$env:POSTGRES_PASSWORD` set in the window still wins, so close old windows that set a different one), and Postgres only takes the password when its volume is first created — after changing it run `docker compose -f infra/docker/docker-compose.yml down -v` and `up -d` again (wipes local data).
 
 ## Prompt to restart a session
 
