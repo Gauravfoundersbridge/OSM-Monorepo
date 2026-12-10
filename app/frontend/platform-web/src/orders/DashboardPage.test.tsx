@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -9,6 +9,7 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   getOrderStats: vi.fn(),
   listOrders: vi.fn(),
+  listOrderExceptions: vi.fn(),
 }));
 
 describe('DashboardPage', () => {
@@ -46,8 +47,14 @@ describe('DashboardPage', () => {
         } as never,
       ],
       total: 1,
-      page: 1,
-      pageSize: 6,
+      nextCursor: null,
+      facets: { status: { received: 2, cancelled: 1 } },
+    });
+    vi.mocked(api.listOrderExceptions).mockResolvedValue({
+      items: [],
+      total: 4,
+      nextCursor: null,
+      facets: { exception: { unmapped_sku: 3, invalid_address: 1 } },
     });
     render(
       <MemoryRouter>
@@ -58,7 +65,21 @@ describe('DashboardPage', () => {
     expect(screen.getByText('₹900.00')).toBeInTheDocument();
     expect(screen.getByText('Pune, Maharashtra')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Orders per day/ })).toBeInTheDocument();
-    expect(screen.getByText('Cancelled')).toBeInTheDocument();
+    expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0);
+    // Status strip: each count links to the filtered list.
+    const strip = screen.getByRole('navigation', { name: 'Orders by status' });
+    expect(within(strip).getByRole('link', { name: /Received\s*2/ })).toHaveAttribute(
+      'href',
+      '/orders/all?tab=received',
+    );
+    // Exceptions card links to the exceptions list.
+    const card = screen.getByRole('region', { name: 'Exceptions' });
+    expect(await within(card).findByText('4')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Unmapped SKU' })).toHaveAttribute(
+      'href',
+      '/orders/exceptions?exception=unmapped_sku',
+    );
+    expect(screen.queryByText(/Sample data/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'ORD-1' })).toHaveAttribute('href', '/orders/o-1');
   });
 });

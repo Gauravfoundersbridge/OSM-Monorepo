@@ -30,6 +30,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/orders/all', label: 'All orders', icon: ListIcon, end: false },
       { to: '/orders/new', label: 'Create order', icon: PlusIcon, end: true },
       { to: '/orders/import', label: 'Bulk import', icon: UploadIcon, end: true },
+      { to: '/orders/exceptions', label: 'Exceptions', icon: AlertIcon, end: true },
     ],
   },
   {
@@ -88,6 +89,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/orders\/all/, 'All orders'],
   [/^\/orders\/new/, 'Create order'],
   [/^\/orders\/import/, 'Bulk import'],
+  [/^\/orders\/exceptions/, 'Exceptions'],
   ...SCREENS.map((s): [RegExp, string] => [new RegExp(`^/orders/${s.path}/?$`), s.title]),
   [/^\/orders\/[^/]+/, 'Order details'],
   [/^\/system-health/, 'System health'],

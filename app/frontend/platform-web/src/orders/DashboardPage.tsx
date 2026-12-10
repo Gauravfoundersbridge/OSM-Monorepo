@@ -3,10 +3,19 @@ import { Link } from 'react-router-dom';
 import { ErrorList } from '../components/ErrorList';
 import { StatusBadge } from '../components/StatusBadge';
 import { ListIcon, PlusIcon, UploadIcon } from '../layout/icons';
-import { errorMessages, getOrderStats, listOrders } from './api';
+import { errorMessages, getOrderStats, listOrderExceptions, listOrders } from './api';
 import { DailyMetric, DailyOrdersChart, HorizontalBars } from './charts';
 import { formatInr, formatPaise } from './totals';
-import { Order, OrderStats, OrderStatus, STATUS_LABELS } from './types';
+import { sampleDataEnabled, sampleOrderList, sampleStats } from './sampleOrders';
+import { SampleBanner } from './shared';
+import {
+  EXCEPTION_LABELS,
+  ORDER_TABS,
+  Order,
+  OrderStats,
+  OrderStatus,
+  STATUS_LABELS,
+} from './types';
 
 /** Spec order lifecycle (§4), in pipeline order. */
 const PIPELINE: OrderStatus[] = [
@@ -45,14 +54,40 @@ export function DashboardPage(): JSX.Element {
   const [recent, setRecent] = useState<Order[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [metric, setMetric] = useState<DailyMetric>('orders');
+  const [facets, setFacets] = useState<Record<string, number>>({});
+  const [exceptions, setExceptions] = useState<{
+    total: number;
+    byCode: Record<string, number>;
+  } | null>(null);
+  const [sample, setSample] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getOrderStats(), listOrders({ pageSize: 8 })])
-      .then(([s, page]) => {
+    const fromSample = () => {
+      const page = sampleOrderList({ limit: 8 });
+      return [sampleStats(), page, true] as const;
+    };
+    Promise.all([getOrderStats(), listOrders({ limit: 8 })])
+      .then(([s, page]) =>
+        s.totalOrders === 0 && sampleDataEnabled() ? fromSample() : ([s, page, false] as const),
+      )
+      .catch((error: unknown) => {
+        if (sampleDataEnabled()) return fromSample();
+        throw error;
+      })
+      .then(([s, page, isSample]) => {
         if (!active) return;
         setStats(s);
         setRecent(page.items);
+        setFacets(page.facets.status ?? (s.byStatus as Record<string, number>));
+        setSample(isSample);
+        const exceptionPage = isSample
+          ? Promise.resolve(sampleOrderList({ limit: 1 }, true))
+          : listOrderExceptions({ limit: 1 });
+        return exceptionPage.then(
+          (e) => active && setExceptions({ total: e.total, byCode: e.facets.exception ?? {} }),
+          () => undefined,
+        );
       })
       .catch((error: unknown) => active && setErrors(errorMessages(error)));
     return () => {
@@ -91,7 +126,17 @@ export function DashboardPage(): JSX.Element {
         </div>
       </div>
 
+      {sample && <SampleBanner />}
       {errors.length > 0 && <ErrorList errors={errors} />}
+
+      <nav className="card status-strip" aria-label="Orders by status">
+        {ORDER_TABS.filter((t) => t.key && t.key !== 'exceptions').map((t) => (
+          <Link key={t.key} to={`/orders/all?tab=${t.key}`}>
+            <span>{t.label}</span>
+            <b>{(facets[t.key] ?? 0).toLocaleString('en-IN')}</b>
+          </Link>
+        ))}
+      </nav>
 
       <section className="kpis" aria-label="Key figures">
         <Kpi
@@ -211,7 +256,7 @@ export function DashboardPage(): JSX.Element {
             <div className="card-head">
               <h2>Order status</h2>
               <Link to="/orders/all" className="card-sub">
-                Filter list
+                Open list
               </Link>
             </div>
             {stats && stats.totalOrders > 0 ? (
@@ -286,6 +331,27 @@ export function DashboardPage(): JSX.Element {
               </table>
             </div>
           )}
+        </section>
+
+        <section className="card" aria-label="Exceptions">
+          <div className="card-head">
+            <h2>Exceptions</h2>
+            <Link to="/orders/exceptions" className="card-sub">
+              Open list →
+            </Link>
+          </div>
+          <Link to="/orders/exceptions" className="exception-total">
+            <b>{exceptions ? exceptions.total.toLocaleString('en-IN') : '—'}</b>
+            <span className="faint">orders need attention</span>
+          </Link>
+          <ul className="exception-list">
+            {Object.keys(EXCEPTION_LABELS).map((code) => (
+              <li key={code}>
+                <Link to={`/orders/exceptions?exception=${code}`}>{EXCEPTION_LABELS[code]}</Link>
+                <span>{exceptions?.byCode[code] ?? 0}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="card">

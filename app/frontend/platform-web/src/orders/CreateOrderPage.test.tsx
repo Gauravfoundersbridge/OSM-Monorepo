@@ -16,6 +16,12 @@ vi.mock('./api', async (importOriginal) => ({
     calls.push(input);
     return respond();
   },
+  listLocations: () => Promise.resolve([]),
+  searchSkus: () => Promise.resolve([]),
+  lookupPincode: (pincode: string) =>
+    pincode === '411001'
+      ? Promise.resolve({ pincode, city: 'Pune', state: 'Maharashtra' })
+      : Promise.reject(new Error('not found')),
 }));
 
 function renderPage() {
@@ -106,6 +112,39 @@ describe('CreateOrderPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Mobile must be a 10-digit');
     expect(screen.getByRole('status')).toHaveTextContent('Please fix 1 problem');
     expect(calls).toEqual([]);
+  });
+
+  it('fills city and state from the pincode', async () => {
+    renderPage();
+    type('Pincode', '411001');
+    expect(await screen.findByText('Pune, Maharashtra')).toBeInTheDocument();
+    expect(screen.getByLabelText('City')).toHaveValue('Pune');
+    expect(screen.getByLabelText('State')).toHaveValue('Maharashtra');
+  });
+
+  it('sends B2B purchase order fields and requires the PO number', async () => {
+    renderPage();
+    fillForm();
+    fireEvent.click(screen.getByLabelText('B2B order'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create order' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the PO number');
+    type('PO number', 'PO-77');
+    type('Payment terms (days)', '30');
+    fireEvent.change(screen.getByLabelText('Payment mode'), { target: { value: 'credit' } });
+    fireEvent.click(screen.getByLabelText('Priority order'));
+    type('Tags (comma separated)', 'VIP, Wholesale');
+    fireEvent.click(screen.getByRole('button', { name: 'Create order' }));
+    await screen.findByText('detail page');
+    expect(calls[0]).toEqual(
+      expect.objectContaining({
+        isB2b: true,
+        poNumber: 'PO-77',
+        paymentTermsDays: 30,
+        paymentMode: 'credit',
+        priority: true,
+        tags: ['VIP', 'Wholesale'],
+      }),
+    );
   });
 
   it('adds and removes item rows', () => {

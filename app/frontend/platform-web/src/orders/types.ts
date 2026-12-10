@@ -86,11 +86,25 @@ export interface CreateOrderInput {
   paymentMode: PaymentMode;
   shippingAmount?: number;
   discountAmount?: number;
+  /** Rupees in the form; sent as paise. */
+  codChargeAmount?: number;
+  giftwrapAmount?: number;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
   shippingAddress: Address;
+  billingAddress?: Address;
   notes?: string;
+  customerNote?: string;
+  priority?: boolean;
+  isGift?: boolean;
+  isB2b?: boolean;
+  poNumber?: string;
+  poDate?: string;
+  paymentTermsDays?: number;
+  shipFromLocationId?: string;
+  promiseDate?: string;
+  tags?: string[];
   lines: OrderLineInput[];
 }
 
@@ -149,13 +163,183 @@ export interface Order {
   notes: string | null;
   version: number;
   lines?: OrderLine[];
+  /** Fields below arrive with the Phase 1 order model; optional so older payloads still render. */
+  channelOrderNo?: string | null;
+  billingAddress?: Address | null;
+  shipFromLocationId?: string | null;
+  poNumber?: string | null;
+  poDate?: string | null;
+  paymentTermsDays?: number | null;
+  promiseDate?: string | null;
+  shipBy?: string | null;
+  riskScore?: number | null;
+  riskBand?: string | null;
+  holdReasonCode?: string | null;
+  customerNote?: string | null;
+  expectedMarginPaise?: number | null;
+  weightEstimateG?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
+  /** Number of lines when the list does not embed them. */
+  lineCount?: number;
+  /** Set on rows made up by the sample-data fallback (never sent by the API). */
+  sample?: boolean;
 }
 
-export interface OrderPage {
-  items: Order[];
+/** Shared list shape (contract: every list endpoint). */
+export interface ListResponse<T> {
+  items: T[];
+  nextCursor: string | null;
   total: number;
-  page: number;
-  pageSize: number;
+  facets: { status?: Record<string, number>; exception?: Record<string, number> };
+  /** Legacy page mode only. */
+  page?: number;
+  pageSize?: number;
+  /** True when the rows are the made-up sample fallback. */
+  sample?: boolean;
+}
+
+export type OrderPage = ListResponse<Order>;
+
+/** One entry of the order action bar, from the status machine (`availableActions`). */
+export interface OrderAction {
+  action: string;
+  label: string;
+  enabled: boolean;
+  reason?: string;
+}
+
+export interface ActiveHold {
+  reasonCode: string;
+  note: string | null;
+  placedAt: string;
+}
+
+export interface OrderDetail extends Order {
+  actions?: OrderAction[];
+  activeHold?: ActiveHold | null;
+}
+
+export interface Reason {
+  code: string;
+  label: string;
+}
+
+export interface Reasons {
+  cancel: Reason[];
+  hold: Reason[];
+}
+
+export type BulkAction = 'confirm' | 'hold' | 'release' | 'cancel';
+
+export interface BulkItemResult {
+  id: string;
+  ok: boolean;
+  status?: OrderStatus;
+  error?: string;
+}
+
+export interface BulkResult {
+  results: BulkItemResult[];
+  succeeded: number;
+  failed: number;
+}
+
+export type TimelineKind = 'status' | 'line_status' | 'note' | 'event' | 'edit';
+
+export interface TimelineItem {
+  at: string;
+  kind: TimelineKind;
+  title: string;
+  detail?: string;
+  by?: string | null;
+  source?: string | null;
+}
+
+export interface OrderNote {
+  id: string;
+  body: string;
+  pinned: boolean;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface Location {
+  id: string;
+  code?: string;
+  name: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  isDefault?: boolean;
+}
+
+export interface Sku {
+  id: string;
+  sku: string;
+  title: string;
+  hsnCode?: string | null;
+  mrpPaise?: number | null;
+  pricePaise?: number | null;
+  taxRate?: number | string | null;
+  weightG?: number | null;
+}
+
+export interface PincodeInfo {
+  pincode: string;
+  city: string;
+  district?: string;
+  state: string;
+  zone?: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  city?: string | null;
+  state?: string | null;
+  orderCount?: number;
+  lifetimeValuePaise?: number;
+  firstOrderAt?: string | null;
+  lastOrderAt?: string | null;
+  tags?: string[];
+  sample?: boolean;
+}
+
+export interface ImportPreviewError {
+  row: number;
+  field: string;
+  message: string;
+}
+
+export interface ImportPreview {
+  jobId?: string;
+  previewId?: string;
+  columns: string[];
+  suggestedMapping: Record<string, string>;
+  sampleRows: Record<string, string>[] | string[][];
+  rowCount: number;
+  errors: ImportPreviewError[];
+}
+
+export type ImportJobStatus = 'queued' | 'running' | 'done' | 'failed';
+
+export interface ImportJob {
+  jobId?: string;
+  status: ImportJobStatus;
+  total: number;
+  created: number;
+  duplicates: number;
+  failed: number;
+  errorsFileUrl?: string;
+}
+
+export interface ImportMapping {
+  id?: string;
+  name: string;
+  mapping: Record<string, string>;
 }
 
 export interface OrderStats {
@@ -187,3 +371,37 @@ export interface ImportSummary {
   failed: number;
   results: ImportedOrderResult[];
 }
+
+/** Exception flags on an order (§5.1 Exceptions tab). */
+export const EXCEPTION_LABELS: Record<string, string> = {
+  unmapped_sku: 'Unmapped SKU',
+  invalid_address: 'Invalid address',
+  failed_label: 'Failed label',
+  sync_error: 'Sync error',
+};
+
+export const SOURCE_LABELS: Record<string, string> = {
+  channel: 'Channel',
+  manual: 'Manual',
+  b2b: 'B2B',
+  import: 'Import',
+  api: 'API',
+};
+
+/** Status tabs are system views (§5.1); Returned and Completed added so no status is hidden. */
+export const ORDER_TABS: { key: string; label: string }[] = [
+  { key: '', label: 'All' },
+  { key: 'received', label: 'Received' },
+  { key: 'pending_confirmation', label: 'Pending confirmation' },
+  { key: 'on_hold', label: 'On hold' },
+  { key: 'confirmed', label: 'Ready to allocate' },
+  { key: 'allocated', label: 'At warehouse' },
+  { key: 'packed', label: 'Packed' },
+  { key: 'shipped', label: 'Shipped' },
+  { key: 'delivered', label: 'Delivered' },
+  { key: 'cancelled', label: 'Cancelled' },
+  { key: 'rto', label: 'RTO' },
+  { key: 'returned', label: 'Returned' },
+  { key: 'completed', label: 'Completed' },
+  { key: 'exceptions', label: 'Exceptions' },
+];

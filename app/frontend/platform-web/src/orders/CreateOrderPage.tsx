@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { createOrder, errorMessages } from './api';
+import { createOrder, errorMessages, listLocations, lookupPincode, searchSkus } from './api';
+import { SAMPLE_LOCATIONS, SAMPLE_SKUS, sampleDataEnabled, samplePincode } from './sampleOrders';
 import { ErrorList } from '../components/ErrorList';
 import { formatInr, previewTotals } from './totals';
-import { CreateOrderInput, OrderLineInput, PaymentMode } from './types';
+import { CreateOrderInput, Location, OrderLineInput, PaymentMode, Sku } from './types';
 import {
   friendlyServerMessage,
   normalizePhone,
@@ -62,6 +63,21 @@ export function CreateOrderPage(): JSX.Element {
   const [shipping, setShipping] = useState('');
   const [discount, setDiscount] = useState('');
   const [notes, setNotes] = useState('');
+  const [customerNote, setCustomerNote] = useState('');
+  const [isB2b, setIsB2b] = useState(false);
+  const [po, setPo] = useState({ number: '', date: '', termsDays: '' });
+  const [priority, setPriority] = useState(false);
+  const [isGift, setIsGift] = useState(false);
+  const [giftwrap, setGiftwrap] = useState('');
+  const [codCharge, setCodCharge] = useState('');
+  const [tags, setTags] = useState('');
+  const [shipFrom, setShipFrom] = useState('');
+  const [promiseDate, setPromiseDate] = useState('');
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [skuOptions, setSkuOptions] = useState<Sku[]>([]);
+  const [skuQuery, setSkuQuery] = useState('');
+  const [pincodeHint, setPincodeHint] = useState('');
+  const autoFilled = useRef({ city: '', state: '' });
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -72,10 +88,101 @@ export function CreateOrderPage(): JSX.Element {
     if (errors.length) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [errors]);
 
+  // Ship-from choices (GET /v1/locations); the default location is preselected.
+  useEffect(() => {
+    let active = true;
+    listLocations()
+      .then((items) => (items.length || !sampleDataEnabled() ? items : SAMPLE_LOCATIONS))
+      .catch(() => (sampleDataEnabled() ? SAMPLE_LOCATIONS : []))
+      .then((items) => {
+        if (!active) return;
+        setLocations(items);
+        const preferred = items.find((l) => l.isDefault);
+        if (preferred && !preferred.id.startsWith('sample-')) setShipFrom(preferred.id);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // SKU lookup (GET /v1/skus?search=) as the user types in any SKU box.
+  useEffect(() => {
+    const query = skuQuery.trim();
+    if (query.length < 2) return;
+    let active = true;
+    const local = () =>
+      sampleDataEnabled()
+        ? SAMPLE_SKUS.filter((s) => s.sku.toLowerCase().includes(query.toLowerCase()))
+        : [];
+    const timer = setTimeout(() => {
+      searchSkus(query)
+        .then((items) => (items.length ? items : local()))
+        .catch(local)
+        .then((items) => active && setSkuOptions(items));
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [skuQuery]);
+
+  // Pincode lookup (GET /v1/pincodes/:pincode) fills city and state unless the user typed them.
+  useEffect(() => {
+    const pin = normalizePincode(address.pincode);
+    if (!/^[1-9]\d{5}$/.test(pin)) {
+      setPincodeHint('');
+      return;
+    }
+    let active = true;
+    lookupPincode(pin)
+      .catch(() => {
+        const hit = sampleDataEnabled() ? samplePincode(pin) : null;
+        if (!hit) throw new Error('not found');
+        return hit;
+      })
+      .then((info) => {
+        if (!active) return;
+        setAddress((current) => {
+          const next = { ...current };
+          if (!current.city || current.city === autoFilled.current.city) next.city = info.city;
+          if (!current.state || current.state === autoFilled.current.state) next.state = info.state;
+          autoFilled.current = { city: info.city, state: info.state };
+          return next;
+        });
+        setPincodeHint(`${info.city}, ${info.state}${info.zone ? ` · zone ${info.zone}` : ''}`);
+      })
+      .catch(() => active && setPincodeHint('Pincode not found. Enter city and state yourself.'));
+    return () => {
+      active = false;
+    };
+  }, [address.pincode]);
+
+  function onSkuChange(key: number, value: string) {
+    setSkuQuery(value);
+    const match = skuOptions.find((s) => s.sku === value);
+    setLines((current) =>
+      current.map((line) => {
+        if (line.key !== key) return line;
+        if (!match) return { ...line, sku: value };
+        const price = match.pricePaise ?? match.mrpPaise;
+        return {
+          ...line,
+          sku: value,
+          name: line.name || match.title,
+          unitPrice: line.unitPrice || (price != null ? (price / 100).toFixed(2) : ''),
+          taxRate: match.taxRate != null ? String(Number(match.taxRate)) : line.taxRate,
+        };
+      }),
+    );
+  }
+
   const totals = useMemo(
     () => previewTotals(lines.map(toLineInput), num(shipping), num(discount)),
     [lines, shipping, discount],
   );
+  const codExtra = paymentMode === 'cod' ? (num(codCharge) ?? 0) : 0;
+  const giftExtra = isGift ? (num(giftwrap) ?? 0) : 0;
+  const grandTotal = Math.round((totals.total + codExtra + giftExtra) * 100) / 100;
 
   const updateLine = (key: number, field: keyof LineDraft, value: string) =>
     setLines((current) =>
@@ -99,10 +206,29 @@ export function CreateOrderPage(): JSX.Element {
       },
       shippingAmount: num(shipping),
       discountAmount: num(discount),
+      codChargeAmount: paymentMode === 'cod' ? num(codCharge) : undefined,
+      giftwrapAmount: isGift ? num(giftwrap) : undefined,
       notes: notes.trim() || undefined,
+      customerNote: customerNote.trim() || undefined,
+      priority: priority || undefined,
+      isGift: isGift || undefined,
+      isB2b: isB2b || undefined,
+      poNumber: isB2b ? po.number.trim() || undefined : undefined,
+      poDate: isB2b ? po.date || undefined : undefined,
+      paymentTermsDays: isB2b ? num(po.termsDays) : undefined,
+      shipFromLocationId: shipFrom || undefined,
+      promiseDate: promiseDate || undefined,
+      tags: tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
       lines: lines.map(toLineInput),
     };
+    if (!input.tags?.length) delete input.tags;
     const problems = validateOrder(input);
+    if (paymentMode === 'credit' && !isB2b)
+      problems.push('Credit is available for B2B orders only.');
+    if (isB2b && !po.number.trim()) problems.push('Enter the PO number for a B2B order.');
     if (problems.length) {
       setErrors(problems);
       return;
@@ -130,6 +256,111 @@ export function CreateOrderPage(): JSX.Element {
       </div>
       <div ref={errorRef}>{errors.length > 0 && <ErrorList errors={errors} />}</div>
       <form onSubmit={submit}>
+        <section className="card">
+          <h2>Order details</h2>
+          <div className="grid">
+            <label>
+              Channel
+              <select
+                value="manual"
+                disabled
+                title="Phone and POS channels arrive with channel connections (Phase 10)"
+              >
+                <option value="manual">Manual</option>
+              </select>
+            </label>
+            <label>
+              Ship-from location
+              <select value={shipFrom} onChange={(e) => setShipFrom(e.target.value)}>
+                <option value="">Default location</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id} disabled={l.id.startsWith('sample-')}>
+                    {l.name}
+                    {l.id.startsWith('sample-') ? ' (sample)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Promise date
+              <input
+                type="date"
+                value={promiseDate}
+                onChange={(e) => setPromiseDate(e.target.value)}
+              />
+            </label>
+            <label>
+              Tags (comma separated)
+              <input
+                value={tags}
+                placeholder="VIP, Festive"
+                onChange={(e) => setTags(e.target.value)}
+              />
+            </label>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={priority}
+                onChange={(e) => setPriority(e.target.checked)}
+              />
+              Priority order
+            </label>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={isGift}
+                onChange={(e) => setIsGift(e.target.checked)}
+              />
+              Gift order
+            </label>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={isB2b}
+                onChange={(e) => {
+                  setIsB2b(e.target.checked);
+                  if (!e.target.checked && paymentMode === 'credit') setPaymentMode('prepaid');
+                }}
+              />
+              B2B order
+            </label>
+          </div>
+          {isB2b && (
+            <div className="grid row-gap" aria-label="B2B details">
+              <label>
+                PO number
+                <input
+                  value={po.number}
+                  maxLength={64}
+                  onChange={(e) => setPo({ ...po, number: e.target.value })}
+                />
+              </label>
+              <label>
+                PO date
+                <input
+                  type="date"
+                  value={po.date}
+                  onChange={(e) => setPo({ ...po, date: e.target.value })}
+                />
+              </label>
+              <label>
+                Payment terms (days)
+                <input
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={po.termsDays}
+                  onChange={(e) => setPo({ ...po, termsDays: e.target.value })}
+                />
+              </label>
+              <p className="faint">
+                GST details, price lists, credit limit check and delivery schedule arrive with B2B
+                settings (Phase 9).
+              </p>
+            </div>
+          )}
+        </section>
+
         <section className="card">
           <h2>Customer</h2>
           <div className="grid">
@@ -206,6 +437,11 @@ export function CreateOrderPage(): JSX.Element {
                 onChange={(e) => setAddress({ ...address, pincode: e.target.value })}
               />
             </label>
+            {pincodeHint && (
+              <p className="faint pincode-hint" role="note">
+                {pincodeHint}
+              </p>
+            )}
           </div>
         </section>
 
@@ -232,8 +468,9 @@ export function CreateOrderPage(): JSX.Element {
                       <input
                         aria-label={`SKU ${index + 1}`}
                         required
+                        list="sku-options"
                         value={line.sku}
-                        onChange={(e) => updateLine(line.key, 'sku', e.target.value)}
+                        onChange={(e) => onSkuChange(line.key, e.target.value)}
                       />
                     </td>
                     <td>
@@ -306,6 +543,13 @@ export function CreateOrderPage(): JSX.Element {
               </tbody>
             </table>
           </div>
+          <datalist id="sku-options">
+            {skuOptions.map((s) => (
+              <option key={s.id} value={s.sku}>
+                {s.title}
+              </option>
+            ))}
+          </datalist>
           <p>
             <button type="button" onClick={() => setLines((current) => [...current, emptyLine()])}>
               Add item
@@ -324,8 +568,33 @@ export function CreateOrderPage(): JSX.Element {
               >
                 <option value="prepaid">Prepaid</option>
                 <option value="cod">Cash on delivery</option>
+                {isB2b && <option value="credit">Credit (B2B)</option>}
               </select>
             </label>
+            {paymentMode === 'cod' && (
+              <label>
+                COD charge (₹)
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={codCharge}
+                  onChange={(e) => setCodCharge(e.target.value)}
+                />
+              </label>
+            )}
+            {isGift && (
+              <label>
+                Gift wrap (₹)
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={giftwrap}
+                  onChange={(e) => setGiftwrap(e.target.value)}
+                />
+              </label>
+            )}
             <label>
               Shipping charge (₹)
               <input
@@ -347,8 +616,16 @@ export function CreateOrderPage(): JSX.Element {
               />
             </label>
             <label>
-              Notes
+              Internal note
               <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </label>
+            <label>
+              Customer note
+              <textarea
+                rows={2}
+                value={customerNote}
+                onChange={(e) => setCustomerNote(e.target.value)}
+              />
             </label>
           </div>
           <div className="totals" aria-label="Order totals">
@@ -368,14 +645,26 @@ export function CreateOrderPage(): JSX.Element {
               <span>Shipping</span>
               <span>{formatInr(totals.shipping)}</span>
             </div>
+            {codExtra > 0 && (
+              <div>
+                <span>COD charge</span>
+                <span>{formatInr(codExtra)}</span>
+              </div>
+            )}
+            {giftExtra > 0 && (
+              <div>
+                <span>Gift wrap</span>
+                <span>{formatInr(giftExtra)}</span>
+              </div>
+            )}
             <div className="grand">
               <span>Total</span>
-              <span data-testid="grand-total">{formatInr(totals.total)}</span>
+              <span data-testid="grand-total">{formatInr(grandTotal)}</span>
             </div>
             {paymentMode === 'cod' && (
               <div className="muted">
                 <span>Collect on delivery</span>
-                <span>{formatInr(totals.total)}</span>
+                <span>{formatInr(grandTotal)}</span>
               </div>
             )}
           </div>
