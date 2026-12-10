@@ -369,7 +369,12 @@ suite('Books PDFs, statements, sending, reminders, import/export (PostgreSQL)', 
       .expect(200);
     expect(preview.body).toMatchObject({ total: 3, valid: 1, invalid: 2, created: 0 });
     expect(preview.body.rows[1].row).toBe(3);
-    expect(preview.body.rows[1].problems.join(' ')).toMatch(/GST treatment.*amount in rupees/);
+    // Each problem once, named by its CSV column.
+    expect(preview.body.rows[1].problems).toEqual([
+      'GST treatment "wholesale" is not one of registered, composition, unregistered, consumer, overseas, sez, deemed_export',
+      'Credit limit "abc" is not an amount in rupees',
+      'Email must be an email',
+    ]);
     expect(preview.body.rows[2].problems.join(' ')).toContain('Nykaa Retail');
     const blocked = await api()
       .post('/books/imports/customers', { entityId, csv, commit: true })
@@ -395,6 +400,17 @@ suite('Books PDFs, statements, sending, reminders, import/export (PostgreSQL)', 
       })
       .expect(200);
     expect(items.body).toMatchObject({ created: 1, invalid: 0 });
+    // Nested fields (the address) are checked too, by their column name.
+    const nested = await api()
+      .post('/books/imports/customers', {
+        entityId,
+        commit: false,
+        csv: 'Display Name,GST Treatment,Pincode\nLong Pin,consumer,1234567890123',
+      })
+      .expect(200);
+    expect(nested.body.rows[0].problems).toEqual([
+      'Pincode must be shorter than or equal to 12 characters',
+    ]);
     const missing = await api()
       .post('/books/imports/items', { entityId, commit: false, csv: 'SKU\nA1' })
       .expect(200);

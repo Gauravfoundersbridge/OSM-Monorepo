@@ -44,7 +44,7 @@ Scope to confirm with client before building; customisations come in step 2.
     - [x] B3d estimates, sales orders, delivery challans, recurring invoices backend (`docs/accounting/12-b3d-sales-documents.md`)
     - [x] B3d screens (`docs/accounting/13-b3d-screens.md`)
     - [x] B3e PDFs, statements, sending, reminders, import/export backend (`docs/accounting/14-b3e-documents-messaging.md`)
-    - [ ] B3e screens
+    - [x] B3e screens (`docs/accounting/15-b3e-screens.md`)
   - [ ] B4 purchases: POs, bills (three-way match), expenses, payments made, payment runs, documents inbox
   - [ ] B5 banking: statement import, rules, matching, reconciliation
   - [ ] B6 GST outputs: e-invoice, e-way bill, GSTR-1/3B, 2B reconciliation, TDS returns data

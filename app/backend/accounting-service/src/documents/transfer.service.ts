@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
+import { validate, ValidationError } from 'class-validator';
 import { EntityManager } from 'typeorm';
 import { BusinessRulesException } from '../common/books-errors';
 import { OrgContext } from '../common/org-context.service';
@@ -371,7 +371,7 @@ export class TransferService {
           const line = i + 2;
           const built =
             kind === 'customers' ? customerDto(raw, input.entityId) : itemDto(raw, input.entityId);
-          const checked = await validated(built.dto, kind);
+          const checked = await validated(built.dto, kind, built.flagged);
           const problems = [...built.problems, ...checked.problems];
           if (!problems.length) {
             try {
@@ -459,9 +459,15 @@ function customerDto(r: Record<string, string>, entityId: string) {
   };
   const hasAddress = Object.values(address).some(Boolean);
   const isVendor = yes(r.isvendor);
+  // Fields reported above in the file's own words: the API's check would only repeat them.
+  const flagged = [
+    ...(r.gsttreatment && !treatment ? ['gstTreatment'] : []),
+    ...(r.paymenttermsdays && !Number.isInteger(terms) ? ['paymentTermsDays'] : []),
+  ];
   return {
     name: r.displayname ?? '',
     problems,
+    flagged,
     dto: {
       entityId,
       displayName: r.displayname ?? '',
@@ -496,6 +502,7 @@ function itemDto(r: Record<string, string>, entityId: string) {
   return {
     name: r.name ?? '',
     problems,
+    flagged: [] as string[],
     dto: {
       entityId,
       itemType:
@@ -518,15 +525,68 @@ function itemDto(r: Record<string, string>, entityId: string) {
   };
 }
 
-/** The same field checks (and type conversion) the API runs on a request body. */
+/** CSV column for each checked field, so problems name what the person sees in the file. */
+const COLUMN_NAMES: Record<string, string> = {
+  displayName: 'Display Name',
+  companyName: 'Company Name',
+  gstTreatment: 'GST Treatment',
+  gstin: 'GSTIN',
+  pan: 'PAN',
+  email: 'Email',
+  phone: 'Phone',
+  placeOfSupply: 'Place of Supply',
+  'billingAddress.line1': 'Address Line 1',
+  'billingAddress.line2': 'Address Line 2',
+  'billingAddress.city': 'City',
+  'billingAddress.stateCode': 'State Code',
+  'billingAddress.pincode': 'Pincode',
+  paymentTermsDays: 'Payment Terms Days',
+  creditLimitPaise: 'Credit Limit',
+  itemType: 'Type',
+  name: 'Name',
+  sku: 'SKU',
+  unit: 'Unit',
+  hsnSac: 'HSN/SAC',
+  taxCode: 'Tax Code',
+  salesPricePaise: 'Selling Price',
+  salesDescription: 'Sales Description',
+  purchasePricePaise: 'Purchase Price',
+};
+
+/** Every failed check, nested ones (the address) included, as "<path>: <message>". */
+function flatten(errors: ValidationError[], parent = ''): Array<[string, string]> {
+  return errors.flatMap((e) => {
+    const path = parent ? `${parent}.${e.property}` : e.property;
+    return [
+      ...Object.values(e.constraints ?? {}).map((m): [string, string] => [path, m]),
+      ...flatten(e.children ?? [], path),
+    ];
+  });
+}
+
+/**
+ * The same field checks (and type conversion) the API runs on a request body. Messages name
+ * the CSV column; fields in `flagged` were already reported and are skipped. The shipping
+ * address is a copy of the billing one, so only the billing address is reported.
+ */
 async function validated(
   plain: Record<string, unknown>,
   kind: ImportKind,
+  flagged: string[] = [],
 ): Promise<{ dto: CreateContactDto | CreateItemDto; problems: string[] }> {
   const dto =
     kind === 'customers'
       ? plainToInstance(CreateContactDto, plain)
       : plainToInstance(CreateItemDto, plain);
   const errors = await validate(dto, { whitelist: true });
-  return { dto, problems: errors.flatMap((e) => Object.values(e.constraints ?? {})) };
+  const problems = flatten(errors)
+    .filter(([path]) => !flagged.includes(path) && !path.startsWith('shippingAddress'))
+    .map(([path, message]) => {
+      const leaf = path.split('.').pop()!;
+      const column = COLUMN_NAMES[path] ?? path;
+      return message.startsWith(leaf)
+        ? column + message.slice(leaf.length)
+        : `${column}: ${message}`;
+    });
+  return { dto, problems: [...new Set(problems)] };
 }

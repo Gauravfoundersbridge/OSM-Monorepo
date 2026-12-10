@@ -11,6 +11,7 @@ import { STATUS_LABELS, STATUS_TONES } from '../../invoices/invoiceForm';
 import { listInvoices } from '../../invoices/invoicesApi';
 import { useEntity } from '../../entityContext';
 import { Address, ContactKind } from '../contactTypes';
+import { StatementCard } from '../../documents/components/StatementCard';
 
 /** One customer or vendor: details, addresses, persons; edit, deactivate, delete. */
 export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element {
@@ -230,6 +231,7 @@ export function ContactDetailPage({ kind }: { kind: ContactKind }): JSX.Element 
           )}
         </section>
       )}
+      {kind === 'customer' && <StatementCard customerId={c.id} />}
       {kind === 'vendor' && (
         <p className="muted small">Bills and payments for this vendor appear here from B4.</p>
       )}

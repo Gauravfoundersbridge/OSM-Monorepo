@@ -466,3 +466,37 @@ main.accounting {
 .accounting .alloc input {
   width: 9rem;
 }
+
+/* ---------- B3e documents and messages ---------- */
+.accounting .message-body {
+  white-space: pre-wrap;
+  font-family: inherit;
+  background: #f6f8fa;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 12px;
+  margin: 12px 0 0;
+}
+.accounting .grid.templates {
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  align-items: start;
+}
+.accounting .pick-list li {
+  padding: 8px 12px;
+  border-bottom: 1px solid #eaeef2;
+}
+.accounting .pick-list button.active {
+  font-weight: 600;
+  color: #1f2328;
+}
+.accounting .import-result {
+  margin-top: 16px;
+}
+.accounting .import-result table {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .accounting .grid.templates {
+    grid-template-columns: 1fr;
+  }
+}

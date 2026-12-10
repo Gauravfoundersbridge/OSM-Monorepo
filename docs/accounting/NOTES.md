@@ -116,6 +116,7 @@ Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gap
 - Sending: Books' own outbox `books.outbound_messages` plus a `MessageSender` (token `BOOKS_MESSAGE_SENDER`). Today `NoProviderSender` leaves messages `queued`. Do not change `notification-service` (platform team); connect it by writing a new sender.
 - Reminders: `reminder_rules` (offset from the due date), `reminder_log` unique per invoice and rule (written first, so two servers cannot send twice), daily at 08:15 IST through the `scheduler_scan` policy, off with `BOOKS_SCHEDULER_ENABLED=false`.
 - CSV: write with `toCsv` (BOM, CRLF, formula guard), read with `readCsv` (papaparse). Imports validate each row with the API's own DTO classes, then create it in a savepoint; a preview rolls everything back.
+- PDFs and CSVs in the web app: fetch them with `fetchFile` (`documents/documentsApi.ts`), never a plain link, because the tenant header must be sent. The service exposes `Content-Disposition` in CORS so the file keeps its name.
 - Route order matters: a parameter route such as `:resource/:id/pdf` also matches `statements/:id/pdf`. Write the paths out.
 - Walk-through: `docs\accounting\try-documents.ps1`. Details: `14-b3e-documents-messaging.md`.
 
@@ -126,7 +127,7 @@ npm run start:dev -w accounting-service     # API on http://localhost:3006 (AUTH
 npm run dev -w platform-web                 # http://localhost:3000/accounting
 ```
 
-The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen lists: `03-b1-screens.md` (ledger), `05-b2-screens.md` (tax: left menu → Tax, Tax settings), `07-b3a-screens.md` (Items, Sales → Customers, Purchases → Vendors), `09-b3b-screens.md` (Sales → Invoices), `11-b3c-screens.md` (Sales → Payments Received, Credit Notes), `13-b3d-screens.md` (Sales → Estimates, Sales Orders, Delivery Challans, Recurring Invoices). The tax calculator needs a GST registration first (Tax settings → GST Registrations).
+The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen lists: `03-b1-screens.md` (ledger), `05-b2-screens.md` (tax: left menu → Tax, Tax settings), `07-b3a-screens.md` (Items, Sales → Customers, Purchases → Vendors), `09-b3b-screens.md` (Sales → Invoices), `11-b3c-screens.md` (Sales → Payments Received, Credit Notes), `13-b3d-screens.md` (Sales → Estimates, Sales Orders, Delivery Challans, Recurring Invoices), `15-b3e-screens.md` (PDF / Send on documents, customer statement, Documents and messages). The tax calculator needs a GST registration first (Tax settings → GST Registrations).
 
 ## Decisions by the lead (Satyam)
 

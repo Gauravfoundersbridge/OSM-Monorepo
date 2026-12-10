@@ -106,6 +106,11 @@ Import columns (header names are matched without case, spaces or punctuation; `*
 - IRN / QR code on the PDF: B6 (e-invoice).
 - Bulk import of invoices or opening balances: B7.
 
+## Changed with the screens (`15-b3e-screens.md`)
+
+- CORS exposes `Content-Disposition`, so the web app can name downloaded files.
+- Import problems appear once each, named by their CSV column, and problems inside the address are reported too.
+
 ## Walk-through
 
 `docs\accounting\try-documents.ps1` (service running): invoice PDF, receipt PDF, statement (screen, PDF, CSV), email draft and send, reminder run, invoice export, customer import. Files go to `%TEMP%\books-try`.

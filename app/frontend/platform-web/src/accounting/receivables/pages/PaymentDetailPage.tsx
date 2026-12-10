@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { formatDate, formatInr } from '../../../shared/format';
 import { Badge, ErrorList, Loading, PageHeader } from '../../../shared/ui';
 import { useAsync } from '../../../shared/useAsync';
+import { DocumentButtons } from '../../documents/components/DocumentButtons';
+import { SentMessages } from '../../documents/components/SentMessages';
 import {
   ApplicationsTable,
   ApplyCreditModal,
@@ -17,6 +19,8 @@ export function PaymentDetailPage(): JSX.Element {
   const { id = '' } = useParams();
   const data = useAsync(() => getPayment(id), id);
   const [dialog, setDialog] = useState<'apply' | 'refund' | 'void' | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [sent, setSent] = useState(0);
 
   if (data.loading && !data.data) return <Loading />;
   if (!data.data) return <ErrorList errors={data.errors} />;
@@ -55,6 +59,14 @@ export function PaymentDetailPage(): JSX.Element {
             <Link className="button" to="/accounting/payments-received">
               Back
             </Link>
+            <DocumentButtons
+              resource="payments-received"
+              id={p.id}
+              label={`receipt ${p.paymentNo}`}
+              sendAs={posted ? 'payment_receipt' : undefined}
+              onErrors={setErrors}
+              onSent={() => setSent((x) => x + 1)}
+            />
             {posted && p.unappliedPaise > 0 && (
               <>
                 <button type="button" onClick={() => setDialog('refund')}>
@@ -73,7 +85,7 @@ export function PaymentDetailPage(): JSX.Element {
           </>
         }
       />
-      <ErrorList errors={data.errors} />
+      <ErrorList errors={[...data.errors, ...errors]} />
       {!posted && (
         <p className="notice warning">
           Voided on {formatDate(p.voidedAt?.slice(0, 10))}: {p.voidReason}. Its journals were
@@ -150,6 +162,7 @@ export function PaymentDetailPage(): JSX.Element {
         />
       </section>
 
+      <SentMessages documentId={p.id} refreshKey={sent} />
       {dialog === 'apply' && (
         <ApplyCreditModal
           title={`Apply ${p.paymentNo}`}

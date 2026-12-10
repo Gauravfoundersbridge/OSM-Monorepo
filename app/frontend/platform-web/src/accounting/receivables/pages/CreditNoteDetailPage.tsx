@@ -4,6 +4,8 @@ import { errorMessages } from '../../../shared/errors';
 import { formatDate, formatInr } from '../../../shared/format';
 import { Badge, ErrorList, Loading, Modal, PageHeader } from '../../../shared/ui';
 import { useAsync } from '../../../shared/useAsync';
+import { DocumentButtons } from '../../documents/components/DocumentButtons';
+import { SentMessages } from '../../documents/components/SentMessages';
 import {
   formatPercent,
   GSTR1_TABLE_LABELS,
@@ -36,6 +38,7 @@ export function CreditNoteDetailPage(): JSX.Element {
     () => (location.state as { errors?: string[] } | null)?.errors ?? [],
   );
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(0);
   const [dialog, setDialog] = useState<'apply' | 'refund' | 'void' | 'delete' | null>(null);
 
   if (data.loading && !data.data) return <Loading />;
@@ -91,6 +94,14 @@ export function CreditNoteDetailPage(): JSX.Element {
             <Link className="button" to="/accounting/credit-notes">
               Back
             </Link>
+            <DocumentButtons
+              resource="credit-notes"
+              id={n.id}
+              label={n.creditNoteNo ?? 'credit note'}
+              sendAs={posted ? 'credit_note' : undefined}
+              onErrors={setErrors}
+              onSent={() => setSent((x) => x + 1)}
+            />
             {draft && (
               <>
                 <button
@@ -303,6 +314,7 @@ export function CreditNoteDetailPage(): JSX.Element {
         </section>
       )}
 
+      <SentMessages documentId={n.id} refreshKey={sent} />
       {dialog === 'apply' && (
         <ApplyCreditModal
           title={`Apply ${n.creditNoteNo}`}
