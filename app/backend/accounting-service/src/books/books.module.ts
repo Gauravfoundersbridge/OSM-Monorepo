@@ -35,6 +35,9 @@ import { ContactsController, ItemsController } from '../contacts/contacts.contro
 import { Contact, Item } from '../contacts/contacts.entities';
 import { ContactsService } from '../contacts/contacts.service';
 import { ItemsService } from '../contacts/items.service';
+import { Invoice, InvoiceLine } from '../invoices/invoice.entities';
+import { InvoicesController } from '../invoices/invoices.controller';
+import { InvoicesService } from '../invoices/invoices.service';
 import { GstService } from '../tax/gst.service';
 import { GstController, TaxRatesController, TdsController } from '../tax/tax.controller';
 import {
@@ -71,10 +74,12 @@ export const BOOKS_ENTITIES = [
   TdsDeduction,
   Contact,
   Item,
+  Invoice,
+  InvoiceLine,
 ];
 
 /**
- * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a). Areas stay in their own folders
+ * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -95,6 +100,7 @@ export const BOOKS_ENTITIES = [
     TdsController,
     ContactsController,
     ItemsController,
+    InvoicesController,
   ],
   providers: [
     OrgContext,
@@ -113,6 +119,7 @@ export const BOOKS_ENTITIES = [
     TdsService,
     ContactsService,
     ItemsService,
+    InvoicesService,
   ],
   exports: [
     JournalsService,
@@ -124,6 +131,7 @@ export const BOOKS_ENTITIES = [
     TdsService,
     ContactsService,
     ItemsService,
+    InvoicesService,
   ],
 })
 export class BooksModule {}
