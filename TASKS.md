@@ -15,11 +15,11 @@ Scope to confirm with client before building; customisations come in step 2.
 
 - [x] Write module spec: entities, statuses, flows (reference: Clickpost) — `docs/order-management/` (awaiting client sign-off)
 - [x] Order intake: create/import orders (manual, CSV, API), order + line items persistence — Phase 1 (10 Dec, local)
-- [ ] Courier partners: courier master, serviceability by pincode, credentials per courier
+- [x] Courier partners: courier master, serviceability by pincode, credentials per courier — Phase 2 (10 Dec, local; live courier APIs in Phase 3/8)
 - [ ] Courier allocation rules engine (cost, SLA, zone, priority)
-- [ ] Shipment creation: AWB, labels, manifests, pickup scheduling
-- [ ] Tracking: status sync from couriers, unified status model, tracking page
-- [ ] Notifications on status change (via notification-service)
+- [x] Shipment creation: AWB, labels, manifests, pickup scheduling — Phase 3 (11 Dec, local; Delhivery sandbox until staging account)
+- [x] Tracking: status sync from couriers, unified status model, tracking page — Phase 4 (11 Dec, local)
+- [x] Notifications on status change (via notification-service) — Phase 4 (11 Dec; WhatsApp/SES providers not connected)
 - [ ] NDR management (non-delivery actions, re-attempts)
 - [ ] RTO and returns / reverse pickup
 - [ ] Order management UI in `platform-web` `/orders`

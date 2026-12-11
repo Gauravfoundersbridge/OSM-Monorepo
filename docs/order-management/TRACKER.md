@@ -6,9 +6,9 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done. Tick tasks here as they 
 | Phase | Name                                           | Spec §                       | Est. days | Target end  | Status                                     |
 | ----- | ---------------------------------------------- | ---------------------------- | --------: | ----------- | ------------------------------------------ |
 | P1    | Foundation, order spine and all module screens | §3–5, §9, §12                |        20 | 5 Jan 2027  | Built 10 Dec 2026 (19/19), awaiting review |
-| P2    | Couriers, rate cards, serviceability           | §8.4–8.6                     |        11 | 20 Jan 2027 | —                                          |
-| P3    | Shipping core and Delhivery                    | §6.2–6.4, §13                |      11.5 | 5 Feb 2027  | —                                          |
-| P4    | Tracking and notifications                     | §6.5                         |       6.5 | 16 Feb 2027 | —                                          |
+| P2    | Couriers, rate cards, serviceability           | §8.4–8.6                     |        11 | 20 Jan 2027 | Built 10 Dec 2026 (10/10), awaiting review |
+| P3    | Shipping core and Delhivery                    | §6.2–6.4, §13                |      11.5 | 5 Feb 2027  | Built 11 Dec 2026, awaiting review         |
+| P4    | Tracking and notifications                     | §6.5                         |       6.5 | 16 Feb 2027 | Built 11 Dec 2026, awaiting review         |
 | P5    | Allocation and SLA                             | §6.1, §8.7, §10              |         9 | 1 Mar 2027  | —                                          |
 | P6    | NDR management                                 | §7.1                         |       6.5 | 10 Mar 2027 | —                                          |
 | P7    | Returns, RTO, refunds, customers               | §7.2–7.5                     |       9.5 | 24 Mar 2027 | —                                          |
@@ -18,7 +18,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done. Tick tasks here as they 
 
 ## Phase 1 tasks
 
-Last updated 10 Dec 2026. All 19 built and verified locally (see Phase 1 notes below). Next: Phase 2.
+Last updated 10 Dec 2026. All 19 built and verified locally (see Phase 1 notes below). Phases 2, 3 and 4 also built (below). Next: Gaurav validates P3 + P4, then Phase 5 (allocation and SLA).
 
 Design note: `03-phase-1-foundation-and-order-spine.md`.
 
@@ -61,6 +61,28 @@ Phase 2 gaps left open: CSV only (xlsx approval); no live courier API test / ser
 - [x] P2-09 Demo data: courier accounts, realistic rate cards, serviceability for seeded pincodes
 - [x] P2-10 Tests: calculator acceptance, single active card, overrides, tenant leak for new endpoints
 
+## Phase 3 + 4 tasks (built together 11 Dec 2026)
+
+Design note and API contract: `05-phase-3-4-shipping-tracking.md` (with P3/P4 implementation notes).
+
+- [x] P3-01 Design note, migration `1765390000000-ShippingCoreAndTracking` (11 tables, up → down → up verified), entities, shipment status helper (history + outbox + order sync)
+- [x] P3-02 Courier adapter contract, Delhivery adapter (real API shapes), sandbox adapter (default outside production)
+- [x] P3-03 4×6 platform label PDF (Code 128) + ZPL, bulk merged PDF, manifest PDF — no new dependency
+- [x] P3-04 Shipments API: list (12 spec tabs, all §6.2 filters, cursor, CSV export), record, create with expected charges + serviceability check, label, bulk actions, cancel, change courier, packages, mark delivered / lost, convert RTO, re-attempt
+- [x] P3-05 Manifests (one open per location + courier + day, add/remove, close via adapter) and pickups (request, cancel, tabs)
+- [x] P3-06 Web: shipments list, shipment record (stepper, 8 tabs, action dialogs), ship from order record, manifests, pickups
+- [x] P4-01 Delhivery + generic status maps → our status + ClickPost code + 17 NDR buckets; webhook `/v1/webhooks/in/:courier/:connectionId`
+- [x] P4-02 Tracking ingestion (dedupe, ordered transitions, forward-fill, POD, attempts, EDD, delayed/stuck), hourly poller, refresh-tracking, dev simulator
+- [x] P4-03 Customer notifications (WhatsApp/email/SMS policy, marketplace skip, one per trigger) + log
+- [x] P4-04 Public branded tracking page `/track/:slug/:ref` (no PII beyond city, 60/min/IP) + tracking page settings
+- [x] P4-05 ClickPost-style shipping dashboard (`GET /v1/shipping/dashboard` + `/orders` control tower): status tiles, delivered/RTO/NDR/first-attempt/on-time %, daily milestones, courier scorecard, zone/state/payment splits, NDR reasons, pickup aging, exceptions, orders funnel
+- [x] P4-06 Web: tracking board, notifications log, tracking page settings, public tracking page
+- [x] P4-07 Demo data `npm run seed:shipments -w order-management-service` (117 shipments over 30 days)
+
+Verified 11 Dec: backend 388 tests (61 suites), oms-domain 280, web 60; typecheck + lint clean; tenant-leak check 32 endpoints, 0 leaks (P4 endpoints not yet in the script); live end to end on local Postgres (create → label → manifest → close → pickup → scans → delivered/RTO, webhook replay deduped); screens checked in headless Chrome.
+
+Gaps left open: live Delhivery untested (no staging account; NSL codes from public docs); one shared `COURIER_WEBHOOK_TOKEN`; notifications are queued to notification-service which only logs (no WhatsApp BSP / SES yet); no `delayed` notification trigger; invoice no is a placeholder until P9; package update flags weight variance but does not re-label/re-quote; cancel after manifest close leaves order packed and manifest count unchanged; courier's own label ignored (platform label always); tracking events not partitioned; rate limiter per process.
+
 Later phases' tasks: see the live tracker sheet (https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU) and the phase plan doc (https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL).
 
 ## Phase 1 notes (10 Dec 2026)
@@ -74,16 +96,26 @@ Spec / ClickPost gaps left open on purpose (picked up in the named phase):
 - `CUSTOMER_HASH_PEPPER` must be set for production before real data (changing it later breaks customer matching).
 - Return window fixed at 7 days until order settings (P9). Locations are an OMS stub until WMS owns them.
 - Not built yet: phone reveal, @mentions, customer merge/blocklist, channel write-back of edits, auto-holds from risk (P9), timeline sources for courier/WMS/notifications (P3–P4), queue consumers and dead-letter replay screen.
-- Orders list does not return a line count yet (Items column shows —).
+- ~~Orders list does not return a line count yet (Items column shows —).~~ Fixed 10 Dec: list returns `lineCount` / `unitCount`.
 
 ## Decisions
 
 - Web routes stay `/orders/...` (decided 9 Dec 2026).
 - ClickPost parity: shipment statuses carry ClickPost unified status codes; NDR reasons follow ClickPost's 17 NDR buckets (P6-02).
 
+### Client answers (Suraj Palled, 11 Dec 2026)
+
+1. Excel (.xlsx) upload for order import and rate cards: **approved**. Library choice still to pick (new dependency).
+2. Pincode master: **use India Post's public list**.
+3. Rate cards differ per company: each brand keeps its own rate card per courier partner, updated separately (fits our per-tenant, per-courier-account versioned rate cards; needs Excel upload).
+4. Courier test login: client did not understand the ask — re-explained (Delhivery API token + client name from the brand's Delhivery account manager or panel).
+5. Pickup locations: each brand gives its own registered warehouse addresses.
+
+Implication: the platform serves several brands; each brand = one organisation (tenant) with its own courier accounts, rate cards and pickup locations.
+
 ### Still open
 
-- Excel parsing library for import and rate-card upload (new dependency).
+- Excel parsing library (approved by client 11 Dec; pick the package).
 - Spec 0 document; Delhivery sandbox; WhatsApp BSP + SES; Shopify dev store; Amazon SP-API app; WMS and Accounting contracts.
 
 ## ClickPost features found outside the spec (backlog, decide later)

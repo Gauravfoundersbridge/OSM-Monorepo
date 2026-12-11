@@ -5,9 +5,9 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 ## Where we are
 
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
-- **Current state:** Five-module restructure merged into `main` (PR #1, 2026-12-04). Gaurav's Sprint 1 tasks (G-P1…G-P5) done on `gaurav-feat` (2026-12-06): Order Management spec parts 1–2, `orders`/`order_lines` tables + migration, login and roles design note. Other services are still skeletons.
-- **Current sprint:** Sprint 1, 4–6 Dec 2026 — 5 small Order Management/platform tasks each for Gaurav, Nisha, Satyam (task IDs `G-P*`, `N-P*`, `S-P*`).
-- **Next action:** Finish Sprint 1 by Sun 6 Dec — Order Management spec (entities/statuses, then end-to-end flow for client sign-off), courier partner model/API, pincode serviceability format, standard shipment statuses, allocation rule fields.
+- **Current state (11 Dec 2026):** Order Management Phases 1–2 committed locally on `gaurav-feat`; Phases 3 + 4 (shipping core + Delhivery sandbox, tracking, notifications, public tracking page, ClickPost-style dashboard) built 11 Dec, **not committed yet — Gaurav validating**. Other services are still skeletons.
+- **Current plan:** ClickPost replica in 10 phases — `docs/order-management/TRACKER.md` (P1 ✅, P2 ✅, P3 ✅, P4 ✅ built; P5 next).
+- **Next action:** Gaurav validates P3 + P4 on localhost, then commit and start Phase 5 (allocation and SLA); decisions pending: xlsx library, pincode master source, production secrets (`CUSTOMER_HASH_PEPPER`, `COURIER_CREDENTIALS_KEY`), Delhivery sandbox.
 
 ## Project tracker (source of truth for tasks, owners, dates)
 
@@ -101,7 +101,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - 7 new migrations (`1765370000000` … `1765370600000`) verified up → down → up. Seeds: `seed:master`, `backfill:customers`, `seed:lifecycle`. Tenant leak check: `check:tenant-leak` (0 leaks).
 - Checks: backend 201 tests, oms-domain 209, web 42; typecheck, lint, prettier clean. Details and open gaps: `docs/order-management/TRACKER.md` "Phase 1 notes", `GAURAV_PROGRESS.md`.
 
-### 2026-12-10 (evening) — Phase 2 started (Gaurav)
+### 2026-12-10 (evening) — Phase 2 built (Gaurav)
 
 - Phase 2 = couriers, rate cards, serviceability (spec §8.4–8.6). Design note `docs/order-management/04-phase-2-couriers-rates-serviceability.md`; tasks P2-01…P2-10 in `docs/order-management/TRACKER.md`.
 - **Built and committed locally the same evening (10/10):** zone engine + rate calculator in `@oms/oms-domain`, courier accounts (encrypted credentials, aggregators), versioned rate cards with CSV import, `POST /v1/shipping/rates`, serviceability with overrides and coverage report, web courier accounts / rate cards / rate calculator / serviceability screens, courier options on the order record. Migrations `1765380000000`, `1765380100000`. Demo: `npm run seed:couriers -w order-management-service`. New env: `COURIER_CREDENTIALS_KEY` (required in production).
@@ -110,5 +110,20 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 
 1. Start: `brew services start postgresql@18 redis`, then `npm run start:dev -w order-management-service` + `npm run dev -w platform-web`. Web http://localhost:3000. New DB? run `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle` (all `-w order-management-service`).
 2. Phase 1 is committed locally on `gaurav-feat`, not pushed (client demo hold). Push / PR decision pending.
-3. Next: Phase 3 — shipping core and Delhivery (§6.2–6.4, §13): shipments, AWB, labels, pickups, manifests. Tracker: `docs/order-management/TRACKER.md`. New DB also needs `seed:couriers`.
+3. Next: Phase 3 — shipping core and Delhivery (§6.2–6.4, §13): shipments, AWB, labels, pickups, manifests. Not started; waiting for go-ahead. Tracker: `docs/order-management/TRACKER.md`. New DB also needs `seed:couriers`.
 4. Decisions needed: xlsx library approval; India Post pincode master source; production `CUSTOMER_HASH_PEPPER`.
+
+### 2026-12-11 — Phases 3 + 4 built (Gaurav)
+
+- Gaurav asked for P3 and P4 at once, backend and frontend. Contract: `docs/order-management/05-phase-3-4-shipping-tracking.md`; tasks ticked in `docs/order-management/TRACKER.md`.
+- Migration `1765390000000-ShippingCoreAndTracking` (shipments, packages, items, status history, files, manifests, pickups, tracking events, notifications, tracking page settings). Courier adapters (Delhivery real shapes + sandbox), PDF/ZPL labels, shipments/manifests/pickups APIs, tracking ingestion + webhook + poller + simulator, notifications, public tracking API, `/v1/shipping/dashboard`. Web: ClickPost-style control tower at `/orders`, shipments list/record, ship from order, manifests, pickups, tracking board, notifications, tracking page settings, public page `/track/demo/<awb>`.
+- New env: `COURIER_SANDBOX` (default true outside production), `DELHIVERY_BASE_URL`, `COURIER_WEBHOOK_TOKEN`, `TRACKING_POLL`. New seed: `npm run seed:shipments -w order-management-service` (needs the service running; `OMS_API_URL` to override).
+- Checks: backend 388 tests, oms-domain 280, web 60; typecheck/lint clean; live end-to-end run; screenshots of dashboard, list, record, public page.
+- Not committed (waiting for Gaurav's validation). Gaps: see TRACKER "Phase 3 + 4" section.
+
+### Next session — start here (11 Dec)
+
+1. Start: `brew services start postgresql@18 redis`; `npm run start:dev -w order-management-service`; `npm run dev -w platform-web`. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then (service running) `seed:shipments`.
+2. Commit P3 + P4 once Gaurav signs off (backend and frontend as separate commits).
+3. Next: Phase 5 — allocation and SLA (§6.1, §8.7, §10).
+4. Client answers 11 Dec (Suraj): xlsx approved; pincode master = India Post; rate cards per brand per courier (updated separately); pickup addresses come from each brand; Delhivery API login re-explained, waiting. Still needed: Delhivery staging token, WhatsApp BSP + SES, xlsx package choice, production secrets, first pilot brand.
