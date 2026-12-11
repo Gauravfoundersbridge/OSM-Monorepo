@@ -5,9 +5,9 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 ## Where we are
 
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
-- **Current state (11 Dec 2026):** Order Management Phases 1–2 committed locally on `gaurav-feat`; Phases 3 + 4 (shipping core + Delhivery sandbox, tracking, notifications, public tracking page, ClickPost-style dashboard) built 11 Dec, **not committed yet — Gaurav validating**. Other services are still skeletons.
+- **Current state (11 Dec 2026):** Order Management Phases 1–4 plus the client follow-ups (xlsx import, India Post pincodes, pickup locations per brand, brand switcher) are committed and **pushed to `origin/gaurav-feat`** (head `5578b34`). No PR into `development` yet. Other services are still skeletons.
 - **Current plan:** ClickPost replica in 10 phases — `docs/order-management/TRACKER.md` (P1 ✅, P2 ✅, P3 ✅, P4 ✅ built; P5 next).
-- **Next action:** Gaurav validates P3 + P4 on localhost, then commit and start Phase 5 (allocation and SLA); decisions pending: xlsx library, pincode master source, production secrets (`CUSTOMER_HASH_PEPPER`, `COURIER_CREDENTIALS_KEY`), Delhivery sandbox.
+- **Next action:** raise the PR `gaurav-feat` → `development`, then start Phase 5 (allocation and SLA). Pending from client: Delhivery staging token, WhatsApp BSP + SES, production secrets (`CUSTOMER_HASH_PEPPER`, `COURIER_CREDENTIALS_KEY`), first pilot brand.
 
 ## Project tracker (source of truth for tasks, owners, dates)
 
@@ -121,9 +121,16 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - Checks: backend 388 tests, oms-domain 280, web 60; typecheck/lint clean; live end-to-end run; screenshots of dashboard, list, record, public page.
 - Not committed (waiting for Gaurav's validation). Gaps: see TRACKER "Phase 3 + 4" section.
 
-### Next session — start here (11 Dec)
+### 2026-12-11 (evening) — client follow-ups built, everything pushed (Gaurav)
+
+- From Suraj's 11 Dec answers: .xlsx upload for order import and rate cards (in-house reader in `src/common/xlsx`, no new dependency); full India Post pincode seed (`npm run seed:pincodes -w order-management-service`, data in `data/india-post-pincodes.csv.gz`); pickup locations per brand (migration `1765400000000-LocationPickupFields`, Pickup locations page); brand switcher in the header (`VITE_BRANDS`, each brand = one organisation).
+- Committed in 3 commits (backend, frontend, docs) and pushed to `origin/gaurav-feat`. Tests not re-run before the push.
+- Both live trackers updated: OSM tracker (G-P11…G-P14 + daily updates) and ClickPost phase tracker (P1 done; P2–P4 in progress with the few open items: P2-08 other couriers' status maps, P3-08 WMS stand-in, P3-12 label speed, P4-05 sending needs BSP/SES).
+- Local Postgres and Redis stopped (`brew services stop`).
+
+### Next session — start here (12 Dec)
 
 1. Start: `brew services start postgresql@18 redis`; `npm run start:dev -w order-management-service`; `npm run dev -w platform-web`. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then (service running) `seed:shipments`.
-2. Commit P3 + P4 once Gaurav signs off (backend and frontend as separate commits).
+2. Run `npm test` and `npm run typecheck` (not re-run after the 11 Dec evening changes), new DB also needs `seed:pincodes` and `migration:run`; then raise the PR into `development`.
 3. Next: Phase 5 — allocation and SLA (§6.1, §8.7, §10).
-4. Client answers 11 Dec (Suraj): xlsx approved; pincode master = India Post; rate cards per brand per courier (updated separately); pickup addresses come from each brand; Delhivery API login re-explained, waiting. Still needed: Delhivery staging token, WhatsApp BSP + SES, xlsx package choice, production secrets, first pilot brand.
+4. Client answers 11 Dec (Suraj): xlsx approved; pincode master = India Post; rate cards per brand per courier (updated separately); pickup addresses come from each brand; Delhivery API login re-explained, waiting. Still needed: Delhivery staging token, WhatsApp BSP + SES, production secrets, first pilot brand.
