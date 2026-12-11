@@ -6,7 +6,7 @@ import { ago } from '../orders/format';
 import { SampleBanner } from '../orders/shared';
 import { formatPaise } from '../orders/totals';
 import { Location } from '../orders/types';
-import { AddAccountWizard } from './AddAccountWizard';
+import { AddAccountWizard, CredentialHelp } from './AddAccountWizard';
 import { saveCredentials, testCourierAccount, updateCourierAccount } from './api';
 import {
   formatKg,
@@ -231,6 +231,14 @@ export function CourierAccountsPage(): JSX.Element {
                       <span className={`badge cred-${a.credentialsStatus}`}>
                         {CREDENTIALS_LABELS[a.credentialsStatus] ?? a.credentialsStatus}
                       </span>
+                      {a.credentialsStatus === 'missing' && (
+                        <span
+                          className="badge sandbox-badge"
+                          title="No courier credentials yet: AWBs and labels are simulated (sandbox mode)."
+                        >
+                          Sandbox mode
+                        </span>
+                      )}
                     </dd>
                   </div>
                   <div>
@@ -522,6 +530,7 @@ function EditAccountDialog({
         {provider && provider.credentialFields.length > 0 && (
           <fieldset className="check-group cred-group">
             <legend>Replace credentials (leave blank to keep the current ones)</legend>
+            <CredentialHelp provider={provider} />
             <div className="grid">
               {provider.credentialFields.map((field) => (
                 <label key={field.key}>

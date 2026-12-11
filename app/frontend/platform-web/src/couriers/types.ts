@@ -37,6 +37,8 @@ export interface CourierProvider {
   services: string[];
   defaultDivisor: number;
   credentialFields: CredentialField[];
+  /** Plain-language help: what the credentials are and where the brand gets them. */
+  credentialHelp?: string;
 }
 
 export interface RegisteredLocation {

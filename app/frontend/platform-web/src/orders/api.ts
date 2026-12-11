@@ -287,7 +287,7 @@ export async function saveImportMapping(mapping: ImportMapping): Promise<ImportM
   return (await apiClient.post<ImportMapping>('/v1/orders/import/mappings', mapping)).data;
 }
 
-function saveBlob(blob: Blob, name: string) {
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -303,12 +303,11 @@ export async function downloadImportErrors(jobId: string): Promise<void> {
   saveBlob(response.data, `import-${jobId}-errors.csv`);
 }
 
-/** Downloads the CSV template through the API client so tenant headers are sent. */
-export async function downloadImportTemplate(): Promise<void> {
-  const response = await apiClient.get<Blob>('/v1/orders/import/template', {
-    responseType: 'blob',
-  });
-  saveBlob(response.data, 'orders-import-template.csv');
+/** Downloads the CSV or Excel template through the API client so tenant headers are sent. */
+export async function downloadImportTemplate(format: 'csv' | 'xlsx' = 'csv'): Promise<void> {
+  const path = format === 'xlsx' ? '/v1/orders/import/template.xlsx' : '/v1/orders/import/template';
+  const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
+  saveBlob(response.data, `orders-import-template.${format}`);
 }
 
 export const isConflict = (error: unknown): boolean =>

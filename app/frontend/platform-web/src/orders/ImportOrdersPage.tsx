@@ -65,7 +65,13 @@ export function ImportOrdersPage(): JSX.Element {
   function choose(next: File | undefined) {
     setErrors([]);
     if (!next) return;
-    if (!/\.(csv|xlsx|xls)$/i.test(next.name)) {
+    if (/\.xls$/i.test(next.name)) {
+      setErrors([
+        'Old Excel format (.xls) is not supported. Save the file as .xlsx and upload again.',
+      ]);
+      return;
+    }
+    if (!/\.(csv|xlsx)$/i.test(next.name)) {
       setErrors(['Choose a CSV or Excel file (.csv, .xlsx).']);
       return;
     }
@@ -219,9 +225,9 @@ export function ImportOrdersPage(): JSX.Element {
     }
   }
 
-  async function template() {
+  async function template(format: 'csv' | 'xlsx') {
     try {
-      await downloadImportTemplate();
+      await downloadImportTemplate(format);
     } catch (error) {
       setErrors(errorMessages(error));
     }
@@ -253,8 +259,11 @@ export function ImportOrdersPage(): JSX.Element {
           </p>
         </div>
         <div className="actions">
-          <button type="button" onClick={template}>
-            Download template
+          <button type="button" onClick={() => void template('xlsx')}>
+            Download Excel template
+          </button>
+          <button type="button" onClick={() => void template('csv')}>
+            CSV template
           </button>
         </div>
       </div>
@@ -304,7 +313,7 @@ export function ImportOrdersPage(): JSX.Element {
               <input
                 ref={input}
                 type="file"
-                accept=".csv,text/csv,.xlsx,.xls"
+                accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 aria-label="Order file"
                 hidden
                 onChange={(e) => choose(e.target.files?.[0])}

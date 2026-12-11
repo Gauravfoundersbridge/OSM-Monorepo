@@ -8,6 +8,7 @@ import {
   activateRateCard,
   cloneRateCard,
   getRateCard,
+  downloadRateCardTemplate,
   importRateCardCsv,
   saveSlabs,
   saveZoneRules,
@@ -28,7 +29,7 @@ import { ZoneRulesEditor } from './ZoneRulesEditor';
 
 const STANDARD_ZONES = ['A', 'B', 'C', 'D', 'E'];
 
-/** Rate card detail (§8.5): fee terms, slab grid, zone rules, CSV import, activate / clone. */
+/** Rate card detail (§8.5): fee terms, slab grid, zone rules, CSV/Excel import, activate / clone. */
 export function RateCardDetailPage(): JSX.Element {
   const { cardId = '' } = useParams();
   const navigate = useNavigate();
@@ -251,17 +252,36 @@ export function RateCardDetailPage(): JSX.Element {
           <section className="card">
             <div className="card-head">
               <div>
-                <h2>Import from CSV</h2>
+                <h2>Import from Excel or CSV</h2>
                 <span className="card-sub">
-                  Columns: mode, zone, slab_from_g, slab_to_g, charge, additional_per_g,
-                  additional_charge, tat_days. Amounts in rupees. Replaces the slabs above.
+                  Upload this courier&apos;s rate card as .xlsx or .csv. Columns: mode, zone,
+                  slab_from_g, slab_to_g, charge, additional_per_g, additional_charge, tat_days.
+                  Amounts in rupees. Replaces the slabs above.
                 </span>
+              </div>
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadRateCardTemplate('xlsx').catch((e) => setErrors(errorMessages(e)))
+                  }
+                >
+                  Download Excel template
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadRateCardTemplate('csv').catch((e) => setErrors(errorMessages(e)))
+                  }
+                >
+                  CSV template
+                </button>
               </div>
             </div>
             <input
               type="file"
-              accept=".csv,text/csv"
-              aria-label="Rate card CSV"
+              accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              aria-label="Rate card file"
               disabled={busy !== null || sample}
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -274,7 +294,7 @@ export function RateCardDetailPage(): JSX.Element {
                 });
               }}
             />
-            {sample && <p className="faint small">CSV import needs the order service.</p>}
+            {sample && <p className="faint small">File import needs the order service.</p>}
             {importResult && (
               <div className="row-gap">
                 <p>

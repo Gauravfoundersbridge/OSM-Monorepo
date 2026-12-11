@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { CourierAccountsPage } from '../couriers/CourierAccountsPage';
+import { PickupLocationsPage } from '../couriers/PickupLocationsPage';
 import { RateCalculatorPage } from '../couriers/RateCalculator';
 import { RateCardDetailPage } from '../couriers/RateCardDetailPage';
 import { RateCardsPage } from '../couriers/RateCardsPage';
@@ -54,6 +55,7 @@ export function OrdersSection(): JSX.Element {
       {/* Customers has its live screen (GET /v1/customers); the config screen stays for the layout. */}
       <Route path="customers" element={<CustomersPage />} />
       <Route path="couriers" element={<CourierAccountsPage />} />
+      <Route path="couriers/pickup-locations" element={<PickupLocationsPage />} />
       <Route path="couriers/rate-cards" element={<RateCardsPage />} />
       <Route path="couriers/rate-cards/:cardId" element={<RateCardDetailPage />} />
       <Route path="couriers/rate-calculator" element={<RateCalculatorPage />} />

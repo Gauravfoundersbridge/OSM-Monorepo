@@ -330,6 +330,7 @@ export function AddAccountWizard({
 
         {step === 2 && provider && (
           <form className="edit-form" onSubmit={submitCredentials} autoComplete="off">
+            <CredentialHelp provider={provider} />
             <p className="muted">
               Credentials are stored encrypted and never shown again. Only their status is kept on
               the account.
@@ -448,6 +449,21 @@ export function AddAccountWizard({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Where a brand gets its courier API credentials, in plain words (client feedback 11 Dec). */
+export function CredentialHelp({ provider }: { provider: CourierProvider }) {
+  if (!provider.credentialHelp) return null;
+  return (
+    <div className="cred-help" role="note">
+      <strong>Where do I get these?</strong>
+      <p>{provider.credentialHelp}</p>
+      <p className="muted">
+        Without credentials the account runs in sandbox mode: AWBs and labels are simulated so you
+        can try the full flow.
+      </p>
     </div>
   );
 }

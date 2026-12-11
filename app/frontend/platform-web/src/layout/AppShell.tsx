@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { SCREENS } from '../oms/screens';
+import { BrandSwitcher } from './BrandSwitcher';
 import {
   AlertIcon,
   ChartIcon,
@@ -58,6 +59,12 @@ const NAV: { label: string; items: NavItem[] }[] = [
     label: 'Couriers',
     items: [
       { to: '/orders/couriers', label: 'Courier accounts', icon: TruckIcon, end: true },
+      {
+        to: '/orders/couriers/pickup-locations',
+        label: 'Pickup locations',
+        icon: RouteIcon,
+        end: true,
+      },
       { to: '/orders/couriers/rate-cards', label: 'Rate cards', icon: RupeeIcon, end: true },
       {
         to: '/orders/couriers/rate-calculator',
@@ -100,6 +107,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/orders\/import/, 'Bulk import'],
   [/^\/orders\/exceptions/, 'Exceptions'],
   [/^\/orders\/couriers\/rate-calculator/, 'Rate calculator'],
+  [/^\/orders\/couriers\/pickup-locations/, 'Pickup locations'],
   [/^\/orders\/shipments\/manifests\/[^/]+/, 'Manifest'],
   [/^\/orders\/tracking\/notifications/, 'Notifications'],
   [/^\/orders\/tracking\/settings/, 'Tracking page'],
@@ -161,9 +169,12 @@ export function AppShell(): JSX.Element {
               {section} / <strong>{title}</strong>
             </span>
           </div>
-          <span className="env-pill">
-            <b>●</b> Development
-          </span>
+          <div className="actions">
+            <BrandSwitcher />
+            <span className="env-pill">
+              <b>●</b> Development
+            </span>
+          </div>
         </header>
         <div className="content">
           <Outlet />

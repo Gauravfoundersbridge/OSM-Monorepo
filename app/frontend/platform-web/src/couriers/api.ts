@@ -1,4 +1,5 @@
 import { apiClient } from '../api/client';
+import { saveBlob } from '../orders/api';
 import { ListResponse } from '../orders/types';
 import {
   CourierAccount,
@@ -143,6 +144,15 @@ export async function saveZoneRules(id: string, rules: ZoneRule[]): Promise<Rate
   return (await apiClient.put<RateCard>(`/v1/rate-cards/${id}/zones`, { rules })).data;
 }
 
+/** Rate card slab template (CSV or Excel), fetched with tenant headers. */
+export async function downloadRateCardTemplate(format: 'csv' | 'xlsx'): Promise<void> {
+  const response = await apiClient.get<Blob>(`/v1/rate-cards/template.${format}`, {
+    responseType: 'blob',
+  });
+  saveBlob(response.data, `rate-card-template.${format}`);
+}
+
+/** Uploads slab rows from a CSV or Excel (.xlsx) file. */
 export async function importRateCardCsv(id: string, file: File): Promise<ImportResult> {
   const form = new FormData();
   form.append('file', file);
