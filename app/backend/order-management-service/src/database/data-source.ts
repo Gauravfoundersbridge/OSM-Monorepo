@@ -34,6 +34,7 @@ import { ServiceabilityOverride } from '../serviceability/entities/serviceabilit
 import { Serviceability1765380100000 } from './migrations/1765380100000-Serviceability';
 import { CourierAccount } from '../couriers/courier-account.entity';
 import { RateCard, RateCardSlab, ZoneRuleRow } from '../rate-cards/rate-card.entity';
+import { LocationPickupFields1765400000000 } from './migrations/1765400000000-LocationPickupFields';
 import { ShippingCoreAndTracking1765390000000 } from './migrations/1765390000000-ShippingCoreAndTracking';
 import {
   Shipment,
@@ -108,6 +109,7 @@ export default new DataSource({
     CourierAccountsAndRateCards1765380000000,
     Serviceability1765380100000,
     ShippingCoreAndTracking1765390000000,
+    LocationPickupFields1765400000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,

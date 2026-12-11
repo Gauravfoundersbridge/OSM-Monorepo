@@ -1,4 +1,12 @@
-import { parseRateCardCsv, rupeesToPaise } from './rate-card-csv';
+import { writeXlsx } from '../common/xlsx/xlsx';
+import {
+  parseRateCardCsv,
+  parseRateCardFile,
+  RATE_CARD_TEMPLATE_ROWS,
+  rateCardTemplateCsv,
+  rateCardTemplateXlsx,
+  rupeesToPaise,
+} from './rate-card-csv';
 
 describe('rate card CSV', () => {
   it('converts rupees to paise without float drift', () => {
@@ -55,5 +63,30 @@ describe('rate card CSV', () => {
     expect(parseRateCardCsv('mode,zone,slab_from_g,slab_to_g,charge\n').errors[0].message).toMatch(
       /no slab rows/,
     );
+  });
+});
+
+describe('rate card Excel (.xlsx)', () => {
+  it('parses the Excel template exactly like the CSV template', () => {
+    const fromXlsx = parseRateCardFile(rateCardTemplateXlsx());
+    const fromCsv = parseRateCardFile(Buffer.from(rateCardTemplateCsv()));
+    expect(fromXlsx.errors).toEqual([]);
+    expect(fromXlsx.slabs).toHaveLength(RATE_CARD_TEMPLATE_ROWS.length - 1);
+    expect(fromXlsx).toEqual(fromCsv);
+  });
+
+  it('reports row errors with the sheet row number', () => {
+    const buffer = writeXlsx([
+      ['mode', 'zone', 'slab_from_g', 'slab_to_g', 'charge'],
+      ['surface', 'A', '0', '500', '45.5'],
+      ['rail', 'B', '0', '500', '50'],
+    ]);
+    const parsed = parseRateCardFile(buffer);
+    expect(parsed.errors).toEqual([expect.objectContaining({ row: 3, field: 'mode' })]);
+  });
+
+  it('refuses a legacy .xls file', () => {
+    const xls = Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(64)]);
+    expect(parseRateCardFile(xls).errors[0].message).toMatch(/Save the file as \.xlsx/);
   });
 });

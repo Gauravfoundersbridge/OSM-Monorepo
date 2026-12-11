@@ -11,7 +11,9 @@ const COUNT = Number(process.argv[2] ?? 60);
 const BASE = process.argv[3] ?? process.env.API_BASE_URL ?? 'http://localhost:3002';
 const ORG = process.env.ORGANISATION_ID ?? '00000000-0000-4000-8000-000000000001';
 
-let seed = 20261209;
+// ORDER_NO_PREFIX lets a second demo brand get its own order numbers (e.g. UT-WEB-2001).
+const ORDER_PREFIX = process.env.ORDER_NO_PREFIX ?? 'DEMO';
+let seed = 20261209 + [...ORDER_PREFIX].reduce((sum, c) => sum + c.charCodeAt(0), 0) - 293;
 const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const pick = (list) => list[Math.floor(rnd() * list.length)];
 
@@ -64,7 +66,7 @@ for (let i = 0; i < COUNT; i++) {
   const [line1, city, state, pincode] = pick(ADDRESSES);
   const date = new Date(Date.now() - Math.floor(rnd() * 14) * 86400000).toISOString().slice(0, 10);
   const prefix = pick(PREFIXES);
-  const orderNo = `DEMO-${prefix}-${2000 + i}`;
+  const orderNo = `${ORDER_PREFIX}-${prefix}-${2000 + i}`;
   const cod = rnd() < 0.55 ? 'cod' : 'prepaid';
   const email = rnd() < 0.6 ? `${name.split(' ')[0].toLowerCase()}@example.com` : '';
   const shipping = cod === 'cod' ? 49 : 0;
@@ -126,7 +128,9 @@ console.log(
 );
 
 // Cancel about one in eight new demo orders so the status mix looks real.
-const list = await (await fetch(`${BASE}/orders?search=DEMO-&pageSize=100`, { headers })).json();
+const list = await (
+  await fetch(`${BASE}/orders?search=${ORDER_PREFIX}-&pageSize=100`, { headers })
+).json();
 let cancelled = 0;
 for (const order of list.items ?? []) {
   if (order.status !== 'received' || rnd() > 0.125) continue;

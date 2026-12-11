@@ -20,6 +20,7 @@ const customer = (await get('/customers?limit=1', OWNER)).body?.items?.[0];
 const shipment = (await get('/shipments?limit=1', OWNER)).body?.items?.[0];
 const manifest = (await get('/shipments/manifests?limit=1', OWNER)).body?.items?.[0];
 const pickup = (await get('/shipments/pickups?limit=1', OWNER)).body?.items?.[0];
+const location = (await get('/locations?limit=1', OWNER)).body?.items?.[0];
 
 const lists = [
   '/orders',
@@ -29,6 +30,7 @@ const lists = [
   '/orders/import/mappings',
   '/customers',
   '/locations',
+  '/locations?include=registrations',
   '/skus',
   '/shipments',
   '/shipments?tab=in_transit',
@@ -56,6 +58,7 @@ const records = [
   ...(manifest ? [`/shipments/manifests/${manifest.id}`] : []),
   ...(manifest?.documentFileId ? [`/shipping/files/${manifest.documentFileId}`] : []),
   ...(pickup ? [`/shipments/pickups/${pickup.id}`] : []),
+  ...(location ? [`/locations/${location.id}`] : []),
 ];
 
 const failures = [];
@@ -70,6 +73,16 @@ for (const path of lists) {
 for (const path of records) {
   const { status } = await get(path, INTRUDER);
   if (status !== 404) failures.push(`${path}: expected 404, got ${status}`);
+}
+// Writes: another brand must not be able to edit a pickup location (404, nothing changed).
+if (location) {
+  const response = await fetch(`${BASE}/locations/${location.id}`, {
+    method: 'PATCH',
+    headers: { 'x-organisation-id': INTRUDER, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'intruder' }),
+  });
+  if (response.status !== 404)
+    failures.push(`PATCH /locations/${location.id}: expected 404, got ${response.status}`);
 }
 const stats = (await get('/orders/stats', INTRUDER)).body;
 if (stats?.totalOrders) failures.push(`/orders/stats: totalOrders ${stats.totalOrders}`);

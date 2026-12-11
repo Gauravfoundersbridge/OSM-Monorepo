@@ -81,6 +81,10 @@ export class MasterDataService {
       pincode: dto.address.pincode,
       gstin: dto.gstin ?? null,
       isActive: dto.isActive ?? true,
+      contactName: dto.contactName?.trim() || null,
+      contactPhone: dto.contactPhone?.trim() || null,
+      contactEmail: dto.contactEmail?.trim() || null,
+      isDefault: dto.isDefault ?? false,
       createdBy: actor?.by ?? null,
       updatedBy: actor?.by ?? null,
     });

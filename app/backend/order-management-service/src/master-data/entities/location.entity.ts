@@ -30,6 +30,15 @@ export class Location {
   @Column({ type: 'char', length: 6 }) pincode!: string;
   @Column({ type: 'varchar', length: 15, nullable: true }) gstin!: string | null;
   @Column({ name: 'is_active', type: 'boolean', default: true }) isActive!: boolean;
+  /** Pickup contact the courier calls (pickup addresses per brand, 11 Dec 2026). */
+  @Column({ name: 'contact_name', type: 'varchar', length: 120, nullable: true })
+  contactName!: string | null;
+  @Column({ name: 'contact_phone', type: 'varchar', length: 20, nullable: true })
+  contactPhone!: string | null;
+  @Column({ name: 'contact_email', type: 'varchar', length: 160, nullable: true })
+  contactEmail!: string | null;
+  /** The brand's default pickup location (at most one per organisation). */
+  @Column({ name: 'is_default', type: 'boolean', default: false }) isDefault!: boolean;
 
   @VersionColumn({ default: 1 }) version!: number;
   @Column({ name: 'created_by', type: 'varchar', length: 128, nullable: true })

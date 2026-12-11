@@ -1,3 +1,5 @@
+import { writeXlsx } from '../../common/xlsx/xlsx';
+import { parseCsv } from './csv';
 /** Column order of the downloadable template. One row per line item; rows sharing order_number form one order. */
 export const ORDER_CSV_COLUMNS = [
   'order_number',
@@ -131,3 +133,9 @@ export const CSV_FIELD_NAMES: [RegExp, string][] = [
 
 export const toCsvFieldNames = (message: string): string =>
   CSV_FIELD_NAMES.reduce((text, [pattern, name]) => text.replace(pattern, name), message);
+
+/** The same template as an Excel workbook (rows of the CSV template). */
+export function orderImportTemplateXlsx(): Buffer {
+  const rows = parseCsv(ORDER_CSV_TEMPLATE).map((row) => row.cells);
+  return writeXlsx(rows, { sheetName: 'Orders' });
+}

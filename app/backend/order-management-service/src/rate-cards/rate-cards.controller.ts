@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpCode,
   Param,
@@ -10,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -28,6 +30,8 @@ import {
   UpdateRateCardDto,
 } from './dto/rate-card.dto';
 import { RateCard } from './rate-card.entity';
+import { rateCardTemplateCsv, rateCardTemplateXlsx } from './rate-card-csv';
+import { XLSX_CONTENT_TYPE } from '../common/xlsx/xlsx';
 import { MAX_RATE_CARD_FILE_BYTES, RateCardDetail, RateCardsService } from './rate-cards.service';
 
 const upload = FileInterceptor('file', {
@@ -49,6 +53,21 @@ export class RateCardsController {
     @Query() query: ListRateCardsQuery,
   ): Promise<ListResult<RateCard>> {
     return this.rateCards.list(organisationId, query);
+  }
+
+  /** Slab upload templates (declared before `:id`). */
+  @Get('template.csv')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="rate-card-template.csv"')
+  templateCsv(): string {
+    return rateCardTemplateCsv();
+  }
+
+  @Get('template.xlsx')
+  @Header('Content-Type', XLSX_CONTENT_TYPE)
+  @Header('Content-Disposition', 'attachment; filename="rate-card-template.xlsx"')
+  templateXlsx(): StreamableFile {
+    return new StreamableFile(rateCardTemplateXlsx());
   }
 
   @Post()
@@ -104,7 +123,7 @@ export class RateCardsController {
     return this.rateCards.replaceZones(organisationId, id, dto.rules, version, actor);
   }
 
-  /** multipart `file`: CSV `mode,zone,slab_from_g,slab_to_g,charge,additional_per_g,additional_charge,tat_days` (rupees). */
+  /** multipart `file`: CSV or Excel (.xlsx) `mode,zone,slab_from_g,slab_to_g,charge,additional_per_g,additional_charge,tat_days` (rupees). */
   @Post(':id/import')
   @HttpCode(200)
   @UseInterceptors(upload)

@@ -10,8 +10,10 @@ import {
   cleanMapping,
   ImportMapping,
   ImportTable,
+  loadImportContent,
   mappingProblems,
   readImportTable,
+  storeImportContent,
   suggestMapping,
   toRowErrors,
 } from './import-mapping';
@@ -170,7 +172,7 @@ export class ImportJobsService {
       job = await this.findJob(organisationId, request.previewId);
       if (job.status !== 'preview')
         throw new BadRequestException('This import has already been started');
-      table = readImportTable(job.fileName, Buffer.from(job.fileContent, 'utf8'));
+      table = readImportTable(job.fileName, loadImportContent(job.fileContent));
       if (requested) job.mapping = requested;
     } else {
       const read = this.readFile(file);
@@ -241,7 +243,7 @@ export class ImportJobsService {
       messages.set(error.row, [...(messages.get(error.row) ?? []), error.message]);
     let table: ImportTable;
     try {
-      table = readImportTable(job.fileName, Buffer.from(job.fileContent, 'utf8'));
+      table = readImportTable(job.fileName, loadImportContent(job.fileContent));
     } catch {
       table = { columns: [], rows: [] };
     }
@@ -304,7 +306,7 @@ export class ImportJobsService {
       { status: 'running', startedAt: new Date(), ...counters, errors: [] },
     );
     try {
-      const table = readImportTable(job.fileName, Buffer.from(job.fileContent, 'utf8'));
+      const table = readImportTable(job.fileName, loadImportContent(job.fileContent));
       const { groups, ungrouped } = groupByOrderNumber(applyMapping(table, job.mapping));
       await this.jobs.update(
         { id: job.id, organisationId },
@@ -381,7 +383,11 @@ export class ImportJobsService {
       throw new BadRequestException('The file needs a header row and at least one data row');
     if (table.rows.length > MAX_JOB_ROWS)
       throw new BadRequestException(`At most ${MAX_JOB_ROWS} rows per file`);
-    return { fileName: file.originalname, content: file.buffer.toString('utf8'), table };
+    return {
+      fileName: file.originalname,
+      content: storeImportContent(file.originalname, file.buffer),
+      table,
+    };
   }
 
   /** Mapping from the request (JSON object or string) or a saved mapping by name; undefined = suggest. */

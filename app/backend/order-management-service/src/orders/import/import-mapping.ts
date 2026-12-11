@@ -1,3 +1,4 @@
+import { looksLikeLegacyXls, readXlsx } from '../../common/xlsx/xlsx';
 import { parseCsv } from './csv';
 import { CsvRecord, ORDER_CSV_COLUMNS, OrderCsvColumn, REQUIRED_COLUMNS } from './order-csv';
 
@@ -11,15 +12,36 @@ export interface ImportTable {
 }
 
 /**
- * File readers by extension. Only CSV today; an Excel reader (xlsx) plugs in here once its
- * dependency is approved, and everything downstream works on `ImportTable`.
+ * File readers by extension (CSV, Excel .xlsx — approved by the client 11 Dec 2026, read by our own
+ * dependency-free reader). Everything downstream works on `ImportTable`.
  */
 const READERS: Record<string, (content: Buffer) => ImportTable> = {
   csv: (content) => {
+    if (looksLikeLegacyXls(content) || content.readUInt32LE(0) === 0x04034b50)
+      throw new SyntaxError('This is an Excel file: upload it with the .xlsx extension');
     const rows = parseCsv(content.toString('utf8'));
     return { columns: (rows[0]?.cells ?? []).map((cell) => cell.trim()), rows: rows.slice(1) };
   },
+  xlsx: (content) => {
+    const rows = readXlsx(content);
+    return { columns: (rows[0]?.cells ?? []).map((cell) => cell.trim()), rows: rows.slice(1) };
+  },
 };
+
+/** Excel files are kept base64 in the job's text column; CSV stays plain text (older jobs). */
+const STORED_BINARY_PREFIX = 'base64:';
+
+export function storeImportContent(fileName: string, content: Buffer): string {
+  return importFileExtension(fileName) === 'csv'
+    ? content.toString('utf8')
+    : STORED_BINARY_PREFIX + content.toString('base64');
+}
+
+export function loadImportContent(stored: string): Buffer {
+  return stored.startsWith(STORED_BINARY_PREFIX)
+    ? Buffer.from(stored.slice(STORED_BINARY_PREFIX.length), 'base64')
+    : Buffer.from(stored, 'utf8');
+}
 
 export const SUPPORTED_IMPORT_EXTENSIONS = Object.keys(READERS);
 
@@ -29,7 +51,12 @@ export function importFileExtension(fileName: string): string {
 
 /** Throws SyntaxError (unreadable file) or RangeError (unsupported type). */
 export function readImportTable(fileName: string, content: Buffer): ImportTable {
-  const reader = READERS[importFileExtension(fileName)];
+  const extension = importFileExtension(fileName);
+  if (extension === 'xls')
+    throw new RangeError(
+      'Old Excel format (.xls) is not supported. Save the file as .xlsx and upload again',
+    );
+  const reader = READERS[extension];
   if (!reader)
     throw new RangeError(
       `Unsupported file type. Upload a ${SUPPORTED_IMPORT_EXTENSIONS.map((e) => `.${e}`).join(' or ')} file`,

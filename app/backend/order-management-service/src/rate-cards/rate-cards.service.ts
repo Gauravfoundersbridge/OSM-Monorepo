@@ -26,7 +26,7 @@ import {
   UpdateRateCardDto,
   ZoneRuleDto,
 } from './dto/rate-card.dto';
-import { parseRateCardCsv, RateCardCsvError } from './rate-card-csv';
+import { parseRateCardFile, RateCardCsvError } from './rate-card-csv';
 import { RateCard, RateCardSlab, ZoneRuleRow } from './rate-card.entity';
 
 export const STANDARD_ZONES = ['A', 'B', 'C', 'D', 'E'];
@@ -236,10 +236,11 @@ export class RateCardsService {
     file: { buffer: Buffer; size: number } | undefined,
     actor?: ChangeActor,
   ): Promise<{ imported: number; errors: RateCardCsvError[] }> {
-    if (!file?.buffer?.length) throw new BadRequestException('Attach the rate card CSV as "file".');
+    if (!file?.buffer?.length)
+      throw new BadRequestException('Attach the rate card CSV or Excel (.xlsx) file as "file".');
     if (file.size > MAX_RATE_CARD_FILE_BYTES)
       throw new BadRequestException('The file is larger than 2 MB.');
-    const parsed = parseRateCardCsv(file.buffer.toString('utf8'));
+    const parsed = parseRateCardFile(file.buffer);
     if (parsed.errors.length) return { imported: 0, errors: parsed.errors };
     let imported = 0;
     let problems: string[] = [];

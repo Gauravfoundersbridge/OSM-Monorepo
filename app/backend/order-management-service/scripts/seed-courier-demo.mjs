@@ -163,6 +163,25 @@ const COURIERS = [
   },
 ];
 
+// ---- Brand profiles (client answer 11 Dec 2026: rate cards differ per company) ----
+// BRAND_PROFILE=urban-threads: only Delhivery and Shiprocket (with Ekart), on the brand's own
+// negotiated contract (RATE_MULTIPLIER, default 1.2 for that profile) and a higher COD fee.
+const BRAND_PROFILE = process.env.BRAND_PROFILE ?? 'demo';
+const PROFILES = {
+  demo: { couriers: null, multiplier: 1, codFixedPaise: null, cardSuffix: 'standard 2026-27' },
+  'urban-threads': {
+    couriers: ['Delhivery', 'Shiprocket', 'Ekart (via Shiprocket)'],
+    multiplier: 1.2,
+    codFixedPaise: 4500,
+    cardSuffix: 'Urban Threads contract 2026-27',
+  },
+};
+const profile = PROFILES[BRAND_PROFILE] ?? PROFILES.demo;
+const MULTIPLIER = Number(process.env.RATE_MULTIPLIER ?? profile.multiplier);
+const scale = (values) => values.map((v) => Math.round(v * MULTIPLIER));
+const SELECTED = COURIERS.filter((c) => !profile.couriers || profile.couriers.includes(c.label));
+console.log(`Brand profile ${BRAND_PROFILE}: ${SELECTED.length} couriers, rates x${MULTIPLIER}.`);
+
 // ---- Run ----
 const existing = new Map(
   itemsOf(await call('GET', '/courier-accounts?limit=200')).map((a) => [a.label, a]),
@@ -174,7 +193,7 @@ console.log(`Pincode master: ${pincodes.length} pincodes; locations: ${locations
 
 const accounts = new Map();
 const created = [];
-for (const courier of COURIERS) {
+for (const courier of SELECTED) {
   if (existing.has(courier.label)) {
     accounts.set(courier.label, existing.get(courier.label));
     console.log(`= ${courier.label} exists; left unchanged.`);
@@ -213,12 +232,13 @@ for (const courier of COURIERS) {
   if (courier.rates) {
     const rateCard = await call('POST', '/rate-cards', {
       courierAccountId: account.id,
-      name: `${courier.label} standard 2026-27`,
+      name: `${courier.label} ${profile.cardSuffix}`,
       effectiveFrom: new Date().toISOString().slice(0, 10),
       zoneScheme: 'standard',
       volumetricDivisor: 5000,
       gstPct: 18,
       ...courier.terms,
+      ...(profile.codFixedPaise ? { codFeeFixedPaise: profile.codFixedPaise } : {}),
     });
     const slabs = Object.entries(courier.rates).flatMap(([mode, r]) =>
       ZONES.map((zone, i) => ({
@@ -226,9 +246,9 @@ for (const courier of COURIERS) {
         zone,
         slabFromG: 0,
         slabToG: 500,
-        chargePaise: rupees(r.base[i]),
+        chargePaise: rupees(scale(r.base)[i]),
         additionalPerG: 500,
-        additionalChargePaise: rupees(r.extra[i]),
+        additionalChargePaise: rupees(scale(r.extra)[i]),
         tatDays: r.tat[i],
       })),
     );

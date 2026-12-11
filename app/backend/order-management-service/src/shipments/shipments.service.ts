@@ -669,9 +669,10 @@ export class ShipmentsService {
 
     const location = order.shipFromLocationId
       ? await this.locations.findOne({ where: { id: order.shipFromLocationId, organisationId } })
-      : await this.locations.findOne({
+      : // The brand's default pickup location, else its first active one.
+        await this.locations.findOne({
           where: { organisationId, isActive: true },
-          order: { code: 'ASC' },
+          order: { isDefault: 'DESC', code: 'ASC' },
         });
     if (!location)
       throw new UnprocessableEntityException('The order has no ship-from location; set one first.');

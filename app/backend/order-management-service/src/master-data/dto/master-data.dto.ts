@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsEmail,
   IsIn,
   IsInt,
   IsNumber,
@@ -11,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { AddressDto } from '../../orders/dto/create-order.dto';
@@ -21,6 +23,9 @@ const CODE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const CODE_MESSAGE = 'code may use only letters, digits, dot, dash and underscore';
 /** GSTIN: 2-digit state code, PAN, entity number, Z, check character. */
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+/** Indian mobile or landline: optional +91/0, 10 digits (spaces and dashes allowed). */
+const PHONE = /^(\+91[ -]?|0)?[0-9][0-9 -]{8,12}[0-9]$/;
+const PHONE_MESSAGE = 'contactPhone must be a valid phone number';
 const toBool = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
@@ -46,6 +51,44 @@ export class CreateLocationDto {
   @Matches(GSTIN, { message: 'gstin must be a valid 15-character GSTIN' })
   gstin?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsString() @Length(1, 120) contactName?: string;
+  @IsOptional() @Matches(PHONE, { message: PHONE_MESSAGE }) contactPhone?: string;
+  @IsOptional() @IsEmail() @MaxLength(160) contactEmail?: string;
+  @IsOptional() @IsBoolean() isDefault?: boolean;
+}
+
+/** PATCH /v1/locations/:id — every field optional; `version` guards against lost updates. */
+export class UpdateLocationDto {
+  @IsOptional() @IsString() @Length(1, 32) @Matches(CODE, { message: CODE_MESSAGE }) code?: string;
+  @IsOptional() @IsString() @Length(1, 255) name?: string;
+  @IsOptional() @IsIn(LOCATION_TYPES) type?: LocationType;
+  @IsOptional() @ValidateNested() @Type(() => AddressDto) address?: AddressDto;
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(GSTIN, { message: 'gstin must be a valid 15-character GSTIN' })
+  gstin?: string | null;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @Length(1, 120)
+  contactName?: string | null;
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(PHONE, { message: PHONE_MESSAGE })
+  contactPhone?: string | null;
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsEmail()
+  @MaxLength(160)
+  contactEmail?: string | null;
+  @IsOptional() @IsBoolean() isDefault?: boolean;
+  @IsOptional() @IsInt() @Min(1) version?: number;
+}
+
+export class ListLocationsWithRegistrationsQuery extends ListLocationsQuery {
+  /** `registrations` adds each location's status with the brand's courier accounts. */
+  @IsOptional() @IsIn(['registrations']) include?: 'registrations';
 }
 
 export class CreateSkuDto {

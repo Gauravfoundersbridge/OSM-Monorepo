@@ -31,6 +31,11 @@ export interface CourierProvider {
   defaultTracking: 'webhook' | 'polling';
   credentialFields: CredentialField[];
   notes?: string;
+  /**
+   * Plain-language help for brands: what the credentials are and where to get them (client
+   * feedback 11 Dec 2026: the API-login ask was not understood).
+   */
+  credentialHelp: string;
 }
 
 const field = (key: string, label: string, secret: boolean, required = true): CredentialField => ({
@@ -51,6 +56,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ALL_SERVICES,
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'Delhivery gives each brand an API token and a client name. Ask your Delhivery account manager for them, or find them in the Delhivery One panel under Settings → API setup. Ask for a test (staging) token first so we can try labels without creating real shipments.',
     credentialFields: [
       field('apiToken', 'API token', true),
       field('clientName', 'Client name', false),
@@ -65,6 +72,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ['cod', 'prepaid', 'reverse'],
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'Blue Dart shares a login ID, licence key, area code and customer code when API access is enabled on your account. Ask your Blue Dart sales or key-account contact for "API / ShipDart integration" details.',
     credentialFields: [
       field('loginId', 'Login ID', false),
       field('licenseKey', 'License key', true),
@@ -81,6 +90,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ALL_SERVICES,
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'Xpressbees issues an API token for your business account. Ask your Xpressbees account manager for the B2C API token (and B2B token if you ship B2B).',
     credentialFields: [
       field('b2cToken', 'B2C token', true),
       field('b2bToken', 'B2B token', true, false),
@@ -94,6 +105,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ['cod', 'prepaid', 'reverse'],
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'Ecom Express gives an API username and password for your account. Ask your Ecom Express account manager to enable API access.',
     credentialFields: [field('username', 'Username', false), field('password', 'Password', true)],
   },
   {
@@ -104,6 +117,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ['cod', 'prepaid', 'reverse'],
     defaultDivisor: 5000,
     defaultTracking: 'polling',
+    credentialHelp:
+      'DTDC gives an access token and customer code once API access is enabled. Ask your DTDC branch or key-account manager.',
     credentialFields: [
       field('accessToken', 'Access token', true),
       field('customerCode', 'Customer code', false, false),
@@ -117,6 +132,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ['cod', 'prepaid', 'reverse'],
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'Shadowfax gives an API token for your seller account. Ask your Shadowfax account manager to enable API integration.',
     credentialFields: [field('token', 'API token', true)],
   },
   {
@@ -127,6 +144,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ['cod', 'prepaid', 'reverse'],
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'Ekart gives a client ID, username and password for API access. Ask your Ekart (Flipkart Logistics) account manager.',
     credentialFields: [
       field('clientId', 'Client ID', false),
       field('username', 'Username', false),
@@ -141,6 +160,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ALL_SERVICES,
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      "Use your Shiprocket panel: Settings → API → Configure, create an API user (email + password). That user's email and password go here.",
     credentialFields: [
       field('email', 'API user email', false),
       field('password', 'API user password', true),
@@ -155,6 +176,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     services: ALL_SERVICES,
     defaultDivisor: 5000,
     defaultTracking: 'webhook',
+    credentialHelp:
+      'ClickPost gives a username and API key in the ClickPost dashboard under Settings → API keys.',
     credentialFields: [field('username', 'Username', false), field('apiKey', 'API key', true)],
     notes: 'Aggregator: add the couriers you use through ClickPost as child accounts.',
   },

@@ -1,10 +1,11 @@
 import type { RateSlab } from '@oms/oms-domain';
 import { COURIER_MODES } from '../couriers/providers';
-import { parseCsv } from '../orders/import/csv';
+import { CsvRow, parseCsv } from '../orders/import/csv';
+import { looksLikeLegacyXls, looksLikeXlsx, readXlsx, writeXlsx } from '../common/xlsx/xlsx';
 
 /**
  * Rate card slab upload (P2-05, Build Spec 1 §8.5 "upload from the courier's Excel"; CSV until
- * an xlsx library is approved). Columns (header row, any order, case-insensitive):
+ * 11 Dec 2026, then Excel .xlsx too — first sheet, same columns). Columns (header row, any order, case-insensitive):
  * `mode, zone, slab_from_g, slab_to_g, charge, additional_per_g, additional_charge, tat_days`.
  * Charges are rupees in the file (₹ sign and thousands commas allowed) and become paise.
  */
@@ -44,14 +45,53 @@ function integer(raw: string): number | null {
   return /^\d{1,9}$/.test(text) ? Number(text) : Number.NaN;
 }
 
-export function parseRateCardCsv(text: string): { slabs: RateSlab[]; errors: RateCardCsvError[] } {
-  const errors: RateCardCsvError[] = [];
+type ParsedRateCard = { slabs: RateSlab[]; errors: RateCardCsvError[] };
+
+export function parseRateCardCsv(text: string): ParsedRateCard {
   let rows;
   try {
     rows = parseCsv(text);
   } catch (error) {
     return { slabs: [], errors: [{ row: 0, field: null, message: (error as Error).message }] };
   }
+  return parseRateCardRows(rows);
+}
+
+/** CSV or Excel (.xlsx), detected from the bytes (the upload carries no reliable file name). */
+export function parseRateCardFile(buffer: Buffer): ParsedRateCard {
+  if (!looksLikeXlsx(buffer) && !looksLikeLegacyXls(buffer))
+    return parseRateCardCsv(buffer.toString('utf8'));
+  try {
+    return parseRateCardRows(readXlsx(buffer));
+  } catch (error) {
+    return { slabs: [], errors: [{ row: 0, field: null, message: (error as Error).message }] };
+  }
+}
+
+/** Example rows for the downloadable template (rupees, grams). */
+export const RATE_CARD_TEMPLATE_ROWS: string[][] = [
+  [...RATE_CARD_CSV_COLUMNS],
+  ...(
+    [
+      ['A', '32', '28', '2'],
+      ['B', '38', '32', '3'],
+      ['C', '45', '40', '4'],
+      ['D', '52', '46', '5'],
+      ['E', '65', '58', '7'],
+    ] as const
+  ).map(([zone, charge, extra, tat]) => ['surface', zone, '0', '500', charge, '500', extra, tat]),
+];
+
+export function rateCardTemplateCsv(): string {
+  return RATE_CARD_TEMPLATE_ROWS.map((row) => row.join(',')).join('\r\n') + '\r\n';
+}
+
+export function rateCardTemplateXlsx(): Buffer {
+  return writeXlsx(RATE_CARD_TEMPLATE_ROWS, { sheetName: 'Rate card' });
+}
+
+export function parseRateCardRows(rows: CsvRow[]): ParsedRateCard {
+  const errors: RateCardCsvError[] = [];
   const [header, ...data] = rows;
   if (!header)
     return { slabs: [], errors: [{ row: 0, field: null, message: 'The file is empty.' }] };

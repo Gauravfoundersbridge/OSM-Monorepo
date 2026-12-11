@@ -5,7 +5,9 @@ import { OrdersService } from '../orders.service';
 import { ImportJob } from './import-job.entity';
 import { ImportJobsService, PROGRESS_EVERY, UploadedImportFile } from './import-jobs.service';
 import { ImportMappingTemplate } from './import-mapping.entity';
-import { ORDER_CSV_TEMPLATE } from './order-csv';
+import { ORDER_CSV_TEMPLATE, orderImportTemplateXlsx } from './order-csv';
+import { parseCsv } from './csv';
+import { writeXlsx } from '../../common/xlsx/xlsx';
 import { OrderImportService } from './order-import.service';
 
 const ORG = '0b5f7c1e-7a2d-4d3e-9a51-2f3b4c5d6e7f';
@@ -176,6 +178,42 @@ describe('ImportJobsService', () => {
     expect(lines[1]).toMatch(/^2,#1001,.*,Not imported: another row of order 1001 has errors$/);
     expect(lines[2]).toMatch(/^3,#1001,.*,x,199,item 2: quantity/);
     expect(lines[3]).toMatch(/^4,#1002,.*customer_phone/);
+  });
+
+  it('imports an Excel (.xlsx) file end to end: preview, stored job, run, errors file', async () => {
+    const { service, create } = setup();
+    const buffer = writeXlsx(parseCsv(SHOPIFY).map((row) => row.cells));
+    const upload: UploadedImportFile = { originalname: 'orders.xlsx', size: buffer.length, buffer };
+    const preview = await service.preview(ORG, upload, {}, ACTOR);
+    const { jobId } = await service.start(ORG, undefined, { previewId: preview.jobId }, ACTOR);
+    await service.run(ORG, jobId);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await service.get(ORG, jobId)).toMatchObject({ status: 'done', created: 1, failed: 2 });
+    const { csv, fileName } = await service.errorsCsv(ORG, jobId);
+    expect(fileName).toBe('orders-errors.csv');
+    expect(csv.trim().split('\r\n')).toHaveLength(4);
+  });
+
+  it('reads the Excel import template like the CSV one', async () => {
+    const { service } = setup();
+    const buffer = orderImportTemplateXlsx();
+    const preview = await service.preview(
+      ORG,
+      { originalname: 'template.xlsx', size: buffer.length, buffer },
+      {},
+      ACTOR,
+    );
+    const csvPreview = await service.preview(ORG, file(ORDER_CSV_TEMPLATE), {}, ACTOR);
+    expect(preview.columns).toEqual(csvPreview.columns);
+    expect(preview.rowCount).toBe(csvPreview.rowCount);
+    expect(preview.sampleRows).toEqual(csvPreview.sampleRows);
+  });
+
+  it('refuses legacy .xls with a plain message', async () => {
+    const { service } = setup();
+    await expect(service.preview(ORG, file('x', 'orders.xls'), {}, ACTOR)).rejects.toThrow(
+      /Save the file as \.xlsx/,
+    );
   });
 
   it('counts a re-uploaded file as duplicates', async () => {

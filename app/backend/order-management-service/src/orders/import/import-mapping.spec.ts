@@ -150,6 +150,9 @@ describe('mapping helpers', () => {
   });
 
   it('rejects unsupported file types', () => {
-    expect(() => readImportTable('orders.xlsx', Buffer.from(''))).toThrow(/Upload a \.csv file/);
+    expect(() => readImportTable('orders.pdf', Buffer.from(''))).toThrow(
+      /Upload a \.csv or \.xlsx file/,
+    );
+    expect(() => readImportTable('orders.xlsx', Buffer.from('a,b'))).toThrow(/not a valid \.xlsx/);
   });
 });

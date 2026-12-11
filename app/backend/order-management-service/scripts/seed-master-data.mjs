@@ -11,8 +11,8 @@
  * Connection: POSTGRES_HOST/PORT/USER/PASSWORD/DATABASE, same defaults as src/config/config.ts.
  *
  * The pincode list is a hand-picked starter set (head-office pincodes of major cities; district
- * names may lag recent re-organisations). The full India Post master (~19k pincodes, Build Spec 1
- * §13 "seeded from the public dataset") needs a data source decision before it is loaded.
+ * names may lag recent re-organisations). The full India Post master (19,097 pincodes, Build Spec 1
+ * §13) is loaded by `npm run seed:pincodes` (scripts/seed-pincodes-india-post.mjs).
  */
 import pg from 'pg';
 
@@ -279,9 +279,52 @@ const PINCODES = [
   ['396210', 'Daman', 'Daman', 'Dadra and Nagar Haveli and Daman and Diu'],
 ];
 
-const LOCATIONS = [
+/**
+ * Brand profiles (client answer 11 Dec 2026: each brand gives its own pickup addresses).
+ * BRAND_PROFILE=urban-threads seeds the second demo brand's own warehouse and store.
+ */
+const BRAND_PROFILE = process.env.BRAND_PROFILE ?? 'demo';
+const PROFILE_LOCATIONS = {
+  'urban-threads': [
+    {
+      code: 'WH-SUR-01',
+      name: 'Surat fulfilment centre',
+      type: 'warehouse',
+      gstin: '24AAACU1234F1Z6',
+      contact: ['Hetal Shah', '+91 98250 44110', 'surat-wh@urbanthreads.in'],
+      isDefault: true,
+      address: {
+        line1: 'Unit 7, Sachin GIDC, Road No. 4',
+        city: 'Surat',
+        state: 'Gujarat',
+        pincode: '394230',
+        country: 'IN',
+      },
+    },
+    {
+      code: 'ST-JAI-01',
+      name: 'Jaipur MI Road store',
+      type: 'store',
+      gstin: '08AAACU1234F1Z9',
+      contact: ['Arjun Meena', '+91 94140 22781', 'jaipur-store@urbanthreads.in'],
+      isDefault: false,
+      address: {
+        line1: '41 MI Road, near Panch Batti',
+        city: 'Jaipur',
+        state: 'Rajasthan',
+        pincode: '302001',
+        country: 'IN',
+      },
+    },
+  ],
+};
+
+const DEMO_LOCATIONS = [
   {
     code: 'WH-BLR-01',
+    gstin: '29AABCD1234E1Z5',
+    contact: ['Ravi Kumar', '+91 98450 12345', 'blr-wh@demobrand.in'],
+    isDefault: true,
     name: 'Bengaluru main warehouse',
     type: 'warehouse',
     address: {
@@ -294,6 +337,9 @@ const LOCATIONS = [
   },
   {
     code: 'ST-MUM-01',
+    gstin: '27AABCD1234E1Z1',
+    contact: ['Sneha Patil', '+91 98200 33456', 'andheri@demobrand.in'],
+    isDefault: false,
     name: 'Andheri store',
     type: 'store',
     address: {
@@ -305,6 +351,8 @@ const LOCATIONS = [
     },
   },
 ];
+
+const LOCATIONS = PROFILE_LOCATIONS[BRAND_PROFILE] ?? DEMO_LOCATIONS;
 
 // Same codes, titles, HSN, price (₹ → MRP in paise), tax and weight as seed-demo-orders.mjs.
 // Dimensions are packed size in mm.
@@ -331,7 +379,10 @@ const client = new pg.Client({
 await client.connect();
 try {
   await client.query('BEGIN');
-  for (const [pincode, city, district, state] of PINCODES) {
+  // The India Post master (seed:pincodes) supersedes the starter list: skip it when loaded.
+  const { rows: pinRows } = await client.query('SELECT count(*)::int AS n FROM "pincodes"');
+  const skipPincodes = process.env.SKIP_PINCODES === 'true' || pinRows[0].n > 1000;
+  for (const [pincode, city, district, state] of skipPincodes ? [] : PINCODES) {
     const [stateCode, zone] = STATES[state];
     await client.query(
       `INSERT INTO "pincodes" ("pincode", "city", "district", "state", "state_code", "zone", "is_metro", "is_serviceable_hint")
@@ -355,9 +406,28 @@ try {
   let locations = 0;
   for (const l of LOCATIONS) {
     const r = await client.query(
-      `INSERT INTO "locations" ("organisation_id", "code", "name", "type", "address", "pincode")
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT ("organisation_id", "code") DO NOTHING`,
-      [ORG, l.code, l.name, l.type, JSON.stringify(l.address), l.address.pincode],
+      `INSERT INTO "locations" ("organisation_id", "code", "name", "type", "address", "pincode",
+         "gstin", "contact_name", "contact_phone", "contact_email", "is_default")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       ON CONFLICT ("organisation_id", "code") DO UPDATE SET
+         "gstin" = COALESCE("locations"."gstin", EXCLUDED."gstin"),
+         "contact_name" = COALESCE("locations"."contact_name", EXCLUDED."contact_name"),
+         "contact_phone" = COALESCE("locations"."contact_phone", EXCLUDED."contact_phone"),
+         "contact_email" = COALESCE("locations"."contact_email", EXCLUDED."contact_email")`,
+      [
+        ORG,
+        l.code,
+        l.name,
+        l.type,
+        JSON.stringify(l.address),
+        l.address.pincode,
+        l.gstin ?? null,
+        l.contact?.[0] ?? null,
+        l.contact?.[1] ?? null,
+        l.contact?.[2] ?? null,
+        // Default only when the brand has no default yet (one per organisation).
+        false,
+      ],
     );
     locations += r.rowCount ?? 0;
   }
@@ -370,9 +440,22 @@ try {
     );
     skus += r.rowCount ?? 0;
   }
+  const preferred = LOCATIONS.find((l) => l.isDefault);
+  if (preferred)
+    await client.query(
+      `UPDATE "locations" SET "is_default" = true
+       WHERE "organisation_id" = $1 AND "code" = $2
+         AND NOT EXISTS (SELECT 1 FROM "locations" WHERE "organisation_id" = $1 AND "is_default")`,
+      [ORG, preferred.code],
+    );
   await client.query('COMMIT');
   console.log(
-    JSON.stringify({ pincodes: PINCODES.length, newLocations: locations, newSkus: skus }),
+    JSON.stringify({
+      brandProfile: BRAND_PROFILE,
+      pincodes: skipPincodes ? 'skipped (master already loaded)' : PINCODES.length,
+      newLocations: locations,
+      newSkus: skus,
+    }),
   );
 } catch (error) {
   await client.query('ROLLBACK');

@@ -12,6 +12,7 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -45,7 +46,8 @@ import {
   OrdersService,
 } from './orders.service';
 import { ImportSummary, OrderImportService } from './import/order-import.service';
-import { ORDER_CSV_TEMPLATE } from './import/order-csv';
+import { ORDER_CSV_TEMPLATE, orderImportTemplateXlsx } from './import/order-csv';
+import { XLSX_CONTENT_TYPE } from '../common/xlsx/xlsx';
 
 /** The parts of a multer upload this controller reads. */
 interface UploadedCsv {
@@ -127,6 +129,14 @@ export class OrdersController {
   @Header('Content-Disposition', 'attachment; filename="orders-import-template.csv"')
   importTemplate(): string {
     return ORDER_CSV_TEMPLATE;
+  }
+
+  /** Excel version of the import template (client approved .xlsx, 11 Dec 2026). */
+  @Get('import/template.xlsx')
+  @Header('Content-Type', XLSX_CONTENT_TYPE)
+  @Header('Content-Disposition', 'attachment; filename="orders-import-template.xlsx"')
+  importTemplateXlsx(): StreamableFile {
+    return new StreamableFile(orderImportTemplateXlsx());
   }
 
   /** multipart/form-data with the CSV in field `file`. Always 200 with a per-order report. */
