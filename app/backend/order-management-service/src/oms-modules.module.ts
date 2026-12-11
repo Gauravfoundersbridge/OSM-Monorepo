@@ -16,6 +16,8 @@ import { AllocationRulesModule } from './allocation-rules/allocation-rules.modul
 import { CouriersModule } from './couriers/couriers.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShippingModule } from './shipping/shipping.module';
+import { ShippingDashboardModule } from './shipping-dashboard/shipping-dashboard.module';
+import { PublicTrackingModule } from './public-tracking/public-tracking.module';
 
 /**
  * OMS sub-modules from Build Spec 1 §3 that have no tables yet (P1-17). Order matters: nested
@@ -40,6 +42,8 @@ import { ShippingModule } from './shipping/shipping.module';
     AllocationRulesModule,
     CouriersModule,
     SettingsModule,
+    ShippingDashboardModule,
+    PublicTrackingModule,
     ShippingModule,
   ],
 })

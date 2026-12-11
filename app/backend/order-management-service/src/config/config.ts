@@ -32,6 +32,10 @@ export interface AppConfig {
    * bytes. Empty in development falls back to a fixed dev key (with a warning).
    */
   courierCredentialsKey: string;
+  /** P3: courier calls go to the sandbox adapter (default outside production). */
+  courierSandbox: boolean;
+  /** Delhivery API base URL (staging by default). */
+  delhiveryBaseUrl: string;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -71,4 +75,8 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   postgresDatabase: process.env.POSTGRES_DATABASE ?? 'oms',
   customerHashPepper: process.env.CUSTOMER_HASH_PEPPER ?? 'replace-me',
   courierCredentialsKey: process.env.COURIER_CREDENTIALS_KEY ?? '',
+  courierSandbox: process.env.COURIER_SANDBOX
+    ? process.env.COURIER_SANDBOX === 'true'
+    : process.env.NODE_ENV !== 'production',
+  delhiveryBaseUrl: process.env.DELHIVERY_BASE_URL ?? 'https://staging-express.delhivery.com',
 }));

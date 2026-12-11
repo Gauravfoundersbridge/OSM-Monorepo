@@ -1,16 +1,37 @@
-import { Controller, Get } from '@nestjs/common';
-import { ListResult } from '../common/list';
-import { emptyPage } from '../common/empty-page';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { OrganisationId } from '../common/organisation-id.decorator';
+import { ShipActor } from '../shipments/shipment-actor.decorator';
+import type { ShipmentActor } from '../shipments/shipment-status';
+import { CreatePickupDto, ListPickupsQuery } from './pickups.dto';
+import { PickupsService } from './pickups.service';
 
-/**
- * Scheduled pickups per location, courier and day (Build Spec 1 §6.4). Phase 1 placeholder (P1-17): the list answers with the
- * standard list shape and no rows until this area's tables are built. `/v1/pickups` is the Build Spec 1 §11 API path, kept as an alias.
- */
+/** Pickups (P3, Build Spec 1 §6.4). `/v1/pickups` is kept as an alias of `/v1/shipments/pickups`. */
 @Controller(['shipments/pickups', 'pickups'])
 export class PickupsController {
+  constructor(private readonly pickups: PickupsService) {}
+
   @Get()
-  list(@OrganisationId() organisationId: string): ListResult<never> {
-    return emptyPage(organisationId);
+  list(@OrganisationId() organisationId: string, @Query() query: ListPickupsQuery) {
+    return this.pickups.list(organisationId, query);
+  }
+
+  @Post()
+  create(
+    @OrganisationId() organisationId: string,
+    @Body() dto: CreatePickupDto,
+    @ShipActor() actor: ShipmentActor,
+  ) {
+    return this.pickups.create(organisationId, dto, actor);
+  }
+
+  @Get(':id')
+  get(@OrganisationId() organisationId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.pickups.get(organisationId, id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(@OrganisationId() organisationId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.pickups.cancel(organisationId, id);
   }
 }

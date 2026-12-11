@@ -17,6 +17,9 @@ if (owner.status !== 200 || !owner.body.items.length) {
 }
 const orderId = owner.body.items[0].id;
 const customer = (await get('/customers?limit=1', OWNER)).body?.items?.[0];
+const shipment = (await get('/shipments?limit=1', OWNER)).body?.items?.[0];
+const manifest = (await get('/shipments/manifests?limit=1', OWNER)).body?.items?.[0];
+const pickup = (await get('/shipments/pickups?limit=1', OWNER)).body?.items?.[0];
 
 const lists = [
   '/orders',
@@ -28,6 +31,9 @@ const lists = [
   '/locations',
   '/skus',
   '/shipments',
+  '/shipments?tab=in_transit',
+  '/shipments/manifests',
+  '/shipments/pickups',
   '/ndr',
   '/returns',
   '/returns/rto',
@@ -44,6 +50,12 @@ const records = [
   `/orders/${orderId}/timeline`,
   `/orders/${orderId}/notes`,
   ...(customer ? [`/customers/${customer.id}`] : []),
+  `/orders/${orderId}/shipments`,
+  ...(shipment ? [`/shipments/${shipment.id}`] : []),
+  ...(shipment?.manifestId ? [`/shipments/manifests/${shipment.manifestId}`] : []),
+  ...(manifest ? [`/shipments/manifests/${manifest.id}`] : []),
+  ...(manifest?.documentFileId ? [`/shipping/files/${manifest.documentFileId}`] : []),
+  ...(pickup ? [`/shipments/pickups/${pickup.id}`] : []),
 ];
 
 const failures = [];

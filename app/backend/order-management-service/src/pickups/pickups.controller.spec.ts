@@ -8,13 +8,4 @@ describe('PickupsController', () => {
       'pickups',
     ]);
   });
-
-  it('returns an empty tenant-scoped page until the pickups tables exist', () => {
-    expect(new PickupsController().list('11111111-1111-4111-8111-111111111111')).toEqual({
-      items: [],
-      nextCursor: null,
-      total: 0,
-      facets: {},
-    });
-  });
 });

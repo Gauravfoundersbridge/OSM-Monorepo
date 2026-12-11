@@ -34,6 +34,20 @@ import { ServiceabilityOverride } from '../serviceability/entities/serviceabilit
 import { Serviceability1765380100000 } from './migrations/1765380100000-Serviceability';
 import { CourierAccount } from '../couriers/courier-account.entity';
 import { RateCard, RateCardSlab, ZoneRuleRow } from '../rate-cards/rate-card.entity';
+import { ShippingCoreAndTracking1765390000000 } from './migrations/1765390000000-ShippingCoreAndTracking';
+import {
+  Shipment,
+  ShipmentItem,
+  ShipmentPackage,
+  ShipmentStatusHistory,
+  ShippingFile,
+} from '../shipments/entities/shipment.entity';
+import { Manifest, ManifestItem, Pickup } from '../shipments/entities/manifest.entity';
+import {
+  ShipmentNotification,
+  ShipmentTrackingEvent,
+  TrackingPageSettings,
+} from '../shipments/entities/tracking.entity';
 import { CourierAccountsAndRateCards1765380000000 } from './migrations/1765380000000-CourierAccountsAndRateCards';
 
 /** Used by the TypeORM CLI (`npm run migration:run`) against the built `dist/`. */
@@ -68,6 +82,17 @@ export default new DataSource({
     RateCard,
     RateCardSlab,
     ZoneRuleRow,
+    Shipment,
+    ShipmentPackage,
+    ShipmentItem,
+    ShipmentStatusHistory,
+    ShippingFile,
+    Manifest,
+    ManifestItem,
+    Pickup,
+    ShipmentTrackingEvent,
+    ShipmentNotification,
+    TrackingPageSettings,
   ],
   migrations: [
     CreateOrdersAndOrderLines1765008000000,
@@ -82,6 +107,7 @@ export default new DataSource({
     ImportJobsAndMappings1765370600000,
     CourierAccountsAndRateCards1765380000000,
     Serviceability1765380100000,
+    ShippingCoreAndTracking1765390000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,
