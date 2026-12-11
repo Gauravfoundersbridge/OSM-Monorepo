@@ -2,6 +2,7 @@ import { KeyboardEvent, ReactNode, useCallback, useEffect, useState } from 'reac
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorList } from '../components/ErrorList';
 import { CourierOptionsCard } from '../couriers/CourierOptionsCard';
+import { OrderShipments } from '../shipments/OrderShipments';
 import { StatusBadge } from '../components/StatusBadge';
 import {
   addNote,
@@ -61,13 +62,8 @@ const USER_ACTIONS = ['confirm', 'hold', 'release', 'cancel', 'complete'];
 /** §5.2 action bar entries whose backend arrives in a later phase. */
 const LATER_ACTIONS: [string, number][] = [
   ['Allocate', 5],
-  ['Assign courier', 3],
-  ['Generate label', 3],
-  ['Print', 3],
-  ['Add to manifest', 3],
   ['Create return', 7],
   ['Issue refund', 7],
-  ['Resend notification', 4],
   ['Duplicate', 10],
   ['Push to channel', 10],
 ];
@@ -320,6 +316,30 @@ export function OrderDetailPage(): JSX.Element {
               >
                 Edit
               </button>
+              {['confirmed', 'allocated', 'packed'].includes(order.status) && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setParams({}, { replace: true });
+                    setTimeout(
+                      () =>
+                        document
+                          .querySelector('.courier-options')
+                          ?.scrollIntoView?.({ behavior: 'smooth' }),
+                      50,
+                    );
+                  }}
+                >
+                  Ship now
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setParams({ tab: 'Shipments' }, { replace: true })}
+              >
+                Shipments
+              </button>
               {LATER_ACTIONS.map(([label, phase]) => (
                 <button key={label} type="button" disabled title={`Available in Phase ${phase}`}>
                   {label}
@@ -389,12 +409,7 @@ export function OrderDetailPage(): JSX.Element {
               />
             )}
             {tab === 'Payments' && <PaymentsTab order={order} />}
-            {tab === 'Shipments' && (
-              <PhaseEmpty phase={3} title="No shipments yet">
-                Shipment cards with AWB, courier, packages, labels, manifest, pickup and tracking
-                arrive with the shipping core.
-              </PhaseEmpty>
-            )}
+            {tab === 'Shipments' && <OrderShipments order={order} />}
             {tab === 'Invoices' && (
               <PhaseEmpty phase={9} title="No invoices yet">
                 Invoice number, GSTIN, IRN and QR, PDF, e-way bill and credit notes arrive with

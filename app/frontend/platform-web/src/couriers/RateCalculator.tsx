@@ -1,4 +1,4 @@
-import { FormEvent, Fragment, useEffect, useState } from 'react';
+import { FormEvent, Fragment, ReactNode, useEffect, useState } from 'react';
 import { ErrorList } from '../components/ErrorList';
 import { errorMessages } from '../orders/api';
 import { SampleBanner } from '../orders/shared';
@@ -258,6 +258,7 @@ export function QuotesTable({
   open,
   onToggle,
   compact,
+  action,
 }: {
   quotes: RateQuote[];
   cheapest?: RateQuote;
@@ -265,8 +266,10 @@ export function QuotesTable({
   open?: string | null;
   onToggle?: (key: string | null) => void;
   compact?: boolean;
+  /** Optional per-row action cell (e.g. "Ship" on the order record). */
+  action?: (quote: RateQuote) => ReactNode;
 }): JSX.Element {
-  const cols = compact ? 7 : 14;
+  const cols = (compact ? 7 : 14) + (action ? 1 : 0);
   return (
     <div className="table-wrap">
       <table className="quotes-table">
@@ -286,6 +289,7 @@ export function QuotesTable({
             <th>Serviceable</th>
             <th />
             {!compact && <th />}
+            {action && <th />}
           </tr>
         </thead>
         <tbody>
@@ -344,6 +348,7 @@ export function QuotesTable({
                       )}
                     </td>
                   )}
+                  {action && <td>{action(q)}</td>}
                 </tr>
                 {open === key && (
                   <tr className="breakdown-row">

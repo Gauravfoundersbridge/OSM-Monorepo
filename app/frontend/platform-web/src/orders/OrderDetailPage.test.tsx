@@ -7,6 +7,12 @@ import { OrderDetailPage } from './OrderDetailPage';
 import * as api from './api';
 import { OrderDetail } from './types';
 
+vi.mock('../shipments/api', () => ({
+  listShipments: vi.fn(() =>
+    Promise.resolve({ items: [], nextCursor: null, total: 0, facets: {} }),
+  ),
+}));
+
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   getOrder: vi.fn(),
@@ -153,7 +159,7 @@ describe('OrderDetailPage', () => {
       'Audit',
     ]);
     fireEvent.click(within(tabs).getByRole('tab', { name: 'Shipments' }));
-    expect(screen.getByText('Phase 3')).toBeInTheDocument();
+    expect(await screen.findByText('No shipments yet')).toBeInTheDocument();
     fireEvent.click(within(tabs).getByRole('tab', { name: 'Timeline' }));
     expect(await screen.findByText('Received → Confirmed')).toBeInTheDocument();
   });

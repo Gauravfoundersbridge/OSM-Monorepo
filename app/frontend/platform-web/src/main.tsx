@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { store } from './store';
 import './styles/app.css';
+import './styles/shipping.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

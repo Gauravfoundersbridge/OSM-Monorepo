@@ -6,22 +6,47 @@ import { RateCardsPage } from '../couriers/RateCardsPage';
 import { ServiceabilityPage } from '../couriers/ServiceabilityPage';
 import { ModuleScreen } from '../oms/ModuleScreen';
 import { SCREENS } from '../oms/screens';
+import { ManifestDetailPage, ManifestsPage } from '../shipments/ManifestsPage';
+import { PickupsPage } from '../shipments/PickupsPage';
+import { ShipmentDetailPage } from '../shipments/ShipmentDetailPage';
+import { ShipmentsListPage } from '../shipments/ShipmentsListPage';
+import { HomeDashboard } from '../shipments/ShippingDashboard';
+import {
+  NotificationsPage,
+  TrackingBoardPage,
+  TrackingSettingsPage,
+} from '../shipments/TrackingPages';
 import { CreateOrderPage } from './CreateOrderPage';
 import { CustomersPage } from './CustomersPage';
-import { DashboardPage } from './DashboardPage';
 import { ExceptionsPage } from './ExceptionsPage';
 import { ImportOrdersPage } from './ImportOrdersPage';
 import { OrderDetailPage } from './OrderDetailPage';
 import { OrdersListPage } from './OrdersListPage';
 
 /** Phase 2 courier screens with live pages; their config screens stay in SCREENS for titles. */
-const LIVE_PATHS = ['customers', 'couriers', 'couriers/rate-cards', 'couriers/serviceability'];
+const LIVE_PATHS = [
+  'customers',
+  'couriers',
+  'couriers/rate-cards',
+  'couriers/serviceability',
+  'shipments',
+  'shipments/manifests',
+  'shipments/pickups',
+];
 
 /** Routes under /orders. Static module paths rank above the order-id route. */
 export function OrdersSection(): JSX.Element {
   return (
     <Routes>
-      <Route index element={<DashboardPage />} />
+      <Route index element={<HomeDashboard />} />
+      <Route path="shipments" element={<ShipmentsListPage />} />
+      <Route path="shipments/manifests" element={<ManifestsPage />} />
+      <Route path="shipments/manifests/:manifestId" element={<ManifestDetailPage />} />
+      <Route path="shipments/pickups" element={<PickupsPage />} />
+      <Route path="shipments/:id" element={<ShipmentDetailPage />} />
+      <Route path="tracking" element={<TrackingBoardPage />} />
+      <Route path="tracking/notifications" element={<NotificationsPage />} />
+      <Route path="tracking/settings" element={<TrackingSettingsPage />} />
       <Route path="all" element={<OrdersListPage />} />
       <Route path="new" element={<CreateOrderPage />} />
       <Route path="import" element={<ImportOrdersPage />} />

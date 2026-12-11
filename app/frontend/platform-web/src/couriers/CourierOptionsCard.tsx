@@ -7,11 +7,16 @@ import { quoteRates } from './api';
 import { courierOptionsRequest, highlights } from './data';
 import { QuotesTable } from './RateCalculator';
 import { sampleDataEnabled, sampleRates } from './sampleCouriers';
-import { RateRequest, RatesResponse } from './types';
+import { RateQuote, RateRequest, RatesResponse } from './types';
+import { CreateShipmentDialog } from '../shipments/CreateShipmentDialog';
 
-/** Read-only courier quotes on the order record (§8.5 expected shipping cost; allocation is P5). */
+/** Courier quotes on the order record (§8.5) with ClickPost-style "Ship" per courier (P3). */
+const SHIPPABLE = ['confirmed', 'allocated', 'packed'];
+
 export function CourierOptionsCard({ order }: { order: OrderDetail }): JSX.Element {
   const [data, setData] = useState<RatesResponse | null>(null);
+  const [shipWith, setShipWith] = useState<RateQuote | null>(null);
+  const canShip = SHIPPABLE.includes(order.status) && !isSampleId(order.id) && !data?.sample;
   const [errors, setErrors] = useState<string[]>([]);
   const request = courierOptionsRequest(order);
   const key = JSON.stringify(request);
@@ -46,7 +51,8 @@ export function CourierOptionsCard({ order }: { order: OrderDetail }): JSX.Eleme
           <span className="card-sub">
             To {request.toPincode} · {(request.weightG / 1000).toLocaleString('en-IN')} kg
             {order.weightEstimateG ? '' : ' (default estimate)'} ·{' '}
-            {request.paymentMode === 'cod' ? 'COD' : 'Prepaid'}. Allocation arrives in Phase 5.
+            {request.paymentMode === 'cod' ? 'COD' : 'Prepaid'}.
+            {canShip ? ' Pick a courier and press Ship.' : ' Confirm the order to ship it.'}
           </span>
         </div>
         <Link className="button" to="/orders/couriers/rate-calculator">
@@ -71,8 +77,24 @@ export function CourierOptionsCard({ order }: { order: OrderDetail }): JSX.Eleme
             cheapest={cheapest}
             fastest={fastest}
             compact
+            action={(q) =>
+              q.serviceable ? (
+                <button
+                  type="button"
+                  className="primary small"
+                  disabled={!canShip}
+                  title={canShip ? undefined : 'Only confirmed orders can be shipped'}
+                  onClick={() => setShipWith(q)}
+                >
+                  Ship
+                </button>
+              ) : null
+            }
           />
         ))}
+      {shipWith && (
+        <CreateShipmentDialog order={order} quote={shipWith} onClose={() => setShipWith(null)} />
+      )}
     </section>
   );
 }

@@ -155,3 +155,127 @@ export function HorizontalBars({ items }: { items: BarItem[] }): JSX.Element {
     </div>
   );
 }
+
+export interface StackSeries {
+  key: string;
+  label: string;
+  colour: string;
+}
+
+/**
+ * Stacked bars per day (shipping dashboard). Each series has a fixed colour and a legend with
+ * labels; hover lists every series' value for the day.
+ */
+export function StackedDailyChart({
+  data,
+  series,
+}: {
+  data: ({ date: string } & Record<string, number | string>)[];
+  series: StackSeries[];
+}): JSX.Element {
+  const [hover, setHover] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(760);
+  useLayoutEffect(() => {
+    if (box.current?.clientWidth) setW(Math.max(280, box.current.clientWidth));
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) =>
+      setW(Math.max(280, Math.round(entry.contentRect.width))),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const value = (d: Record<string, number | string>, key: string) => Number(d[key] ?? 0);
+  const totals = data.map((d) => series.reduce((sum, s) => sum + value(d, s.key), 0));
+  const max = niceMax(Math.max(0, ...totals));
+  const innerW = W - PAD.left - PAD.right;
+  const innerH = H - PAD.top - PAD.bottom;
+  const slot = innerW / Math.max(data.length, 1);
+  const barW = Math.min(28, slot * 0.6);
+  const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
+  const ticks = [0, max / 4, max / 2, (3 * max) / 4, max];
+  const step = Math.max(1, Math.ceil(data.length / 10));
+  const active = hover === null ? null : data[hover];
+
+  return (
+    <div className="chart" ref={box}>
+      <div className="legend inline-legend">
+        {series.map((s) => (
+          <span key={s.key}>
+            <span className="swatch" style={{ background: s.colour }} />
+            {s.label}
+          </span>
+        ))}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Shipments per day">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line className="grid-line" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
+            <text className="axis-label" x={PAD.left - 8} y={y(t) + 4} textAnchor="end">
+              {Number.isInteger(t) ? t : t.toFixed(1)}
+            </text>
+          </g>
+        ))}
+        {data.map((d, i) => {
+          const cx = PAD.left + slot * i + slot / 2;
+          let acc = 0;
+          return (
+            <g key={d.date} className={hover !== null && hover !== i ? 'dim-group' : undefined}>
+              {series.map((s) => {
+                const v = value(d, s.key);
+                if (!v) return null;
+                const top = y(acc + v);
+                const bottom = y(acc);
+                acc += v;
+                return (
+                  <rect
+                    key={s.key}
+                    x={cx - barW / 2}
+                    y={top}
+                    width={barW}
+                    height={Math.max(0, bottom - top - 1)}
+                    fill={s.colour}
+                  />
+                );
+              })}
+              {i % step === 0 && (
+                <text className="axis-label" x={cx} y={H - 8} textAnchor="middle">
+                  {dayLabel(d.date)}
+                </text>
+              )}
+              <rect
+                className="hit"
+                x={PAD.left + slot * i}
+                y={PAD.top}
+                width={slot}
+                height={innerH}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+              />
+            </g>
+          );
+        })}
+      </svg>
+      {active && hover !== null && (
+        <div
+          className="tooltip"
+          style={{
+            left: `${((PAD.left + slot * hover + slot / 2) / W) * 100}%`,
+            top: `${(Math.max(y(totals[hover]) - 8, 8) / H) * 100}%`,
+          }}
+        >
+          <b>{dayLabel(active.date)}</b>
+          {series.map((s) => (
+            <span key={s.key} className="tt-row">
+              <span className="swatch" style={{ background: s.colour }} />
+              {s.label} {value(active, s.key)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './layout/AppShell';
 import { OrdersSection } from './orders/OrdersSection';
 import { HealthPage } from './pages/HealthPage';
+import { PublicTrackingPage } from './shipments/PublicTrackingPage';
 
 /**
  * Only shipped features are routed. Other modules (warehouse, accounting, reconciliation,
@@ -10,6 +11,9 @@ import { HealthPage } from './pages/HealthPage';
 export function App(): JSX.Element {
   return (
     <Routes>
+      {/* Public customer tracking page: no shell, no login (§6.5). */}
+      <Route path="/track/:slug" element={<PublicTrackingPage />} />
+      <Route path="/track/:slug/:ref" element={<PublicTrackingPage />} />
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/orders" replace />} />
         <Route path="/orders/*" element={<OrdersSection />} />

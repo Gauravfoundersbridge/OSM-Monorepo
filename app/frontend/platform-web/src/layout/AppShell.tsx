@@ -39,6 +39,9 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: '/orders/shipments', label: 'Shipments', icon: TruckIcon, end: true },
       { to: '/orders/shipments/manifests', label: 'Manifests', icon: ListIcon, end: true },
       { to: '/orders/shipments/pickups', label: 'Pickups', icon: TruckIcon, end: true },
+      { to: '/orders/tracking', label: 'Tracking', icon: RouteIcon, end: true },
+      { to: '/orders/tracking/notifications', label: 'Notifications', icon: PulseIcon, end: true },
+      { to: '/orders/tracking/settings', label: 'Tracking page', icon: GearIcon, end: true },
     ],
   },
   {
@@ -97,8 +100,13 @@ const TITLES: [RegExp, string][] = [
   [/^\/orders\/import/, 'Bulk import'],
   [/^\/orders\/exceptions/, 'Exceptions'],
   [/^\/orders\/couriers\/rate-calculator/, 'Rate calculator'],
+  [/^\/orders\/shipments\/manifests\/[^/]+/, 'Manifest'],
+  [/^\/orders\/tracking\/notifications/, 'Notifications'],
+  [/^\/orders\/tracking\/settings/, 'Tracking page'],
+  [/^\/orders\/tracking/, 'Tracking'],
   [/^\/orders\/couriers\/rate-cards\/[^/]+/, 'Rate card'],
   ...SCREENS.map((s): [RegExp, string] => [new RegExp(`^/orders/${s.path}/?$`), s.title]),
+  [/^\/orders\/shipments\/[^/]+/, 'Shipment'],
   [/^\/orders\/[^/]+/, 'Order details'],
   [/^\/system-health/, 'System health'],
 ];

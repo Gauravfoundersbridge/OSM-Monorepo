@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -61,8 +61,45 @@ describe('CourierOptionsCard', () => {
     );
     expect(await screen.findByText('Delhivery B2C')).toBeInTheDocument();
     expect(screen.getByText('Cheapest')).toBeInTheDocument();
-    expect(screen.getByText(/Allocation arrives in Phase 5/)).toBeInTheDocument();
+    expect(screen.getByText(/Confirm the order to ship it/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ship' })).toBeDisabled();
     expect(screen.getByText(/default estimate/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /allocate/i })).not.toBeInTheDocument();
+  });
+
+  it('ships a confirmed order with the chosen courier (ClickPost "Ship now")', async () => {
+    vi.mocked(api.quoteRates).mockResolvedValue({
+      quotes: [
+        {
+          courierAccountId: 'dl',
+          label: 'Delhivery B2C',
+          provider: 'delhivery',
+          mode: 'surface',
+          zone: 'B',
+          serviceable: true,
+          preferred: false,
+          chargeableWeightG: 500,
+          volumetricWeightG: 0,
+          freightPaise: 3500,
+          fuelPaise: 420,
+          codFeePaise: 3500,
+          gstPaise: 1336,
+          totalPaise: 8756,
+          rtoPaise: 4626,
+          reversePaise: null,
+          tatDays: 2,
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <CourierOptionsCard order={{ ...order, status: 'confirmed', orderNo: 'ORD-9' }} />
+      </MemoryRouter>,
+    );
+    const ship = await screen.findByRole('button', { name: 'Ship' });
+    expect(ship).toBeEnabled();
+    fireEvent.click(ship);
+    expect(screen.getByRole('dialog', { name: 'Ship order ORD-9' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create shipment and label' })).toBeEnabled();
   });
 });
