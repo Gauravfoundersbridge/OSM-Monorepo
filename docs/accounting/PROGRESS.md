@@ -1,6 +1,6 @@
 # Books (Accounting) — progress and session handoff
 
-**Paste this file (and `NOTES.md`) into a new Claude session to continue where we stopped.**
+**A new Claude session starts with `SESSION-HANDOFF.md` (in this folder), then this file and `NOTES.md`.**
 
 Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-service` (port 3006) · Spec: D2C OS Build Spec 3 (Books), on top of Spec 0 (Platform Foundation).
 
@@ -21,15 +21,16 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 ## Exactly where it stopped
 
 - `satyam-feat` (`c2109ba`) has B0–B3 complete (PRs #7–#20) and the B4 purchases backend (PR #21).
-- B4 screens built on **`satyam-books-b4-fe`** (from `c2109ba`), **uncommitted**: the Purchases menu (Expenses, Purchase Orders, Goods Received, Bills, Payments Made, Vendor Credits, Payment Runs, Purchase Settings), vendor bank details, and bills on the vendor's page. Details in `17-b4-screens.md`. With these, B4 is complete.
+- B4 screens committed on **`satyam-books-b4-fe`** (`9cd3375`) and pushed; the PR into `satyam-feat` is to be merged. With it, B4 is complete (`17-b4-screens.md`).
+- B5 banking not started: dependencies checked (none blocking) and five decisions listed in `SESSION-HANDOFF.md` §5.
+- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending.
 
 ## Next steps (in order)
 
-1. On Windows: `npm run lint`, `npm run typecheck`, `npm test -w platform-web`; then `npm run start:dev -w accounting-service` and `npm run dev -w platform-web`, and walk Purchases (see "Try it" in `17-b4-screens.md`).
-2. Commit on `satyam-books-b4-fe` (`feat(platform-web): accounting B4 purchase screens`), push, and open a PR into `satyam-feat`.
-3. Share the warehouse contract (`16-b4-purchases.md`, "For the warehouse team") with the WMS team, if not done yet.
-4. Next phase: B5 (banking) — plan it first; the account-aggregator question (open question 1) decides its feeds.
-5. Waiting on the CA: the earlier list, questions 19–24, and B4's 25–27 below.
+1. Merge the B4 screens PR into `satyam-feat`.
+2. Satyam answers the five B5 decisions (`SESSION-HANDOFF.md` §5) and shares sample bank statements.
+3. Write the B5 plan for approval, then backend (`satyam-books-b5-be`), then screens (`satyam-books-b5-fe`).
+4. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
 
 ## Open questions
 
@@ -47,6 +48,11 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 10. Lead: documents inbox (OCR) — which OCR provider or library, and where files are stored (platform).
 
 ## Session log
+
+### 2026-12-12
+
+- B4 screens committed and pushed (`9cd3375`). Walkthroughs of B0–B4 for Satyam; project tracker and the 29 Points-to-Align sent to the client.
+- B5 readiness checked; handoff for a new session written (`SESSION-HANDOFF.md`).
 
 ### 2026-12-10 (night, 4)
 
