@@ -11,26 +11,26 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 
 ## Module status
 
-| Module                             | Owner  | Branch        | Plan                                                          | Current phase | Status                                     |
-| ---------------------------------- | ------ | ------------- | ------------------------------------------------------------- | ------------- | ------------------------------------------ |
-| Order Management (Clickpost)       | Gaurav | `gaurav-feat` | `docs/order-management/`, `GAURAV_PROGRESS.md`                | Step 1 build  | In progress (see session log)              |
-| Warehouse Management (Unicommerce) | Nisha  | `nisha-feat`  | `task.md` (10 phases), session handoff in `nisha-progress.md` | P5 — Inbound  | P1–P4 done; P4 uncommitted on `nisha-feat` |
-| Accounting (Zoho Books)            | —      | —             | —                                                             | —             | Started by the team; details to be added   |
+| Module                             | Owner  | Branch        | Plan                                                          | Current phase | Status                                           |
+| ---------------------------------- | ------ | ------------- | ------------------------------------------------------------- | ------------- | ------------------------------------------------ |
+| Order Management (Clickpost)       | Gaurav | `gaurav-feat` | `docs/order-management/`, `GAURAV_PROGRESS.md`                | Step 1 build  | In progress (see session log)                    |
+| Warehouse Management (Unicommerce) | Nisha  | `nisha-feat`  | `task.md` (10 phases), session handoff in `nisha-progress.md` | P6 — Floor    | P1–P5 done; P6 backend in progress (uncommitted) |
+| Accounting (Zoho Books)            | —      | —             | —                                                             | —             | Started by the team; details to be added         |
 
 ### Warehouse Management — 10 phases (spec: D2C OS Spec 2 — WMS, 7 Dec 2026)
 
-| #   | Phase                                                                                                           | Status                                                                                |
-| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                             |
-| P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                  |
-| P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open) |
-| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done 2026-12-13 (not yet committed)                                                   |
-| P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Not started                                                                           |
-| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | Not started                                                                           |
-| P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Not started                                                                           |
-| P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                           |
-| P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                           |
-| P10 | Valuation, reports, dashboard, acceptance tests, parity sign-off                                                | Not started                                                                           |
+| #   | Phase                                                                                                           | Status                                                                                                              |
+| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                                                           |
+| P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                                                |
+| P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open)                               |
+| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done (2026-12-13, `aa4c987`)                                                                                        |
+| P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Done (2026-12-13, `b44aff4`, `0a87508`; Books consumer for `wms.grn.posted` open — step 3)                          |
+| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | In progress: DB, device registration, PIN sign-in, hardware APIs (uncommitted); bootstrap, sync, PWA, screens to do |
+| P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Not started                                                                                                         |
+| P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                                                         |
+| P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                                                         |
+| P10 | Valuation, reports, dashboard, acceptance tests, parity sign-off                                                | Not started                                                                                                         |
 
 Task checklists per phase: `task.md` section 17. Update this table when a phase finishes.
 
@@ -149,3 +149,11 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
 - `platform-web /warehouse/inbound`: expected receipts (form, CSV import), GRN list and record (scan, edit, excess approval, post, labels), QC queue with photo upload, put-away tasks (split, override); Setup → put-away rules; dashboard inbound KPIs and ageing alert; P5 thresholds.
 - Backend: dashboard inbound block, profile fields for the P5 thresholds, late arrivals stop being overdue, seed resets document sequences.
 - Tests: web 102, backend unit 74, integration 25. P5 ticked in task.md. Screens not committed yet.
+
+### 2026-12-13 — Nisha: WMS P6 backend start (devices, PIN sign-in, hardware)
+
+- `warehouse-management-service` `src/floor/`: devices with one-time QR registration, rotation and revoke;
+  floor PIN sign-in with lockout, idle lock and supervisor override; floor role limited to one warehouse;
+  stations, printers, scales, box presets. `/floor/*` is authenticated by device token + PIN, never by AUTH_DISABLED.
+- Security durations are proposed and await founder approval (see `nisha-progress.md` Session 7, P6-D5).
+- Tests: unit 116, e2e 43 (floor 18), build green. Not committed. Next: P6-BE-03.

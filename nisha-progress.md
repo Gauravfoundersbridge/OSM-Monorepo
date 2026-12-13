@@ -17,13 +17,13 @@
 
 | Item                              | Value                                                                                                                                                                                                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase                     | **P5 done (2026-12-13)**: backend committed `b44aff4`; screens not committed → next **P6** after review                                                                                                                                                                   |
-| Next task                         | Review the inbound screens on :3100 (API :3104) and the P5 decisions below; commit P5-FE-01 when approved; then P6 (task.md §17).                                                                                                                                         |
+| Current phase                     | **P6 in progress (2026-12-13)**: P6-DB-01, BE-01, BE-02 + hardware setup APIs done locally, **not committed**. P5 committed (`0a87508`, `5037b7f`).                                                                                                                       |
+| Next task                         | Review and commit P6-BE-01/02; founder sign-off on P6-D5 durations; then P6-BE-03 (bootstrap, tasks, claim, release, heartbeat).                                                                                                                                          |
 | Run locally                       | Docker Desktop → Postgres + Redis · `npm run db:setup -w warehouse-management-service` (build → migrate → seed incl. P4 + P5 data) · API on :3004 · web on :3000. The :3004 process from the morning still runs the P4 build; this session ran the P5 build on **:3104**. |
-| Integration tests                 | `npm run test:e2e -w warehouse-management-service` (DBs `wms_it`, `wms_it_ops`, `wms_it_inbound`)                                                                                                                                                                         |
-| Read first                        | `task.md` §17 P5 · §7.6 · §8.3                                                                                                                                                                                                                                            |
+| Integration tests                 | `POSTGRES_DATABASE=postgres npm run test:e2e -w warehouse-management-service` (DBs `wms_it`, `wms_it_ops`, `wms_it_inbound`, `wms_it_floor`; the admin connection never touches `oms`)                                                                                    |
+| Read first                        | `task.md` §17 P6 · §7.9 · §8.6 · §11                                                                                                                                                                                                                                      |
 | Blockers                          | None.                                                                                                                                                                                                                                                                     |
-| Open questions waiting on someone | P5 decisions below (P5-Q1…Q4); D-18 Owner role; approval thresholds (D-05/Q5); OMS typed client (Gaurav); cron-scheduler wiring (partitions, invariants, expiry sweep, overdue expectations)                                                                              |
+| Open questions waiting on someone | P6-D5 security durations (founder); D-07 floor-app deps (PWA paused); P5-Q1…Q4; D-18 Owner role; approval thresholds (D-05/Q5); OMS typed client (Gaurav); cron wiring; Express `trust proxy` for rate limits                                                             |
 
 --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Current phase | **P1–P3 done (2026-12-11), merged to `development` via PR #23 on 2026-12-11** → next **P4 — Inventory screens, holds, adjustments** |
@@ -39,6 +39,73 @@
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 7 (continued) — 2026-12-13 — P6 review, verification and record-keeping
+
+- **Review before wiring auth (10 points):** spec + task.md review, extra tables justified
+  (floor_sessions, floor_task_claims, floor_rate_limits — no clash with spec tables), rate limits,
+  enumeration (one identical PIN failure answer + dummy hash), flows, AUTH_DISABLED, access levels,
+  isolation, transaction safety. Deviations D1–D8 reported and decided (see Session 7).
+- **Approved diffs applied:** `ServiceAuthGuard` hands `/floor/*` to `FloorAuthGuard` before the
+  AUTH_DISABLED check; `FloorModule` in app.module; shared-types `WmsDeviceStatus` formatting.
+  New `service-auth.guard.spec.ts` tests the real guard (AUTH_DISABLED on and off, `/FLOOR`, `/flooring`).
+- **e2e now uses the real guards:** the stand-in `ProposedPlatformGate` was removed from
+  `test/floor.e2e-spec.ts`; `ServiceAuthGuard` + `WmsAccessGuard` run in app order, and a stub
+  `AuthClient` fails if ever called.
+- **D1/D4/D7 applied:** `POST /wms/devices/register` alias (one-time code only, never a token);
+  printer/scale `code` optional (unique when set), station `name` defaults to code; floor role =
+  one active warehouse (CHECK `ck_wms_user_location_scopes_floor_location` + unique index
+  `uq_wms_user_location_scopes_one_floor`), sign-in ignores all-location floor rows
+  (`usableAtDevice`); floor at BLR + qc at DEL both sign in, each with only that warehouse's role.
+- **D5 durations:** marked PROPOSED, awaiting founder approval, in shared-types, `floor-secrets.ts`,
+  `floor-rate-limiter.ts` and these notes.
+- **Verification (final run):** shared-types build, service build (548 dist files), typecheck, lint
+  (`--max-warnings=0`), Prettier on touched files — all green. Unit 116/116 (20 suites). e2e 43/43
+  with `POSTGRES_DATABASE=postgres`: floor 18, P3 11, P4 10, P5 3, health 1. Migration up → down →
+  up on throwaway `wms_mig_check` (dropped after). `oms` still has migrations 0001–0005 only;
+  CreateFloor not applied there. `ts-jest` "allowJs" warnings are warnings only.
+- **Build/test safety notes:** `npm run build` removes only git-ignored `dist/` + `.tsbuildinfo`;
+  e2e suites drop/recreate only `wms_it`, `wms_it_ops`, `wms_it_inbound`, `wms_it_floor`.
+- **Record-keeping:** the "Start here" rows (Current phase, Next task, Integration tests, Read first,
+  Open questions) were updated earlier today with approval; their previous text is in commit `5037b7f`.
+  From now on this file is append-only: the older "Start here" block from 2026-12-11 and all past
+  entries stay as they are; corrections go in new dated entries.
+- **Still open:** P6-D5 founder approval; D-07 PWA dependencies; Express `trust proxy` for rate limits;
+  rate-limit row cleanup; unused `PIN_LOCKED` / `PIN_NOT_SET` codes; pre-existing case-sensitive
+  `/wms` check in WmsAccessGuard.
+- **Git:** `nisha-feat`, HEAD `5037b7f`, nothing committed or pushed; P6 work is 6 modified code files
+  (additions only) + 29 new files.
+- **Stopped at:** P6-BE-01/02 done and verified locally. Next: review/commit, then P6-BE-03.
+
+### Session 7 — 2026-12-13 — P6 backend: devices, PIN sign-in, hardware setup
+
+- **D-07:** backend first; `/floor` PWA paused until floor-app dependencies are approved.
+- **Migration** `1797292800000-CreateFloor` (not yet on `oms`): printers, scales (code optional,
+  unique when set), box_presets, stations (name defaults to code), floor_devices (token, previous-token
+  and registration-code hashes), floor_sessions (shift / supervisor; one open shift per device),
+  floor_task_claims (one open claim per task), floor_events (append-only), floor_rate_limits;
+  `user_location_scopes.pin_set_at`; floor role = exactly one active warehouse (CHECK + unique index).
+  Up → down → up checked on a throwaway DB.
+- **Backend `src/floor/`:** `/wms/devices` (+ `POST /wms/devices/register` spec alias; QR carries a
+  one-time 24 h code, never the device token), re-issue code, edit, revoke, status; `/floor/devices/register`,
+  `rotate-token`, `device`, `login`, `unlock`, `logout`, `supervisor-pin`, `me`; `/wms/floor-users` PIN admin;
+  stations, printers, scales, box presets. `FloorAuthGuard` (deny by default); `ServiceAuthGuard` hands
+  `/floor/*` to it before the AUTH_DISABLED check; `FloorModule` in app.module.
+- **Security:** scrypt PINs, SHA-256 tokens, one identical PIN-failure answer + dummy hash, 5-failure
+  lockout, Postgres rate limits, sessions pinned to the device's warehouse, override audited under the
+  supervisor, no self-override.
+- **Tests:** unit 116 (20 suites); e2e 43 (floor 18, P3 11, P4 10, P5 3, health 1), run with
+  `POSTGRES_DATABASE=postgres`. Build, typecheck, lint green.
+- **P6 decisions (2026-12-13, Nisha):** D1 option A + admin alias; D2 standalone floor_devices; D3 keep
+  PIN admin API; D4 hardware codes optional; D6 extra protections kept; D7 floor role one warehouse,
+  other roles elsewhere allowed; D8 test print / read in BE-06 / FL-05.
+- **P6-D5 — PROPOSED, awaiting founder approval:** PIN lockout 30 min after 5 failures (or admin reset);
+  shift 8 h; idle lock 10 min; supervisor override 5 min; device token 90 days, rotation offered in the
+  last 14; old token valid 60 min or until the new one is first used; registration code 24 h single use;
+  offline after 15 min; rate limits registration 10/15 min per address, PIN 10/5 min per device and
+  60/5 min per address.
+- **Found, not fixed (pre-existing):** WmsAccessGuard's `/wms` prefix check is case-sensitive.
+- **Stopped at:** P6-BE-01/02 done locally, nothing committed. P6-BE-03 not started.
 
 ### Session 6 — 2026-12-13 — P5-FE-01 inbound screens
 

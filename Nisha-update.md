@@ -412,3 +412,30 @@ These are the high-impact ones. The full list is in `task.md` §7.
 3. After approval, follow the M1 commit plan (§14), starting with the repo-rule updates and TypeORM wiring (`task.md` M1-DB-01/02).
 4. After every task: tick it in `task.md` **only if implemented and tested**, move it in `nisha-progress.md`, add evidence (test command + result) and a change-log line.
 5. When in doubt, stop and ask (CLAUDE.md).
+
+---
+
+## 17. Update — 2026-12-13 (P1–P5 done, P6 backend in progress)
+
+- **State:** P1–P5 committed on `nisha-feat` (latest `5037b7f`). P6 backend (devices, PIN sign-in,
+  hardware setup) built and verified locally, **not committed**. Details: `nisha-progress.md`
+  Session 7 and Session 7 (continued).
+- **D-07 (floor app):** backend first. The `/floor` PWA and its new dependencies (Workbox, `idb`,
+  `@zxing/browser`, ULID) wait for approval; the §15 row stays Pending until then.
+- **P6 decisions (2026-12-13):** D1 handheld redeems a one-time QR code at
+  `POST /floor/devices/register`, plus admin alias `POST /wms/devices/register`; D2 standalone
+  `floor_devices`; D3 `/wms/floor-users` PIN admin API; D4 hardware codes optional; D6 extra
+  protections kept; D7 floor role = exactly one active warehouse, other roles elsewhere allowed;
+  D8 test print / read in P6-BE-06 / FL-05.
+- **P6-D5 (proposed, awaiting founder approval):** lockout 30 min after 5 failures (or admin reset),
+  shift 8 h, idle lock 10 min, supervisor override 5 min, device token 90 days (rotation offered in
+  the last 14), old token 60 min after rotation, registration code 24 h single use, offline after
+  15 min, rate limits (registration 10/15 min per address; PIN 10/5 min per device, 60/5 min per address).
+- **Rules for anyone continuing this work:**
+  1. `/floor/*` is never covered by AUTH_DISABLED: it always needs a device token + PIN session.
+  2. Run e2e with `POSTGRES_DATABASE=postgres` so the admin connection never touches `oms`.
+  3. Show the full command and its impact, and get approval, before anything that writes or deletes.
+  4. `nisha-progress.md` is append-only: add dated entries, never edit or remove history.
+  5. No commit or push without an explicit request; `nisha-feat` only.
+- **Next:** review and commit P6-BE-01/02; founder sign-off on P6-D5; then P6-BE-03
+  (bootstrap, tasks, claim, release, heartbeat).

@@ -934,10 +934,10 @@ Tests
 
 ### P6 — Stations, devices and the floor app
 
-- [ ] P6-DEC-01 Approve floor-app dependencies (D-07)
-- [ ] P6-DB-01 Migration: `stations`, `floor_devices`, `printers`, `scales`, `box_presets`, `floor_events` (append-only), PIN fields on `user_location_scopes`
-- [ ] P6-BE-01 Device register (QR), revoke, token rotation (90 days), status
-- [ ] P6-BE-02 `/floor/login` (device token + PIN, lockout after 5 failures), `/floor/supervisor-pin`
+- [ ] P6-DEC-01 Approve floor-app dependencies (D-07) _(2026-12-13: backend first chosen; PWA deps still to approve)_
+- [x] P6-DB-01 Migration: `stations`, `floor_devices`, `printers`, `scales`, `box_presets`, `floor_events` (append-only), PIN fields on `user_location_scopes` _(2026-12-13; + floor_sessions, floor_task_claims, floor_rate_limits; floor role one warehouse)_
+- [x] P6-BE-01 Device register (QR), revoke, token rotation (90 days), status _(2026-12-13; QR = one-time code, `POST /wms/devices/register` alias)_
+- [x] P6-BE-02 `/floor/login` (device token + PIN, lockout after 5 failures), `/floor/supervisor-pin` _(2026-12-13; durations proposed, founder approval pending — P6-D5)_
 - [ ] P6-BE-03 `/floor/bootstrap`, `/floor/tasks?since=`, `/floor/claim`, `/floor/release`, `/floor/heartbeat`
 - [ ] P6-BE-04 `/floor/sync`: idempotent per `client_event_id`, per-task `occurred_at` order, per-event result, §8 conflict rules
 - [ ] P6-BE-05 Barcode resolver (unit / inner / case / GTIN, GS1 AI 01/10/17/21) and Lookup API
@@ -950,6 +950,19 @@ Tests
 - [ ] P6-FL-06 Receive, QC, Put-away and Move floor flows (offline)
 - [ ] P6-FE-01 Web: Stations, Devices (health, battery, pending outbox, last seen), Printers and scales (`/warehouse/setup/stations`)
 - [ ] P6-QA-01 Simulated handheld driver; sync idempotency; 20-minute offline replay; scenario 1 devices part
+
+_P6 notes (2026-12-13):_
+
+- Built beyond the checklist: hardware setup APIs (`/wms/stations`, `/wms/printers`, `/wms/scales`,
+  `/wms/box-presets`) as the backend for P6-FE-01 (screens not built, so FE-01 stays open);
+  `/wms/floor-users` PIN admin; `/floor/unlock`, `/floor/logout`, `/floor/me`, `/floor/device`,
+  `/floor/devices/rotate-token`.
+- Spec deviations, decided by Nisha: D1 QR carries a one-time code (alias `POST /wms/devices/register`);
+  D2 standalone `floor_devices`; D4 `code` on printers/scales optional, station `name` defaults to code;
+  D7 floor role limited to one active warehouse (DB-enforced).
+- Extra tables: `floor_sessions`, `floor_task_claims`, `floor_rate_limits`.
+- P6-D5 security durations are **proposed, awaiting founder approval**
+  (see `Nisha-update.md` §17).
 
 ### P7 — Outbound I: ready list, waves, pick lists, picking
 
