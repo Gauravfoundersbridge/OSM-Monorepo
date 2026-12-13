@@ -21,6 +21,7 @@ import { SystemModule } from './system/system.module';
 import { SetupModule } from './setup/setup.module';
 import { InboundModule } from './inbound/inbound.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { FloorModule } from './floor/floor.module';
 
 @Module({
   imports: [
@@ -86,6 +87,7 @@ import { InventoryModule } from './inventory/inventory.module';
     SetupModule,
     InventoryModule,
     InboundModule,
+    FloorModule,
   ],
   providers: [
     // Order matters: platform auth first, then WMS permission + location scope.

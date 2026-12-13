@@ -15,6 +15,11 @@ import { QcChecklist } from '../setup/entities/qc-checklist.entity';
 import { ReasonCode } from '../setup/entities/reason-code.entity';
 import { WarehouseProfile } from '../setup/entities/warehouse-profile.entity';
 import { Zone } from '../setup/entities/zone.entity';
+import { BoxPreset } from '../floor/entities/box-preset.entity';
+import { FloorDevice } from '../floor/entities/floor-device.entity';
+import { Printer } from '../floor/entities/printer.entity';
+import { Scale } from '../floor/entities/scale.entity';
+import { Station } from '../floor/entities/station.entity';
 import { Tenant } from '../tenants/entities/tenant.entity';
 
 /** Every WMS entity, for the CLI data source and the seed context. */
@@ -37,4 +42,9 @@ export const WMS_ENTITIES = [
   BundleComponent,
   Batch,
   Reservation,
+  Printer,
+  Scale,
+  BoxPreset,
+  Station,
+  FloorDevice,
 ];

@@ -268,6 +268,18 @@ export const WMS_ERROR_CODES = {
   EXCESS_APPROVAL_REQUIRED: 422,
   OVERRIDE_REASON_REQUIRED: 422,
   QC_INCOMPLETE: 409,
+  // P6: devices and the floor app
+  DEVICE_UNKNOWN: 401,
+  DEVICE_REVOKED: 403,
+  DEVICE_TOKEN_EXPIRED: 401,
+  REGISTRATION_CODE_INVALID: 401,
+  PIN_INVALID: 401,
+  PIN_LOCKED: 423,
+  PIN_NOT_SET: 403,
+  SESSION_INVALID: 401,
+  SESSION_IDLE_LOCKED: 401,
+  TASK_CLAIMED: 409,
+  SYNC_REQUIRED: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -292,6 +304,8 @@ export type WmsEventType =
   | 'wms.expectation.created'
   | 'wms.expectation.closed'
   | 'wms.putaway.completed'
+  | 'wms.device.registered'
+  | 'wms.device.revoked'
   | 'wms.system.ping';
 
 export interface WmsEventEnvelope<TPayload = Record<string, unknown>> {
@@ -563,3 +577,66 @@ export interface WmsPutawayCompletedPayload {
   qty: number;
   postingId: string;
 }
+
+// ---------------------------------------------------------------- P6: devices and the floor app
+
+/**
+ * Floor security policy (task.md §7.9). The server enforces these; the floor app reads the
+ * same values from `/floor/bootstrap` to drive its idle lock and offline block.
+ *
+ * PROPOSED (P6-D5), awaiting founder approval: lockout 30 min, supervisor override 5 min,
+ * rotation offered in the last 14 days, registration code 24 h, offline after 15 min. Shift
+ * 8 h, idle lock 10 min, 5 failures and 90-day tokens come from the spec. Rotation grace (60
+ * min, `floor-secrets.ts`) and rate limits (`floor-rate-limiter.ts`) are proposed too.
+ */
+export const WMS_FLOOR_POLICY = {
+  pinMinLength: 4,
+  pinMaxLength: 6,
+  pinMaxFailures: 5,
+  /** How long 5 PIN failures lock the user out (an admin PIN reset unlocks earlier). */
+  pinLockMinutes: 30,
+  shiftHours: 8,
+  idleLockMinutes: 10,
+  supervisorOverrideMinutes: 5,
+  deviceTokenDays: 90,
+  /** Rotation is offered this many days before the token expires. */
+  deviceTokenRotateWithinDays: 14,
+  registrationCodeHours: 24,
+  offlineBlockHours: 4,
+  maxSyncBatch: 200,
+  masterRefreshMinutes: 15,
+  /** A device not seen for this long is shown as offline on the Devices screen. */
+  deviceOfflineMinutes: 15,
+} as const;
+
+/** Header names the floor app sends (it holds no platform user token). */
+export const WMS_FLOOR_HEADERS = {
+  device: 'x-floor-device',
+  session: 'x-floor-session',
+  supervisor: 'x-floor-supervisor',
+} as const;
+
+export const WMS_PRINTER_KINDS = ['thermal_4x6_zpl', 'laser_a4'] as const;
+export type WmsPrinterKind = (typeof WMS_PRINTER_KINDS)[number];
+export const WMS_HARDWARE_CONNECTIONS = [
+  'browser',
+  'print_agent',
+  'web_serial',
+  'web_bluetooth',
+  'manual',
+] as const;
+export type WmsHardwareConnection = (typeof WMS_HARDWARE_CONNECTIONS)[number];
+export const WMS_HARDWARE_STATUSES = ['active', 'inactive', 'faulty'] as const;
+export type WmsHardwareStatus = (typeof WMS_HARDWARE_STATUSES)[number];
+export const WMS_SCALE_PROTOCOLS = ['essae', 'phoenix', 'mettler_basic', 'generic_ascii'] as const;
+export type WmsScaleProtocol = (typeof WMS_SCALE_PROTOCOLS)[number];
+export const WMS_STATION_KINDS = ['packing', 'receiving'] as const;
+export type WmsStationKind = (typeof WMS_STATION_KINDS)[number];
+
+/** Device health shown on the Devices screen, derived from the device row. */
+export type WmsDeviceStatus =
+  'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
+
+/** Floor task kinds the floor app can claim in P6 (pick / pack / count arrive later). */
+export const WMS_FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway'] as const;
+export type WmsFloorTaskKind = (typeof WMS_FLOOR_TASK_KINDS)[number];
