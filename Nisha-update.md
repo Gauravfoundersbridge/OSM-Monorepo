@@ -439,3 +439,19 @@ These are the high-impact ones. The full list is in `task.md` §7.
   5. No commit or push without an explicit request; `nisha-feat` only.
 - **Next:** review and commit P6-BE-01/02; founder sign-off on P6-D5; then P6-BE-03
   (bootstrap, tasks, claim, release, heartbeat).
+
+## 18. Update — 2026-12-14 (P6 floor backend and screens done; products, users, go-live, platform UI)
+
+- **Products:** SKU create/edit form; product CSV import with template and per-row report.
+- **Users & roles:** `/warehouse/setup/users`; who can grant which role follows owner > admin > ops_head > warehouse_manager.
+- **Go-live:** opening stock upload (CSV) with a dry run that checks everything and writes nothing.
+- **Platform UI:** one URL and one shell for every module (Home, Orders, Warehouse, Accounting, …), shared theme.
+- **P6 (stations, devices, floor app):** BE-03 bootstrap/tasks/claim/release/heartbeat; BE-04 offline sync
+  (idempotent, per-task order, per-event results, 200 per batch); BE-05 barcode/GS1 resolver + Lookup;
+  BE-06 ZPL/PDF labels + print, print-agent contract (`docs/print-agent.md`); FE-01 Devices & hardware screen;
+  QA-01 simulated handheld e2e. Web Lookup screen added.
+- **Tests:** backend unit 138, e2e 49, web 132; lint, typecheck and build green.
+- **Status:** 92 of 142 WMS tasks done (≈65%). Committed and pushed to `nisha-feat`.
+- **Needs a decision:** P6-DEC-01 / D-07 floor-app dependencies (blocks the `/floor` PWA, FL-01…06);
+  P6-D5 security durations (founder).
+- **Next:** floor PWA once D-07 is approved; otherwise start P7 (outbound I: waves, pick lists, picking) backend.

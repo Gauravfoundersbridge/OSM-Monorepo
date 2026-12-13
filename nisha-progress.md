@@ -15,6 +15,8 @@
 
 ## Start here (next session)
 
+> **2026-12-14 update:** P6 BE-03…06, FE-01, QA-01 done and pushed to `nisha-feat`. Next: approval of P6-DEC-01 (D-07) to start the floor PWA (P6-FL-01…06), and P6-D5 sign-off. Details in Session 8 below; the table that follows is from 2026-12-13.
+
 | Item                              | Value                                                                                                                                                                                                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase                     | **P6 in progress (2026-12-13)**: P6-DB-01, BE-01, BE-02 + hardware setup APIs done locally, **not committed**. P5 committed (`0a87508`, `5037b7f`).                                                                                                                       |
@@ -39,6 +41,32 @@
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 8 — 2026-12-14 — Product setup, users, go-live, platform UI, P6 floor backend + web screens
+
+- **Tasks:** P6-BE-03, P6-BE-04, P6-BE-05, P6-BE-06, P6-FE-01, P6-QA-01; plus SKU form, product CSV import, Users & roles, opening stock upload, platform UI shell (no task IDs; asked for directly).
+- **Done (products and go-live):**
+  - SKU create/edit form (`/warehouse/catalogue/skus/new`, `/:id/edit`); `PATCH` SKU with tracking-change guard.
+  - Product CSV import (`GET /wms/catalogue/skus/import-template`, `POST /wms/catalogue/skus/import`), row-level report.
+  - Users & roles (`/wms/users`, screen `/warehouse/setup/users`); grant ladder owner > admin > ops_head > warehouse_manager.
+  - Opening stock upload with dry run (`dryRun` on opening balance; nothing is written on a dry run).
+- **Done (platform UI):** one shell for every module (`src/shell/PlatformShell.tsx`, `src/theme.css`), Home page at `/`, login at `/login`; warehouse styles now use the shared `--cos-*` tokens. `src/orders/*` not edited (styled through `theme.css` only).
+- **Done (P6 backend, `src/floor/`):**
+  - `lookup/barcode.ts`: GTIN check digit, GS1 parser (AI 00/01/02/10/11/13/15/17/21/22/240/241/30/37, GS separators, symbology prefixes), GTIN candidate forms.
+  - `labels/labels.ts`: ZPL for bin / SKU / put-away / tote (org template overrides), PDF 1.4 written by hand with Code 128 bars (no new dependency).
+  - `work/floor-work.service.ts`: bootstrap, tasks (`since` delta), claim (first claim wins, 409 TASK_CLAIMED), release, heartbeat, lookup, print.
+  - `work/floor-sync.service.ts`: `/floor/sync`, idempotent per `client_event_id` (replays return `duplicate` with the first result), per-task `occurredAt` order, per-event result, max 200 per batch; events receive.start/line/finish, qc.result, putaway.complete, move. Over-capacity put-away is applied with a `BIN_OVER_CAPACITY` warning (§7.9).
+  - Web endpoints `GET /wms/lookup`, `POST /wms/labels/print`. Print-agent contract: `app/backend/warehouse-management-service/docs/print-agent.md`.
+- **Done (P6 web):** `/warehouse/setup/stations` (tabs: handheld devices with health, battery, unsynced scans, last seen, add device → one-time code, new code, revoke with reason; stations; printers; scales) and `/warehouse/inventory/lookup`.
+- **Tests:** backend unit **138/138**, e2e **49/49** (incl. new `test/floor-work.e2e-spec.ts`, 6 tests: bootstrap, lookup, offline receipt replay, 201-event batch rejected, concurrent claim 200/409, over-capacity warning, heartbeat + ZPL/PDF print), lint, typecheck, build green. Web **132/132** (18 files), lint, typecheck green. Both floor e2e specs now provide a `FILE_STORE` stub because `FloorModule` imports `InboundModule`.
+- **Run locally:** API :3004 (rebuilt, P6 endpoints live), web :3009. Smoke: `/wms/devices`, `/wms/stations`, `/wms/printers`, `/wms/lookup`, `/wms/users` → 200.
+- **Commit:** this session's work committed and pushed to `nisha-feat` (see `git log`).
+- **Stopped at:** P6 backend and web screens done. Progress: **92 of 142 WMS tasks (≈65%)**.
+- **Blocked / open:**
+  - P6-FL-01…06 (the `/floor` PWA) blocked on **P6-DEC-01 / D-07**: approve floor-app dependencies (service worker, IndexedDB, camera scanning).
+  - P6-D5 security durations still await founder approval.
+  - The print agent itself is a later deliverable; until then print PDF from the browser.
+  - Prettier warnings in `seed.ts`, `warehouse-profile.entity.ts`, `warehouses.dto.ts` were already there at HEAD; left alone.
 
 ### Session 7 (continued) — 2026-12-13 — P6 review, verification and record-keeping
 

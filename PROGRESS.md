@@ -26,7 +26,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 | P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open)                               |
 | P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done (2026-12-13, `aa4c987`)                                                                                        |
 | P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Done (2026-12-13, `b44aff4`, `0a87508`; Books consumer for `wms.grn.posted` open — step 3)                          |
-| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | In progress: DB, device registration, PIN sign-in, hardware APIs (uncommitted); bootstrap, sync, PWA, screens to do |
+| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | Backend + web screens done (2026-12-14); floor PWA (FL-01…06) blocked on D-07 dependency approval                   |
 | P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Not started                                                                                                         |
 | P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                                                         |
 | P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                                                         |
@@ -157,3 +157,11 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
   stations, printers, scales, box presets. `/floor/*` is authenticated by device token + PIN, never by AUTH_DISABLED.
 - Security durations are proposed and await founder approval (see `nisha-progress.md` Session 7, P6-D5).
 - Tests: unit 116, e2e 43 (floor 18), build green. Not committed. Next: P6-BE-03.
+
+### 2026-12-14 — Nisha: WMS P6 floor backend + hardware screens; products, users, go-live; platform UI
+
+- P6: floor bootstrap / tasks / claim / release / heartbeat, offline `/floor/sync` (idempotent, ordered per task),
+  barcode + GS1 lookup, ZPL / PDF labels and print, print-agent contract; web Devices & hardware and Lookup screens.
+- Also: SKU create/edit, product CSV import, Users & roles, opening stock upload with dry run, one platform shell + Home.
+- Tests: backend unit 138, e2e 49, web 132; lint, typecheck, build green. Pushed to `nisha-feat`.
+- WMS progress: 92 of 142 tasks (≈65%). Blocked: floor PWA on D-07; P6-D5 durations need founder approval.
