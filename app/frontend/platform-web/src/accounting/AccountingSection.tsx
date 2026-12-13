@@ -25,6 +25,16 @@ import {
 import { SalesDocDetailPage } from './salesdocs/pages/SalesDocDetailPage';
 import { SalesDocFormPage } from './salesdocs/pages/SalesDocFormPage';
 import { SalesDocsPage } from './salesdocs/pages/SalesDocsPage';
+import { BankAccountFormPage } from './banking/pages/BankAccountFormPage';
+import { BankAccountPage } from './banking/pages/BankAccountPage';
+import { BankingPage } from './banking/pages/BankingPage';
+import { BankingSettingsPage } from './banking/pages/BankingSettingsPage';
+import { BankRulesPage } from './banking/pages/BankRulesPage';
+import { LoanDetailPage, LoanFormPage, LoansPage } from './banking/pages/LoanPages';
+import { ReconcileAccountPage } from './banking/pages/ReconcileAccountPage';
+import { ReconciliationPage } from './banking/pages/ReconciliationPage';
+import { StatementImportPage } from './banking/pages/StatementImportPage';
+import { TransfersPage } from './banking/pages/TransfersPage';
 import { BillDetailPage } from './purchases/pages/BillDetailPage';
 import { BillFormPage } from './purchases/pages/BillFormPage';
 import { BillsPage } from './purchases/pages/BillsPage';
@@ -108,6 +118,16 @@ const MENU: Array<{ heading: string; links: Array<{ to: string; label: string; e
         { to: '/accounting/vendor-credits', label: 'Vendor Credits' },
         { to: '/accounting/payment-runs', label: 'Payment Runs' },
         { to: '/accounting/purchase-settings', label: 'Purchase Settings' },
+      ],
+    },
+    {
+      heading: 'Banking',
+      links: [
+        { to: '/accounting/banking', label: 'Banking' },
+        { to: '/accounting/bank-rules', label: 'Bank Rules' },
+        { to: '/accounting/bank-transfers', label: 'Transfers' },
+        { to: '/accounting/loans', label: 'Loans and EMIs' },
+        { to: '/accounting/banking-settings', label: 'Banking Settings' },
       ],
     },
     {
@@ -334,6 +354,19 @@ export function AccountingSection(): JSX.Element {
             <Route path="settings/reminders" element={<ReminderRulesPage />} />
             <Route path="settings/templates" element={<MessageTemplatesPage />} />
             <Route path="import-export" element={<ImportExportPage />} />
+            <Route path="banking" element={<BankingPage />} />
+            <Route path="banking/new" element={<BankAccountFormPage />} />
+            <Route path="banking/:id" element={<BankAccountPage />} />
+            <Route path="banking/:id/edit" element={<BankAccountFormPage />} />
+            <Route path="banking/:id/import" element={<StatementImportPage />} />
+            <Route path="banking/:id/reconcile" element={<ReconcileAccountPage />} />
+            <Route path="bank-reconciliations/:id" element={<ReconciliationPage />} />
+            <Route path="bank-rules" element={<BankRulesPage />} />
+            <Route path="bank-transfers" element={<TransfersPage />} />
+            <Route path="loans" element={<LoansPage />} />
+            <Route path="loans/new" element={<LoanFormPage />} />
+            <Route path="loans/:id" element={<LoanDetailPage />} />
+            <Route path="banking-settings" element={<BankingSettingsPage />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="journals" element={<JournalsPage />} />
             <Route path="journals/new" element={<JournalFormPage />} />

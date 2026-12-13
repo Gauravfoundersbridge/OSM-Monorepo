@@ -133,6 +133,8 @@ export interface Suggestion {
   contactId?: string;
   loanId?: string;
   ruleId?: string;
+  /** Transfer: the other own account (its line is the target). */
+  bankAccountId?: string;
 }
 
 const days = (a: string, b: string) =>
@@ -226,6 +228,7 @@ export function suggest(
           targets: [
             { id: c.bankTransactionId, amountPaise: c.amountPaise, label: c.bankAccountName },
           ],
+          bankAccountId: c.bankAccountId,
         });
     } else if (c.kind === 'loan_emi') {
       if (amount >= 0 || !near(c.emiPaise)) continue;

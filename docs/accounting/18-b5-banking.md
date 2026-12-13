@@ -6,7 +6,7 @@ Branch `satyam-books-b5-be` (from `satyam-feat` after the B4 screens). One phase
 - opening balances are entered in B5;
 - HDFC and ICICI are read from their **published statement layouts**, since no real samples were available.
 
-Screens follow on `satyam-books-b5-fe`.
+Screens: `19-b5-screens.md` (`satyam-books-b5-fe`).
 
 ## In plain words
 

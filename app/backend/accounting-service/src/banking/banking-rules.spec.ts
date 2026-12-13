@@ -161,7 +161,11 @@ describe('matching suggestions (Spec 3 §14 confidence)', () => {
       settings,
     );
     expect(t.map((s) => s.kind).sort()).toEqual(['loan_emi', 'transfer']);
-    expect(t.find((s) => s.kind === 'transfer')?.confidence).toBe(0.8);
+    expect(t.find((s) => s.kind === 'transfer')).toMatchObject({
+      confidence: 0.8,
+      bankAccountId: 'icici',
+      targets: [{ id: 'icici-line' }],
+    });
     expect(t.find((s) => s.kind === 'loan_emi')?.confidence).toBe(0.5);
   });
 });

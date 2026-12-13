@@ -49,7 +49,7 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B4 screens: Purchases menu, three-way match handling, payment runs, vendor bank details (`docs/accounting/17-b4-screens.md`)
   - [ ] B4 documents inbox (OCR): waits on provider and file storage
   - [x] B5 banking backend: accounts and opening balances, CSV statement import (HDFC, ICICI, generic), rules, matching, reconciliation, transfers, loans (`docs/accounting/18-b5-banking.md`)
-  - [ ] B5 screens: Banking menu
+  - [x] B5 screens: Banking menu, line panel, statement import, reconciliation, rules, transfers, loans (`docs/accounting/19-b5-screens.md`)
   - [ ] B5 account-aggregator feeds: waits on a TSP
   - [ ] B6 GST outputs: e-invoice, e-way bill, GSTR-1/3B, 2B reconciliation, TDS returns data
   - [ ] B7 automatic postings from OMS/WMS/Recon events, control tie-outs, period close, opening balances, Tally

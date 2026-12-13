@@ -139,6 +139,7 @@ Drafts have no number; posting allocates `INV/{fy}/00001` (series `invoice`, gap
 - Expenses from bank lines pass `roundOff: false` (the bank amount is exact) and use `amountBeforeTax` to find the amount before GST.
 - Fingerprint = sha256 of date, amounts, reference, narration + the occurrence number among identical lines in the file; unique per bank account (`ON CONFLICT DO NOTHING`).
 - Walk-through: `docs\accounting\try-banking.ps1`. Details: `18-b5-banking.md`.
+- Screens in `platform-web/src/accounting/banking/`. Every line action goes through `LinePanel`; confirming a rule suggestion calls the bulk endpoint for that one line so the rule's contact and GST are used. The reconciliation page recomputes the summary live with `liveSummary` (same formula as `reconSummary` in the service) and saves ticks before completing.
 
 ## Running the screens
 
@@ -147,7 +148,7 @@ npm run start:dev -w accounting-service     # API on http://localhost:3006 (AUTH
 npm run dev -w platform-web                 # http://localhost:3000/accounting
 ```
 
-The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen lists: `03-b1-screens.md` (ledger), `05-b2-screens.md` (tax: left menu → Tax, Tax settings), `07-b3a-screens.md` (Items, Sales → Customers, Purchases → Vendors), `09-b3b-screens.md` (Sales → Invoices), `11-b3c-screens.md` (Sales → Payments Received, Credit Notes), `13-b3d-screens.md` (Sales → Estimates, Sales Orders, Delivery Challans, Recurring Invoices), `15-b3e-screens.md` (PDF / Send on documents, customer statement, Documents and messages), `17-b4-screens.md` (Purchases: Expenses, Purchase Orders, Goods Received, Bills, Payments Made, Vendor Credits, Payment Runs, Purchase Settings). The tax calculator needs a GST registration first (Tax settings → GST Registrations).
+The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend/platform-web/.env`, default `http://localhost:3006`); in Docker it comes from `ACCOUNTING_API_BASE_URL` via `env.sh`. First visit with no company shows "Set up your books". To start over locally, pick another company or reset the database (`down -v`). Screen lists: `03-b1-screens.md` (ledger), `05-b2-screens.md` (tax: left menu → Tax, Tax settings), `07-b3a-screens.md` (Items, Sales → Customers, Purchases → Vendors), `09-b3b-screens.md` (Sales → Invoices), `11-b3c-screens.md` (Sales → Payments Received, Credit Notes), `13-b3d-screens.md` (Sales → Estimates, Sales Orders, Delivery Challans, Recurring Invoices), `15-b3e-screens.md` (PDF / Send on documents, customer statement, Documents and messages), `17-b4-screens.md` (Purchases: Expenses, Purchase Orders, Goods Received, Bills, Payments Made, Vendor Credits, Payment Runs, Purchase Settings), `19-b5-screens.md` (Banking: accounts, import, line panel, reconcile, Bank Rules, Transfers, Loans and EMIs, Banking Settings). The tax calculator needs a GST registration first (Tax settings → GST Registrations).
 
 ## Decisions by the lead (Satyam)
 
