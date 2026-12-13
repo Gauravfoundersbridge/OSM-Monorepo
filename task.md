@@ -920,17 +920,17 @@ Tests
 
 ### P5 — Inbound: expectations, GRN, QC, put-away (web)
 
-- [ ] P5-DB-01 Migration: `inbound_expectations` (+ lines), `grns`, `grn_lines`, `qc_checks`, `putaway_rules`, `putaway_tasks` (+ lines), `files`
-- [ ] P5-BE-01 Expectations CRUD, manual ASN form, CSV import, appointment, close short with reason, overdue status job
-- [ ] P5-BE-02 GRN lifecycle (open → counting → qc_pending → qc_done → putaway_pending → posted / cancelled) and posting rules (batch / expiry required, excess over tolerance needs approval, GRN against a closed PO is blind)
-- [ ] P5-BE-03 Ledger: receipt → `received` / `qc_hold`; cost layers at unit cost; `wms.grn.*` events; debit-note draft event
-- [ ] P5-BE-04 QC queue, checklist execution, partial accept / reject, batch hold on fail, `wms.grn.qc_completed`
-- [ ] P5-BE-05 Put-away rule engine (fixed bin, same-SKU bin, zone by category, nearest empty, bulk vs pick face), suggestion, override with reason, split, capacity warnings
-- [ ] P5-BE-06 Put-away completion → `available`; `wms.putaway.completed`; ageing alert
-- [ ] P5-BE-07 Damage / QC photos through `FileStore`; put-away labels (PDF / ZPL)
-- [ ] P5-INT-01 Books stub: `books.purchase_order.approved` → expectation; consumes `wms.grn.posted`
+- [x] P5-DB-01 Migration: `inbound_expectations` (+ lines), `grns`, `grn_lines`, `qc_checks`, `putaway_rules`, `putaway_tasks` (+ lines), `files`
+- [x] P5-BE-01 Expectations CRUD, manual ASN form, CSV import, appointment, close short with reason, overdue status job _(2026-12-13: overdue job runs in-process hourly until cron-scheduler wiring)_
+- [x] P5-BE-02 GRN lifecycle (open → counting → qc_pending → qc_done → putaway_pending → posted / cancelled) and posting rules (batch / expiry required, excess over tolerance needs approval, GRN against a closed PO is blind)
+- [x] P5-BE-03 Ledger: receipt → `received` / `qc_hold`; cost layers at unit cost; `wms.grn.*` events; debit-note draft event
+- [x] P5-BE-04 QC queue, checklist execution, partial accept / reject, batch hold on fail, `wms.grn.qc_completed`
+- [x] P5-BE-05 Put-away rule engine (fixed bin, same-SKU bin, zone by category, nearest empty, bulk vs pick face), suggestion, override with reason, split, capacity warnings
+- [x] P5-BE-06 Put-away completion → `available`; `wms.putaway.completed`; ageing alert
+- [x] P5-BE-07 Damage / QC photos through `FileStore`; put-away labels (PDF / ZPL) _(2026-12-13: ZPL + printable HTML, no PDF library without approval)_
+- [ ] P5-INT-01 Books stub: `books.purchase_order.approved` → expectation; consumes `wms.grn.posted` _(open: idempotent intake via `POST /wms/integrations/books/purchase-order-approved` done; `wms.grn.posted` / `debit_note_requested` are published but have no consumer until Books exists — step 3)_
 - [ ] P5-FE-01 Expected receipts, GRN list, GRN record, QC queue, put-away tasks (`/warehouse/inbound/...`)
-- [ ] P5-QA-01 Scenario 2 end-to-end through the API
+- [ ] P5-QA-01 Scenario 2 end-to-end through the API _(open: scenario 2 passes through the services in `test/inbound.e2e-spec.ts` + HTTP smoke; screen-level run waits for P5-FE-01)_
 
 ### P6 — Stations, devices and the floor app
 
