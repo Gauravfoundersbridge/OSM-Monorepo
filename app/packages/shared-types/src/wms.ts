@@ -264,6 +264,10 @@ export const WMS_ERROR_CODES = {
   APPROVAL_LIMIT_EXCEEDED: 403,
   SELF_APPROVAL: 403,
   HOLD_EXISTS: 409,
+  // P5: inbound
+  EXCESS_APPROVAL_REQUIRED: 422,
+  OVERRIDE_REASON_REQUIRED: 422,
+  QC_INCOMPLETE: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -283,6 +287,10 @@ export type WmsEventType =
   | 'wms.grn.created'
   | 'wms.grn.qc_completed'
   | 'wms.grn.posted'
+  | 'wms.grn.cancelled'
+  | 'wms.grn.debit_note_requested'
+  | 'wms.expectation.created'
+  | 'wms.expectation.closed'
   | 'wms.putaway.completed'
   | 'wms.system.ping';
 
@@ -433,4 +441,125 @@ export interface WmsBatchStatusPayload {
   previousStatus: string;
   reasonCode: string | null;
   locationIds: string[];
+}
+
+// ---------------------------------------------------------------- P5: inbound
+
+/** Inbound document kinds (task.md §6.4 inbound_expectations.kind / grns.kind). */
+export const WMS_INBOUND_KINDS = ['po', 'asn', 'transfer', 'return', 'blind'] as const;
+export type WmsInboundKind = (typeof WMS_INBOUND_KINDS)[number];
+
+export const WMS_EXPECTATION_STATUSES = [
+  'expected',
+  'overdue',
+  'partially_received',
+  'received',
+  'closed',
+  'cancelled',
+] as const;
+export type WmsExpectationStatus = (typeof WMS_EXPECTATION_STATUSES)[number];
+
+/**
+ * GRN lifecycle (task.md P5-BE-02). Stock is booked to the ledger when counting ends
+ * (`received` / `qc_hold`); `post` commits the receipt for Books and creates put-away tasks
+ * (`putaway_pending`); the GRN is `posted` once every task is put away.
+ */
+export const WMS_GRN_STATUSES = [
+  'open',
+  'counting',
+  'qc_pending',
+  'qc_done',
+  'putaway_pending',
+  'posted',
+  'cancelled',
+] as const;
+export type WmsGrnStatus = (typeof WMS_GRN_STATUSES)[number];
+
+export const WMS_QC_STATUSES = ['not_required', 'pending', 'passed', 'failed', 'partial'] as const;
+export type WmsQcStatus = (typeof WMS_QC_STATUSES)[number];
+
+export const WMS_PUTAWAY_TARGETS = [
+  'fixed_bin',
+  'same_sku_bin',
+  'zone',
+  'nearest_empty',
+  'bulk_or_pick',
+] as const;
+export type WmsPutawayTarget = (typeof WMS_PUTAWAY_TARGETS)[number];
+
+export const WMS_PUTAWAY_TASK_STATUSES = [
+  'open',
+  'in_progress',
+  'done',
+  'exception',
+  'cancelled',
+] as const;
+export type WmsPutawayTaskStatus = (typeof WMS_PUTAWAY_TASK_STATUSES)[number];
+
+/** Put-away rule conditions; every set condition must match (task.md §7.6). */
+export interface WmsPutawayConditions {
+  itemClass?: string;
+  category?: string;
+  skuId?: string;
+  batchTracked?: boolean;
+  /** Matches when the batch expires within this many days. */
+  expiryWithinDays?: number;
+  /** Matches when the received quantity is at least this many units. */
+  minQty?: number;
+  vendorPartyId?: string;
+}
+
+/** `wms.grn.posted` payload (consumer: Books — GRNI accrual, three-way match). */
+export interface WmsGrnPostedPayload {
+  grnId: string;
+  grnNo: string;
+  locationId: string;
+  kind: WmsInboundKind;
+  isBlind: boolean;
+  expectationId: string | null;
+  referenceNo: string | null;
+  vendorPartyId: string | null;
+  vendorName: string | null;
+  postedAt: string;
+  lines: {
+    lineId: string;
+    skuId: string;
+    expectedQty: number;
+    receivedQty: number;
+    acceptedQty: number;
+    rejectedQty: number;
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    unitCostPaise: string;
+  }[];
+}
+
+/** `wms.grn.debit_note_requested` payload (consumer: Books debit-note draft). */
+export interface WmsDebitNoteRequestedPayload {
+  grnId: string;
+  grnNo: string;
+  vendorPartyId: string | null;
+  vendorName: string | null;
+  lines: {
+    skuId: string;
+    rejectedQty: number;
+    shortQty: number;
+    unitCostPaise: string;
+    reasonCode: string | null;
+  }[];
+}
+
+/** `wms.putaway.completed` payload (consumer: Reports). */
+export interface WmsPutawayCompletedPayload {
+  taskId: string;
+  taskNo: string;
+  grnId: string;
+  grnLineId: string;
+  locationId: string;
+  skuId: string;
+  batchId: string | null;
+  bins: { binId: string; qty: number; overrideReason: string | null }[];
+  qty: number;
+  postingId: string;
 }

@@ -11,7 +11,11 @@ import { DEMO_USERS } from './demo-users';
 import { SeedSetup } from './seed-setup';
 
 /** Acts as a named demo user so screens show real names in trails and approvals. */
-function actorCtx(organisationId: string, employeeCode: string, locationIds: string[] | null): Ctx {
+export function actorCtx(
+  organisationId: string,
+  employeeCode: string,
+  locationIds: string[] | null,
+): Ctx {
   const user = DEMO_USERS.find((u) => u.employeeCode === employeeCode)!;
   const role = user.roleCode as WmsRole;
   return {

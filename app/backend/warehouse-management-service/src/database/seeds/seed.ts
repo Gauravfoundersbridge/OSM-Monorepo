@@ -9,6 +9,7 @@ import { ReservationsService } from '../../inventory/reservations/reservations.s
 import { StockCommandsService } from '../../inventory/stock-commands.service';
 import { DEMO_ORGANISATION_ID, DEMO_USERS } from './demo-users';
 import { seedSetup } from './seed-setup';
+import { seedInbound } from './seed-inbound';
 import { seedOperations } from './seed-operations';
 import { seedStock } from './seed-stock';
 
@@ -68,6 +69,9 @@ async function seed(): Promise<void> {
 
     const operations = await seedOperations(app, DEMO_ORGANISATION_ID, setup);
     console.log(`  operations: ${operations}`);
+
+    const inbound = await seedInbound(app, DEMO_ORGANISATION_ID, setup);
+    console.log(`  inbound: ${inbound}`);
 
     const violations: { invariant: string; detail: string }[] = await dataSource.query(
       `SELECT * FROM wms.check_invariants($1)`,

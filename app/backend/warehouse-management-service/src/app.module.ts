@@ -19,6 +19,7 @@ import { FilesModule } from './files/files.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { SystemModule } from './system/system.module';
 import { SetupModule } from './setup/setup.module';
+import { InboundModule } from './inbound/inbound.module';
 import { InventoryModule } from './inventory/inventory.module';
 
 @Module({
@@ -84,6 +85,7 @@ import { InventoryModule } from './inventory/inventory.module';
     SystemModule,
     SetupModule,
     InventoryModule,
+    InboundModule,
   ],
   providers: [
     // Order matters: platform auth first, then WMS permission + location scope.
