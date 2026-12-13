@@ -7,6 +7,7 @@ import {
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm';
+import type { BusinessHours } from '@oms/oms-domain';
 import { PostalAddress } from '../../orders/entities/order.enums';
 
 export const LOCATION_TYPES = ['warehouse', 'store', 'dark_store'] as const;
@@ -39,6 +40,12 @@ export class Location {
   contactEmail!: string | null;
   /** The brand's default pickup location (at most one per organisation). */
   @Column({ name: 'is_default', type: 'boolean', default: false }) isDefault!: boolean;
+  /** SLA calendar (Phase 5, §10): IANA timezone, business hours, holidays (`YYYY-MM-DD`). */
+  @Column({ type: 'varchar', length: 64, default: 'Asia/Kolkata' }) timezone!: string;
+  @Column({ name: 'business_hours', type: 'jsonb' }) businessHours!: BusinessHours;
+  @Column({ type: 'date', array: true, default: () => "'{}'" }) holidays!: string[];
+  /** Allocation tie-break: lower ranks first (§8.8 "location priority"). */
+  @Column({ type: 'integer', default: 100 }) priority!: number;
 
   @VersionColumn({ default: 1 }) version!: number;
   @Column({ name: 'created_by', type: 'varchar', length: 128, nullable: true })

@@ -94,6 +94,33 @@ export class CourierApiError extends Error {
   }
 }
 
+/** NDR action pushed to the courier (Build Spec 1 §7.1, §13 NDR column; design note 07). */
+export interface NdrActionInput {
+  awb: string;
+  action: 'reattempt' | 'update_address' | 'rto';
+  /** Re-attempt date `YYYY-MM-DD` (deferred delivery when after tomorrow). */
+  date?: string | null;
+  instructions?: string | null;
+  address?: {
+    name?: string | null;
+    line1: string;
+    line2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode: string;
+    phone?: string | null;
+  } | null;
+}
+
+export interface NdrActionResult {
+  /** False when the courier has no API for this action (fall back to the NDR desk email). */
+  supported: boolean;
+  accepted: boolean;
+  reference: string | null;
+  message: string | null;
+  raw: Record<string, unknown>;
+}
+
 export interface CourierAdapter {
   readonly provider: string;
   createShipment(
@@ -112,4 +139,6 @@ export interface CourierAdapter {
   track(account: CourierAccount, awbs: string[]): Promise<RawCourierScan[]>;
   /** Parses a webhook body into scans (Delhivery pushes one shipment per call). */
   parseWebhook(body: unknown): RawCourierScan[];
+  /** NDR action API, where the courier has one (§7.1). Absent = desk email fallback. */
+  submitNdrAction?(account: CourierAccount, input: NdrActionInput): Promise<NdrActionResult>;
 }

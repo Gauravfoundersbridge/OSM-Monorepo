@@ -28,6 +28,8 @@ export const ORDER_EXCEPTIONS = [
   'invalid_address',
   'failed_label',
   'sync_error',
+  'stock_short',
+  'short_pick',
 ] as const;
 export type OrderException = (typeof ORDER_EXCEPTIONS)[number];
 

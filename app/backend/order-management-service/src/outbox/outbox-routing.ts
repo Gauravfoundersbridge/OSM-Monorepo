@@ -36,6 +36,8 @@ const ROUTES: Record<string, OutboxQueueName[]> = {
   // Audit, reports and the decision log are read inside OMS: no other module subscribes.
   'oms.channel.inventory_pushed': [],
   'oms.allocation.decided': [],
+  // Ops alert on an SLA breach (ClickPost parity C3); channel wiring with BSP/SES later.
+  'oms.sla.breached': [notifications],
 };
 
 /** Subscriber queues for one event type; unknown OMS events still go to webhooks. */

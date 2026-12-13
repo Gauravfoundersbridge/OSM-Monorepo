@@ -5,6 +5,7 @@ import {
   HttpException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { availableActions, OrderContext, orderMachine } from '@oms/oms-domain';
@@ -40,6 +41,9 @@ import { Order } from './entities/order.entity';
 import { OrderSource, OrderStatus } from './entities/order.enums';
 import { OrderHold } from './holds/order-hold.entity';
 import { computeOrderTotals } from './order-totals';
+import { slaBreachReasonCatalogue } from '../sla/sla-breach-reasons';
+import { SLA_AT_RISK_HOURS, SlaService } from '../sla/sla.service';
+import { AllocationService } from '../allocation/allocation.service';
 import {
   ChangeActor,
   OrderTransitionResult,
@@ -76,6 +80,10 @@ export class OrdersService {
     @InjectRepository(OrderStatusHistory)
     private readonly history: Repository<OrderStatusHistory>,
     private readonly customers: CustomersService,
+    /** Phase 5: stamps process_by / ship_by / promise_date (absent in narrow unit tests). */
+    @Optional() private readonly sla?: SlaService,
+    /** Phase 5: releases stock on cancel, auto-allocates on confirm (absent in narrow unit tests). */
+    @Optional() private readonly allocation?: AllocationService,
   ) {}
 
   async create(
@@ -164,6 +172,8 @@ export class OrdersService {
         // §7.5: link the order to its customer party (by phone hash, then email hash).
         created.customerPartyId = await this.customers.upsertFromOrder(manager, created);
         await recordOrderCreated(manager, created, actor);
+        const stamp = await this.sla?.stampOrder(manager, created.id);
+        if (stamp) Object.assign(created, stamp);
         return created;
       });
       return { order: saved, duplicate: false };
@@ -342,6 +352,7 @@ export class OrdersService {
     if (dto.version !== undefined && dto.version !== order.version)
       throw new ConflictException('The order changed meanwhile; reload and try again.');
     await this.runTransition(order, action, dto, actor);
+    if (action === 'confirm') await this.autoAllocate(organisationId, id, actor);
     return this.findOne(organisationId, id);
   }
 
@@ -366,6 +377,8 @@ export class OrdersService {
             try {
               const order = await this.loadOrder(organisationId, id);
               const { to } = await this.runTransition(order, action, dto, actor);
+              if (action === 'confirm' && (await this.autoAllocate(organisationId, id, actor)))
+                return { id, ok: true, status: (await this.loadOrder(organisationId, id)).status };
               return { id, ok: true, status: to };
             } catch (error) {
               return { id, ok: false, error: bulkErrorMessage(error) };
@@ -383,6 +396,7 @@ export class OrdersService {
     return {
       cancel: CANCEL_REASONS.map((code) => ({ code, label: CANCEL_REASON_LABELS[code] })),
       hold: HOLD_REASONS.map((code) => ({ code, label: HOLD_REASON_LABELS[code] })),
+      slaBreach: slaBreachReasonCatalogue(),
     };
   }
 
@@ -421,6 +435,26 @@ export class OrdersService {
     });
   }
 
+  /**
+   * §8.8 `autoAllocateOnConfirm`: allocation runs after the confirm commits, so a stock or courier
+   * problem never undoes the confirm (the order then stays confirmed, or held with a reason).
+   */
+  private async autoAllocate(
+    organisationId: string,
+    id: string,
+    actor: ChangeActor,
+  ): Promise<boolean> {
+    if (!this.allocation) return false;
+    try {
+      return !!(await this.allocation.autoAllocateIfEnabled(organisationId, id, {
+        ...actor,
+        source: 'system',
+      }));
+    } catch {
+      return false;
+    }
+  }
+
   /** Guard facts the desk actions need (§4). Only `complete` needs a lookup. */
   private async contextFor(order: Order): Promise<OrderContext> {
     if (order.status !== 'delivered') return {};
@@ -449,13 +483,17 @@ export class OrdersService {
           { releasedAt: new Date(), releasedBy: actor.by ?? null },
         );
       switch (action) {
-        case 'confirm':
-          return transitionOrder(manager, order, action, {
+        case 'confirm': {
+          const result = await transitionOrder(manager, order, action, {
             actor,
             reasonCode,
             note,
             changes: { confirmationStatus: 'confirmed' },
           });
+          // §10 SLA: ship_by and the promise are known once the order is confirmed.
+          await this.sla?.stampOrder(manager, id);
+          return result;
+        }
         case 'hold': {
           const result = await transitionOrder(manager, order, action, {
             actor,
@@ -486,6 +524,9 @@ export class OrdersService {
           return transitionOrder(manager, order, action, { actor, reasonCode, note, context });
         case 'cancel': {
           const wasOnHold = order.status === 'on_hold';
+          // §10 / addendum A3: an allocated order gives its stock back before it is cancelled.
+          if (order.status === 'allocated' && this.allocation)
+            await this.allocation.releaseWithin(manager, order, actor);
           const result = await transitionOrder(manager, order, action, {
             actor,
             reasonCode,
@@ -564,7 +605,24 @@ const ORDER_SORTS: Record<string, SortField<Order>> = {
     type: 'timestamptz',
     value: (o) => (o.shipBy ? new Date(o.shipBy).toISOString() : 'infinity'),
   },
+  // Time left on the current SLA: process_by until confirmed, then ship_by; none sort last.
+  sla: {
+    expression: `COALESCE(CASE WHEN o.status IN ('received', 'pending_confirmation') THEN o.process_by WHEN o.status IN ('confirmed', 'on_hold', 'allocated', 'packed') THEN o.ship_by END, 'infinity'::timestamptz)`,
+    type: 'timestamptz',
+    value: (o) => {
+      const due = slaDueAt(o);
+      return due ? new Date(due).toISOString() : 'infinity';
+    },
+  },
 };
+
+/** The SLA time the order is working against now (list `sort=sla`), or null. */
+export function slaDueAt(order: Pick<Order, 'status' | 'processBy' | 'shipBy'>): Date | null {
+  if (order.status === 'received' || order.status === 'pending_confirmation')
+    return order.processBy;
+  if (['confirmed', 'on_hold', 'allocated', 'packed'].includes(order.status)) return order.shipBy;
+  return null;
+}
 
 /** §5.1 filters, every one bound as a parameter. `withStatus` false drops status/statusIn (facets). */
 export function applyOrderFilters(
@@ -582,6 +640,15 @@ export function applyOrderFilters(
   if (query.priority !== undefined)
     builder.andWhere('o.priority = :priority', { priority: query.priority });
   if (query.isB2b !== undefined) builder.andWhere('o.is_b2b = :isB2b', { isB2b: query.isB2b });
+  if (query.slaBreached !== undefined)
+    builder.andWhere('o.sla_breached = :slaBreached', { slaBreached: query.slaBreached });
+  // Same rule as /sla/summary atRisk, so the dashboard number links to this list.
+  if (query.slaAtRisk)
+    builder.andWhere(
+      `NOT o.sla_breached AND (
+        (o.status IN ('received', 'pending_confirmation') AND o.process_by > now() AND o.process_by <= now() + interval '${SLA_AT_RISK_HOURS} hours')
+        OR (o.status IN ('confirmed', 'allocated', 'packed') AND o.ship_by > now() AND o.ship_by <= now() + interval '${SLA_AT_RISK_HOURS} hours'))`,
+    );
   if (query.tag) builder.andWhere(':tag = ANY(o.tags)', { tag: query.tag });
   if (query.from) builder.andWhere('o.order_date >= :from', { from: query.from });
   if (query.to) builder.andWhere('o.order_date <= :to', { to: query.to });
@@ -642,6 +709,8 @@ export interface BulkTransitionResult {
 export interface OrderReasons {
   cancel: { code: string; label: string }[];
   hold: { code: string; label: string }[];
+  /** Catalogue `sla_breach` (Phase 5): reasons the desk gives when resolving a breach. */
+  slaBreach: { code: string; label: string }[];
 }
 
 /** YYYY-MM-DD for the last `count` days in India time, oldest first. */

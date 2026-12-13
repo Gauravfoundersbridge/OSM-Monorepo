@@ -135,6 +135,8 @@ export class Order {
   @Column({ name: 'promise_date', type: 'date', nullable: true }) promiseDate!: string | null;
   @Column({ name: 'process_by', type: 'timestamptz', nullable: true }) processBy!: Date | null;
   @Column({ name: 'ship_by', type: 'timestamptz', nullable: true }) shipBy!: Date | null;
+  /** An SLA breach is open on this order (set and cleared by the SLA job, Phase 5). */
+  @Column({ name: 'sla_breached', type: 'boolean', default: false }) slaBreached!: boolean;
 
   @Column({ name: 'risk_score', type: 'smallint', nullable: true }) riskScore!: number | null;
   @Column({ name: 'risk_band', type: 'varchar', length: 8, nullable: true })
@@ -158,6 +160,10 @@ export class Order {
   /** Set on child orders created by a split (§6.1). */
   @Column({ name: 'parent_order_id', type: 'uuid', nullable: true })
   parentOrderId!: string | null;
+
+  /** The order was split into child orders (§6.1); kept for the record, no longer actionable. */
+  @Column({ name: 'is_split_parent', type: 'boolean', default: false })
+  isSplitParent!: boolean;
 
   @Column({ type: 'text', array: true, default: () => "'{}'" }) tags!: string[];
   /** Open exception flags: unmapped_sku, invalid_address, failed_label, sync_error (§5.1). */

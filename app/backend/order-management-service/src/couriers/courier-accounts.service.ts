@@ -59,6 +59,10 @@ export interface CourierAccountView {
   failuresToday: number;
   maxCodPaise: number | null;
   maxWeightG: number | null;
+  maxDeclaredValuePaise: number | null;
+  maxLengthMm: number | null;
+  maxWidthMm: number | null;
+  maxHeightMm: number | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -199,6 +203,10 @@ export class CourierAccountsService {
       failuresToday: 0,
       maxCodPaise: dto.maxCodPaise ?? null,
       maxWeightG: dto.maxWeightG ?? null,
+      maxDeclaredValuePaise: dto.maxDeclaredValuePaise ?? null,
+      maxLengthMm: dto.maxLengthMm ?? null,
+      maxWidthMm: dto.maxWidthMm ?? null,
+      maxHeightMm: dto.maxHeightMm ?? null,
       version: 1,
       createdBy: actor?.by ?? null,
       updatedBy: actor?.by ?? null,
@@ -239,6 +247,10 @@ export class CourierAccountsService {
       'volumetricDivisor',
       'maxCodPaise',
       'maxWeightG',
+      'maxDeclaredValuePaise',
+      'maxLengthMm',
+      'maxWidthMm',
+      'maxHeightMm',
       'aggregatorCourierId',
       'status',
     ] as const)
@@ -467,6 +479,10 @@ export class CourierAccountsService {
         failuresToday: a.failuresToday,
         maxCodPaise: a.maxCodPaise,
         maxWeightG: a.maxWeightG,
+        maxDeclaredValuePaise: a.maxDeclaredValuePaise ?? null,
+        maxLengthMm: a.maxLengthMm ?? null,
+        maxWidthMm: a.maxWidthMm ?? null,
+        maxHeightMm: a.maxHeightMm ?? null,
         version: a.version,
         createdAt: a.createdAt,
         updatedAt: a.updatedAt,

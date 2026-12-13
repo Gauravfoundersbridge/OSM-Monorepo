@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bull';
 import { Module } from '@nestjs/common';
+import { NdrModule } from '../ndr/ndr.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SettingsModule } from '../settings/settings.module';
 import { ShipmentNotification, ShipmentTrackingEvent } from '../shipments/entities/tracking.entity';
@@ -22,6 +23,7 @@ import { TrackingService } from './tracking.service';
     BullModule.registerQueue({ name: 'notifications' }),
     SettingsModule,
     ShippingModule,
+    NdrModule,
   ],
   controllers: [TrackingController, ShipmentTrackingController, CourierWebhookController],
   providers: [

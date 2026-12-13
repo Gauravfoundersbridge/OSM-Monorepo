@@ -50,6 +50,13 @@ import {
   TrackingPageSettings,
 } from '../shipments/entities/tracking.entity';
 import { CourierAccountsAndRateCards1765380000000 } from './migrations/1765380000000-CourierAccountsAndRateCards';
+import { Allocation1765410000000 } from './migrations/1765410000000-Allocation';
+import { ALLOCATION_ENTITIES } from '../allocation/entities/allocation.entities';
+import { SlaAndOrderSettings1765410100000 } from './migrations/1765410100000-SlaAndOrderSettings';
+import { NdrManagement1765420000000 } from './migrations/1765420000000-NdrManagement';
+import { NDR_ENTITIES } from '../ndr/ndr.entities';
+import { OrderSettingsRow } from '../settings/order-settings.entity';
+import { LocationCutoff, SlaBreach, SlaDefinition } from '../sla/entities/sla.entities';
 
 /** Used by the TypeORM CLI (`npm run migration:run`) against the built `dist/`. */
 const settings = appConfig();
@@ -94,6 +101,12 @@ export default new DataSource({
     ShipmentTrackingEvent,
     ShipmentNotification,
     TrackingPageSettings,
+    ...ALLOCATION_ENTITIES,
+    OrderSettingsRow,
+    SlaDefinition,
+    LocationCutoff,
+    SlaBreach,
+    ...NDR_ENTITIES,
   ],
   migrations: [
     CreateOrdersAndOrderLines1765008000000,
@@ -110,6 +123,9 @@ export default new DataSource({
     Serviceability1765380100000,
     ShippingCoreAndTracking1765390000000,
     LocationPickupFields1765400000000,
+    Allocation1765410000000,
+    SlaAndOrderSettings1765410100000,
+    NdrManagement1765420000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,

@@ -3,10 +3,12 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ORDER_STATUS_LABELS, PRE_SHIPMENT_CANCELLABLE } from '@oms/oms-domain';
 import { randomUUID } from 'crypto';
+import { AllocationService } from '../../allocation/allocation.service';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { clampLimit, fetchCursorPage, ListResult, parseSort, SortField } from '../../common/list';
@@ -95,6 +97,8 @@ export class OrderRecordService {
   constructor(
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly dataSource: DataSource,
+    /** Phase 5 (addendum A4): re-checks the allocated courier after an address change. */
+    @Optional() private readonly allocation?: AllocationService,
   ) {}
 
   // ---------------------------------------------------------------- tags
@@ -430,44 +434,58 @@ export class OrderRecordService {
     version: number,
     actor: ChangeActor,
   ): Promise<Order> {
-    return this.edit(organisationId, orderId, version, actor, HEADER_EDITABLE, async (order) => {
-      const address: PostalAddress = {
-        line1: dto.line1.trim(),
-        ...(dto.line2?.trim() ? { line2: dto.line2.trim() } : {}),
-        ...(dto.landmark?.trim() ? { landmark: dto.landmark.trim() } : {}),
-        city: dto.city?.trim() ?? '',
-        state: dto.state?.trim() ?? '',
-        pincode: dto.pincode.trim(),
-        country: dto.country ?? order.shippingAddress?.country ?? 'IN',
-      };
-      const problems = addressProblems(address);
-      const hadFlag = order.exceptions.includes('invalid_address');
-      const exceptions = problems.length
-        ? hadFlag
-          ? order.exceptions
-          : [...order.exceptions, 'invalid_address']
-        : order.exceptions.filter((code) => code !== 'invalid_address');
-      if (sameValue(order.shippingAddress, address) && exceptions === order.exceptions) return null;
-      const before = order.shippingAddress ?? ({} as Partial<PostalAddress>);
-      return {
-        changes: { shippingAddress: address, exceptions },
-        payload: {
-          kind: 'shipping_address',
-          changedFields:
-            exceptions === order.exceptions
-              ? ['shippingAddress']
-              : ['shippingAddress', 'exceptions'],
-          // Street lines are PII (§14); the area fields route the order and are safe to share.
-          changes: {
-            pincode: { from: before.pincode ?? null, to: address.pincode },
-            city: { from: before.city ?? null, to: address.city },
-            state: { from: before.state ?? null, to: address.state },
+    const updated = await this.edit(
+      organisationId,
+      orderId,
+      version,
+      actor,
+      HEADER_EDITABLE,
+      async (order) => {
+        const address: PostalAddress = {
+          line1: dto.line1.trim(),
+          ...(dto.line2?.trim() ? { line2: dto.line2.trim() } : {}),
+          ...(dto.landmark?.trim() ? { landmark: dto.landmark.trim() } : {}),
+          city: dto.city?.trim() ?? '',
+          state: dto.state?.trim() ?? '',
+          pincode: dto.pincode.trim(),
+          country: dto.country ?? order.shippingAddress?.country ?? 'IN',
+        };
+        const problems = addressProblems(address);
+        const hadFlag = order.exceptions.includes('invalid_address');
+        const exceptions = problems.length
+          ? hadFlag
+            ? order.exceptions
+            : [...order.exceptions, 'invalid_address']
+          : order.exceptions.filter((code) => code !== 'invalid_address');
+        if (sameValue(order.shippingAddress, address) && exceptions === order.exceptions)
+          return null;
+        const before = order.shippingAddress ?? ({} as Partial<PostalAddress>);
+        return {
+          changes: { shippingAddress: address, exceptions },
+          payload: {
+            kind: 'shipping_address',
+            changedFields:
+              exceptions === order.exceptions
+                ? ['shippingAddress']
+                : ['shippingAddress', 'exceptions'],
+            // Street lines are PII (§14); the area fields route the order and are safe to share.
+            changes: {
+              pincode: { from: before.pincode ?? null, to: address.pincode },
+              city: { from: before.city ?? null, to: address.city },
+              state: { from: before.state ?? null, to: address.state },
+            },
+            invalidAddress: problems.length ? problems : null,
+            exceptions: { from: order.exceptions, to: exceptions },
           },
-          invalidAddress: problems.length ? problems : null,
-          exceptions: { from: order.exceptions, to: exceptions },
-        },
-      };
-    });
+        };
+      },
+    );
+    if (updated.status === 'allocated' && this.allocation) {
+      const held = await this.allocation.recheckAfterAddressChange(organisationId, orderId, actor);
+      if (held)
+        return (await this.orders.findOne({ where: { id: orderId, organisationId } })) ?? updated;
+    }
+    return updated;
   }
 
   // ---------------------------------------------------------------- exceptions view

@@ -46,6 +46,14 @@ const lists = [
   '/rate-cards',
   '/serviceability',
   '/serviceability/overrides',
+  // Phase 5: allocation + SLA
+  '/allocation-rules',
+  '/courier-performance',
+  '/stock-stub',
+  '/sla-definitions',
+  '/sla/breaches',
+  // Phase 6: NDR
+  '/ndr?tab=all',
 ];
 const records = [
   `/orders/${orderId}`,
@@ -59,6 +67,16 @@ const records = [
   ...(manifest?.documentFileId ? [`/shipping/files/${manifest.documentFileId}`] : []),
   ...(pickup ? [`/shipments/pickups/${pickup.id}`] : []),
   ...(location ? [`/locations/${location.id}`] : []),
+  `/orders/${orderId}/allocation/options`,
+  `/orders/${orderId}/allocations`,
+  ...(shipment ? [`/shipments/${shipment.id}/ndr`] : []),
+  ...(location
+    ? [
+        `/locations/${location.id}/channel-rules`,
+        `/locations/${location.id}/calendar`,
+        `/locations/${location.id}/cutoffs`,
+      ]
+    : []),
 ];
 
 const failures = [];

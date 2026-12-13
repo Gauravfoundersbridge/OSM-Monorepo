@@ -35,7 +35,7 @@ const toList = ({ value }: { value: unknown }) =>
         .filter(Boolean)
     : value;
 
-export const ORDER_SORT_KEYS = ['order_date', 'total_paise', 'ship_by'] as const;
+export const ORDER_SORT_KEYS = ['order_date', 'total_paise', 'ship_by', 'sla'] as const;
 
 /** `GET /v1/orders` (§5.1 filters, §11 list conventions). */
 export class ListOrdersQuery {
@@ -48,6 +48,10 @@ export class ListOrdersQuery {
   @IsOptional() @IsIn(ORDER_SOURCES) source?: OrderSource;
   @IsOptional() @Transform(toBoolean) @IsBoolean() priority?: boolean;
   @IsOptional() @Transform(toBoolean) @IsBoolean() isB2b?: boolean;
+  /** Orders with an open SLA breach (Phase 5). */
+  @IsOptional() @Transform(toBoolean) @IsBoolean() slaBreached?: boolean;
+  /** Open orders due within 2 hours (process_by before confirmation, ship_by after), not breached. */
+  @IsOptional() @Transform(toBoolean) @IsBoolean() slaAtRisk?: boolean;
   @IsOptional() @IsString() @MaxLength(40) tag?: string;
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;
@@ -57,7 +61,10 @@ export class ListOrdersQuery {
   /** Contains match (trigram index) on order no, channel order id, customer name or phone. */
   @IsOptional() @IsString() @MaxLength(100) search?: string;
 
-  /** `order_date`, `total_paise` or `ship_by`; prefix `-` for descending. Default `-order_date`. */
+  /**
+   * `order_date`, `total_paise`, `ship_by` or `sla` (time left: process_by before confirmation,
+   * ship_by after; soonest first, none last); prefix `-` for descending. Default `-order_date`.
+   */
   @IsOptional() @IsString() @MaxLength(32) sort?: string;
   @IsOptional() @IsString() @MaxLength(512) cursor?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;

@@ -19,10 +19,14 @@ import { OrderHold } from './holds/order-hold.entity';
 import { OrderNote } from './record/order-note.entity';
 import { OrderRecordController } from './record/order-record.controller';
 import { OrderRecordService } from './record/order-record.service';
+import { SlaModule } from '../sla/sla.module';
+import { AllocationModule } from '../allocation/allocation.module';
 @Module({
   imports: [
     ClientsModule,
     CustomersModule,
+    SlaModule,
+    AllocationModule,
     BullModule.registerQueue({ name: 'notifications' }),
     BullModule.registerQueue({ name: ORDER_IMPORT_QUEUE }),
     TypeOrmModule.forFeature([

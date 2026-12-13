@@ -85,6 +85,17 @@ export class CourierAccount {
   @Column({ name: 'max_cod_paise', type: 'bigint', nullable: true, transformer: nullableBigint })
   maxCodPaise!: number | null;
   @Column({ name: 'max_weight_g', type: 'integer', nullable: true }) maxWeightG!: number | null;
+  /** Value and dimension limits (§6.1 panel, addendum A6). */
+  @Column({
+    name: 'max_declared_value_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: nullableBigint,
+  })
+  maxDeclaredValuePaise!: number | null;
+  @Column({ name: 'max_length_mm', type: 'integer', nullable: true }) maxLengthMm!: number | null;
+  @Column({ name: 'max_width_mm', type: 'integer', nullable: true }) maxWidthMm!: number | null;
+  @Column({ name: 'max_height_mm', type: 'integer', nullable: true }) maxHeightMm!: number | null;
 
   /** Optimistic version for PATCH (If-Match); bumped explicitly by the service. */
   @Column({ type: 'integer', default: 1 }) version!: number;

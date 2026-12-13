@@ -8,6 +8,7 @@ import { OrderLineStatusHistory, OrderStatusHistory } from './entities/order-sta
 import { OutboxEvent } from '../outbox/outbox-event.entity';
 import { OrderHold } from './holds/order-hold.entity';
 import { decodeCursor, encodeCursor } from '../common/list';
+import { SlaService } from '../sla/sla.service';
 
 const ORG = '0b5f7c1e-7a2d-4d3e-9a51-2f3b4c5d6e7f';
 
@@ -56,7 +57,7 @@ function fakeBuilder() {
   return builder as typeof builder & { calls: typeof calls; result: typeof result };
 }
 
-function setup() {
+function setup(sla?: { stampOrder: jest.Mock }) {
   const builders: ReturnType<typeof fakeBuilder>[] = [];
   const repo = {
     findOne: jest.fn(),
@@ -92,6 +93,7 @@ function setup() {
     holds as unknown as Repository<OrderHold>,
     history as unknown as Repository<OrderStatusHistory>,
     { upsertFromOrder: jest.fn(async () => 'party-1') } as unknown as CustomersService,
+    sla as unknown as SlaService,
   );
   /** Rows inserted into `entity`, flattened. */
   const inserted = (entity: unknown) =>
@@ -691,8 +693,82 @@ describe('OrdersService', () => {
       'fraud_suspected',
       'customer_request',
       'stock_issue',
+      'stock_short',
+      'address_unserviceable',
       'other',
     ]);
     expect(reasons.cancel).toContainEqual({ code: 'other', label: 'Other' });
+  });
+
+  describe('SLA (Phase 5)', () => {
+    const stamper = () => ({
+      stampOrder: jest.fn(async () => ({
+        processBy: new Date('2026-12-15T04:30:00Z'),
+        shipBy: null,
+        promiseDate: null,
+      })),
+    });
+
+    it('stamps process_by inside the create transaction', async () => {
+      const sla = stamper();
+      const { service, repo } = setup(sla);
+      repo.findOne.mockResolvedValue(null);
+      const { order } = await service.create(ORG, makeDto());
+      expect(sla.stampOrder).toHaveBeenCalledWith(expect.anything(), 'new-id');
+      expect(order.processBy).toEqual(new Date('2026-12-15T04:30:00Z'));
+    });
+
+    it('stamps ship_by and the promise on confirm', async () => {
+      const sla = stamper();
+      const { service, repo } = setup(sla);
+      const base = { id: 'o1', organisationId: ORG, orderNo: 'ORD-1', version: 3, lines: [] };
+      repo.findOne
+        .mockResolvedValueOnce({ ...base, status: 'received' } as unknown as Order)
+        .mockResolvedValueOnce({ ...base, status: 'confirmed', version: 4 } as unknown as Order);
+      await service.transition(ORG, 'o1', 'confirm', {});
+      expect(sla.stampOrder).toHaveBeenCalledWith(expect.anything(), 'o1');
+    });
+
+    it('filters breached and at-risk orders', async () => {
+      const { service, builders } = setup();
+      await service.list(ORG, { slaBreached: true, slaAtRisk: true });
+      const conditions = builders[2].calls
+        .filter(([n]) => n === 'andWhere')
+        .map(([, a]) => a as unknown[]);
+      expect(conditions).toContainEqual(['o.sla_breached = :slaBreached', { slaBreached: true }]);
+      const risk = conditions.find(([sql]) => String(sql).includes('NOT o.sla_breached'));
+      expect(String(risk?.[0])).toContain("interval '2 hours'");
+    });
+
+    it('sorts by time left (soonest first, none last) with a matching cursor', async () => {
+      const { service, builders } = setup();
+      const listing = service.list(ORG, { sort: 'sla', limit: 1 });
+      builders[2].result.many = [
+        { id: 'o1', status: 'received', processBy: new Date('2026-12-14T05:00:00Z'), shipBy: null },
+        { id: 'o2', status: 'shipped', processBy: null, shipBy: null },
+      ];
+      const page = await listing;
+      const [orderBy] = builders[2].calls.filter(([n]) => n === 'orderBy');
+      expect(String(orderBy[1][0])).toContain("'infinity'::timestamptz");
+      expect(orderBy[1][1]).toBe('ASC');
+      expect(decodeCursor(page.nextCursor ?? '')).toEqual({
+        k: 'sla',
+        v: '2026-12-14T05:00:00.000Z',
+        id: 'o1',
+      });
+    });
+
+    it('serves the sla_breach reasons with the order catalogues', () => {
+      const { service } = setup();
+      expect(service.reasons().slaBreach.map((r) => r.code)).toEqual([
+        'courier_delay',
+        'stock_issue',
+        'warehouse_capacity',
+        'address_issue',
+        'customer_request',
+        'system_issue',
+        'other',
+      ]);
+    });
   });
 });

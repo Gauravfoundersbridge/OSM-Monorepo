@@ -153,7 +153,8 @@ export class OrdersController {
   }
 
   /** Bulk transitions (§5.1). Declared before the `:id` routes. */
-  @Post('bulk/:action')
+  // Restricted to transition actions; allocation bulk actions live in AllocationController.
+  @Post(`bulk/:action(${ORDER_TRANSITION_ACTIONS.join('|')})`)
   @HttpCode(200)
   bulk(
     @OrganisationId() organisationId: string,

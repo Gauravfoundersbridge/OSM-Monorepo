@@ -58,6 +58,10 @@ class CourierAccountFields {
   @IsOptional() @IsInt() @Min(1000) @Max(10000) volumetricDivisor?: number;
   @IsOptional() @IsInt() @Min(0) @Max(10_000_000_000) maxCodPaise?: number;
   @IsOptional() @IsInt() @Min(1) @Max(1_000_000) maxWeightG?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_000_000) maxDeclaredValuePaise?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(10_000) maxLengthMm?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(10_000) maxWidthMm?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(10_000) maxHeightMm?: number;
   @IsOptional() @IsString() @Length(1, 64) aggregatorCourierId?: string;
 }
 

@@ -19,6 +19,8 @@ export const NDR_REASONS = [
   'weather_or_disruption',
   'shipment_damaged',
   'courier_issue',
+  /** Spec §7.1 reason list: the desk disputes an attempt the customer says never happened. */
+  'fake_attempt_suspected',
   'other',
 ] as const;
 export type NdrReason = (typeof NDR_REASONS)[number];
@@ -40,12 +42,15 @@ export const NDR_REASON_LABELS: Record<NdrReason, string> = {
   weather_or_disruption: 'Weather or local disruption',
   shipment_damaged: 'Shipment damaged',
   courier_issue: 'Courier could not attempt',
+  fake_attempt_suspected: 'Fake attempt suspected',
   other: 'Other',
 };
 
 /** Free-text fallback for couriers that only send the instruction text. */
 export function ndrReasonFromText(text: string | null | undefined): NdrReason {
   const t = (text ?? '').toLowerCase();
+  if (/fake attempt|no attempt|not attempted|false attempt/.test(t))
+    return 'fake_attempt_suspected';
   if (/refus|reject|not accept/.test(t)) return 'refused';
   if (/otp/.test(t)) return 'otp_not_provided';
   if (/cash|cod|amount not ready|payment/.test(t)) return 'cod_not_ready';

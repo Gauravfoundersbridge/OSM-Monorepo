@@ -33,6 +33,8 @@ export interface OrderTransitionInput {
   context?: OrderContext;
   /** Extra order columns written with the status (e.g. `cancelledAt`). */
   changes?: QueryDeepPartialEntity<Order>;
+  /** Extra event fields (§12 data, e.g. `oms.order.allocated` location, lines, reservations). */
+  eventPayload?: Record<string, unknown>;
 }
 
 export interface OrderTransitionResult {
@@ -113,6 +115,7 @@ export async function transitionOrder(
       by: actor.by ?? null,
       source: actor.source,
       version,
+      ...input.eventPayload,
     },
   });
   return { from: result.from, to: result.to, version };

@@ -2,6 +2,8 @@ import type { CourierAccount } from '../../couriers/courier-account.entity';
 import {
   CourierAdapter,
   CourierApiError,
+  NdrActionInput,
+  NdrActionResult,
   CreateShipmentRequest,
   CreateShipmentResult,
   PickupRequest,
@@ -165,6 +167,48 @@ export class DelhiveryAdapter implements CourierAdapter {
 
   parseWebhook(body: unknown): RawCourierScan[] {
     return parseDelhiveryPush(body);
+  }
+
+  /**
+   * Delhivery NDR API (`POST /api/p/update`, public docs): `RE-ATTEMPT`, `DEFER_DLV` with
+   * `deferred_date`, `EDIT_DETAILS` with name / address / phone. RTO is not an NDR action at
+   * Delhivery (raised with the account manager), so it is reported unsupported → desk email.
+   */
+  async submitNdrAction(_account: CourierAccount, input: NdrActionInput): Promise<NdrActionResult> {
+    if (input.action === 'rto')
+      return { supported: false, accepted: false, reference: null, message: null, raw: {} };
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const item: Record<string, unknown> = { waybill: input.awb };
+    if (input.action === 'update_address' && input.address) {
+      item.act = 'EDIT_DETAILS';
+      item.action_data = {
+        ...(input.address.name ? { name: input.address.name } : {}),
+        add: [input.address.line1, input.address.line2, input.address.city, input.address.state]
+          .filter(Boolean)
+          .join(', '),
+        ...(input.address.phone ? { phone: input.address.phone } : {}),
+      };
+    } else if (input.date && input.date > tomorrow) {
+      item.act = 'DEFER_DLV';
+      item.action_data = { deferred_date: input.date };
+    } else item.act = 'RE-ATTEMPT';
+    const res = await this.call('/api/p/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: [item] }),
+    });
+    const reference =
+      (typeof res.request_id === 'string' && res.request_id) ||
+      (typeof res.upl === 'string' && res.upl) ||
+      null;
+    const failed = res.status === false || res.success === false || !!res.error;
+    return {
+      supported: true,
+      accepted: !failed,
+      reference,
+      message: failed ? String(res.error ?? res.remark ?? 'rejected') : null,
+      raw: res,
+    };
   }
 
   private async call(path: string, init: RequestInit): Promise<Record<string, unknown>> {

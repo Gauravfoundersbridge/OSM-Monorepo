@@ -129,6 +129,8 @@ export const HOLD_REASONS = [
   'fraud_suspected',
   'customer_request',
   'stock_issue',
+  'stock_short',
+  'address_unserviceable',
   'other',
 ] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
@@ -139,6 +141,8 @@ export const HOLD_REASON_LABELS: Record<HoldReason, string> = {
   fraud_suspected: 'Suspected fraud',
   customer_request: 'Customer asked to wait',
   stock_issue: 'Stock issue',
+  stock_short: 'Stock short at every location',
+  address_unserviceable: 'Address not serviceable by the courier',
   other: 'Other',
 };
 

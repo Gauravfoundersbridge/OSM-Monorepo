@@ -4,6 +4,8 @@ import {
   CourierAdapter,
   CreateShipmentRequest,
   CreateShipmentResult,
+  NdrActionInput,
+  NdrActionResult,
   RawCourierScan,
 } from './courier-adapter';
 import { parseDelhiveryPush } from './delhivery.adapter';
@@ -66,6 +68,17 @@ export class SandboxAdapter implements CourierAdapter {
 
   async cancelShipment(): Promise<void> {
     return;
+  }
+
+  /** Sandbox: every NDR action is accepted at once (dev and demo, design note 07). */
+  async submitNdrAction(_account: CourierAccount, input: NdrActionInput): Promise<NdrActionResult> {
+    return {
+      supported: true,
+      accepted: true,
+      reference: `SBX-NDR-${input.awb}-${Date.now().toString(36)}`,
+      message: null,
+      raw: { sandbox: true, action: input.action },
+    };
   }
 
   async createManifest(

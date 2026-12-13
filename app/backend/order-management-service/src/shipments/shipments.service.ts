@@ -1,3 +1,5 @@
+import { NdrService } from '../ndr/ndr.service';
+import { AllocationService } from '../allocation/allocation.service';
 import {
   BadGatewayException,
   BadRequestException,
@@ -170,6 +172,30 @@ export class ShipmentsService {
     private readonly files: ShippingFilesService,
     private readonly moduleRef: ModuleRef,
   ) {}
+
+  /** Phase 6: the shipment's open NDR case, so desk actions go through it (courier push + log). */
+  private async activeNdrCase(organisationId: string, shipmentId: string) {
+    let service: NdrService;
+    try {
+      service = this.moduleRef.get(NdrService, { strict: false });
+    } catch {
+      return null;
+    }
+    const [row] = await this.dataSource.query<{ id: string }[]>(
+      `SELECT id FROM ndr_cases WHERE organisation_id = $1 AND shipment_id = $2 AND closed_at IS NULL LIMIT 1`,
+      [organisationId, shipmentId],
+    );
+    return row ? { id: row.id, service } : null;
+  }
+
+  /** Allocation engine (Phase 5), looked up lazily so shipments does not import its module. */
+  private allocationService(): AllocationService | null {
+    try {
+      return this.moduleRef.get(AllocationService, { strict: false });
+    } catch {
+      return null;
+    }
+  }
 
   // ------------------------------------------------------------------ list
 
@@ -667,6 +693,25 @@ export class ShipmentsService {
     if (!account.modes.includes(dto.mode as never))
       throw new BadRequestException(`${account.label} does not offer ${dto.mode}.`);
 
+    // §4 / §10: Allocated means stock is reserved. A confirmed order is allocated through the
+    // allocation engine first (reservation + decision log) with the courier picked here.
+    if (order.status === 'confirmed' && !replaces) {
+      const allocation = this.allocationService();
+      if (allocation) {
+        await allocation.allocateForShipment(
+          organisationId,
+          order.id,
+          { courierAccountId: account.id, mode: dto.mode },
+          { source: 'user', by: actor.by ?? null, requestId: actor.requestId ?? null },
+        );
+        const fresh = await this.orders.findOne({
+          where: { id: order.id, organisationId },
+          relations: { lines: true },
+        });
+        if (fresh) Object.assign(order, fresh);
+      }
+    }
+
     const location = order.shipFromLocationId
       ? await this.locations.findOne({ where: { id: order.shipFromLocationId, organisationId } })
       : // The brand's default pickup location, else its first active one.
@@ -785,7 +830,10 @@ export class ShipmentsService {
           destinationPincode: order.shippingAddress.pincode,
           destinationCity: quoteSet.to.city ?? order.shippingAddress.city,
           destinationState: quoteSet.to.state ?? order.shippingAddress.state,
-          promisedDeliveryDate: promised,
+          // Phase 5 (§10 SLA): the order's promise wins; else the courier TAT from today.
+          promisedDeliveryDate: order.promiseDate
+            ? String(order.promiseDate).slice(0, 10)
+            : promised,
           expectedDeliveryDate: promised,
           expectedFreightPaise: quote.freightPaise ?? 0,
           expectedCodFeePaise: quote.codFeePaise ?? 0,
@@ -1338,6 +1386,16 @@ export class ShipmentsService {
     note: string | undefined,
     actor: ShipmentActor,
   ) {
+    const ndrCase = await this.activeNdrCase(organisationId, id);
+    if (ndrCase) {
+      await ndrCase.service.rto(
+        organisationId,
+        ndrCase.id,
+        { reason: note },
+        { source: 'user', by: actor.by ?? null, requestId: actor.requestId ?? null },
+      );
+      return this.record(organisationId, id);
+    }
     await this.manual(organisationId, id, 'initiate_rto', actor, note ?? 'Converted to RTO', {
       rtoInitiatedAt: new Date(),
     });
@@ -1350,6 +1408,16 @@ export class ShipmentsService {
     note: string | undefined,
     actor: ShipmentActor,
   ) {
+    const ndrCase = await this.activeNdrCase(organisationId, id);
+    if (ndrCase) {
+      await ndrCase.service.reattempt(
+        organisationId,
+        ndrCase.id,
+        { instructions: note },
+        { source: 'user', by: actor.by ?? null, requestId: actor.requestId ?? null },
+      );
+      return this.record(organisationId, id);
+    }
     await this.manual(organisationId, id, 'reattempt', actor, note ?? 'Re-attempt requested');
     return this.record(organisationId, id);
   }

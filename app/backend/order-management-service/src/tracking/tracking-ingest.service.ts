@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ShipmentStatus } from '@oms/oms-domain';
 import { DataSource, EntityManager } from 'typeorm';
@@ -13,6 +13,7 @@ import { computeDelayed, computeStuck, pathTo } from './derive';
 import { triggersForReached } from './notifications/notification-policy';
 import { ShipmentNotificationService } from './notifications/shipment-notification.service';
 import { mapScan } from './status-maps';
+import { NdrScanFacts, NdrService } from '../ndr/ndr.service';
 
 export interface IngestResult {
   shipmentId: string;
@@ -35,6 +36,8 @@ export class TrackingIngestService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly notifications: ShipmentNotificationService,
     private readonly settings: TrackingPageSettingsService,
+    /** Phase 6: opens / closes NDR cases from scans (absent in narrow unit tests). */
+    @Optional() private readonly ndr?: NdrService,
   ) {}
 
   async ingest(
@@ -54,6 +57,9 @@ export class TrackingIngestService {
         settings.stuckAfterHours,
       ),
     );
+    // Phase 6: prompt the customer / apply immediate NDR rules after the scans committed.
+    if (outcome.ndrCaseId && this.ndr)
+      await this.ndr.afterRaised(organisationId, outcome.ndrCaseId);
     if (outcome.toSend.length) {
       const shipment = await this.dataSource.manager.findOneByOrFail(Shipment, { id: shipmentId });
       const order = await this.dataSource.manager.findOneBy(Order, { id: shipment.orderId });
@@ -81,7 +87,11 @@ export class TrackingIngestService {
     scans: RawCourierScan[],
     source: TrackingSource,
     stuckAfterHours: number,
-  ): Promise<{ result: IngestResult; toSend: { id: string; to: string }[] }> {
+  ): Promise<{
+    result: IngestResult;
+    toSend: { id: string; to: string }[];
+    ndrCaseId: string | null;
+  }> {
     const shipment = await manager
       .getRepository(Shipment)
       .createQueryBuilder('s')
@@ -101,6 +111,7 @@ export class TrackingIngestService {
     let lastEventStatus = shipment.lastEventStatus;
     let lastEventLocation = shipment.lastEventLocation;
     let expectedDeliveryDate = shipment.expectedDeliveryDate;
+    let ndrScan: NdrScanFacts | null = null;
 
     for (const scan of ordered) {
       const at = new Date(scan.at);
@@ -129,6 +140,13 @@ export class TrackingIngestService {
       if (!(insert.raw as unknown[]).length) continue; // duplicate scan
       inserted++;
       if (mapped.attempt) attempts++;
+      if (mapped.status === 'ndr' && (!ndrScan || at >= ndrScan.at))
+        ndrScan = {
+          reasonCode: scan.ndrReason ?? mapped.ndrReason ?? null,
+          raw: scan.text?.slice(0, 500) ?? scan.code,
+          at,
+          location: scan.location?.slice(0, 120) ?? null,
+        };
       if (scan.expectedDeliveryDate) expectedDeliveryDate = scan.expectedDeliveryDate;
 
       // Older than what we already applied: keep the event, do not move the status back.
@@ -180,8 +198,12 @@ export class TrackingIngestService {
     );
     const fresh = await manager.findOneByOrFail(Shipment, { id: shipment.id });
     const toSend = await this.notifications.record(manager, fresh, triggersForReached(reached));
+    const ndrCaseId = this.ndr
+      ? await this.ndr.onTracking(manager, fresh, reached, inserted ? ndrScan : null)
+      : null;
     return {
       toSend,
+      ndrCaseId,
       result: {
         shipmentId: shipment.id,
         received: scans.length,
