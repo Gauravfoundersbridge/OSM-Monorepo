@@ -374,6 +374,37 @@ export interface SkuDetail {
   components: { id: string; code: string; name: string; qty: number }[];
   stock: SkuStockRow[];
   batches: SkuBatch[];
+  version: number;
+}
+
+export type SkuBarcodeKind = 'unit' | 'inner' | 'case' | 'gtin';
+
+/** Body of `POST /wms/catalogue/skus` and `PATCH /wms/catalogue/skus/:id` (Products screen). */
+export interface SkuInput {
+  code?: string;
+  name?: string;
+  category?: string;
+  subCategory?: string;
+  brand?: string;
+  itemClass?: string;
+  uom?: string;
+  weightG?: number;
+  lengthMm?: number;
+  widthMm?: number;
+  heightMm?: number;
+  mrpPaise?: string;
+  standardCostPaise?: string;
+  hsnCode?: string;
+  imageUrl?: string;
+  isBatchTracked?: boolean;
+  isExpiryTracked?: boolean;
+  isSerialCaptured?: boolean;
+  minShelfLifeDays?: number;
+  abcClass?: 'A' | 'B' | 'C';
+  status?: 'active' | 'inactive';
+  barcodes?: { barcode: string; kind: SkuBarcodeKind; qtyPer: number }[];
+  components?: { componentCode: string; qty: number }[];
+  version?: number;
 }
 
 export type QueryParams = Record<string, string | number | boolean | undefined>;
@@ -1179,4 +1210,170 @@ export interface UploadedFile {
   contentType: string;
   sizeBytes: number;
   sha256: string;
+}
+
+// ---------------- Users & roles, opening stock (additions beyond Spec 2, pending sign-off)
+export interface UserAssignment {
+  id: string;
+  roleCode: string;
+  locationId: string | null;
+  locationCode: string | null;
+  isActive: boolean;
+}
+export interface WmsUser {
+  userId: string;
+  employeeCode: string;
+  displayName: string;
+  isActive: boolean;
+  pinSet: boolean;
+  assignments: UserAssignment[];
+}
+export interface UserInput {
+  employeeCode: string;
+  displayName: string;
+  assignments: { roleCode: string; locationId: string | null }[];
+}
+export interface OpeningLine {
+  skuCode: string;
+  binCode?: string;
+  batchNo?: string;
+  expiresOn?: string;
+  manufacturedOn?: string;
+  state?: string;
+  qty: number;
+  unitCostPaise: string;
+}
+export interface OpeningInput {
+  locationId: string;
+  documentId: string;
+  dryRun: boolean;
+  forceCapacity?: boolean;
+  lines: OpeningLine[];
+}
+export interface OpeningResult {
+  postingId: string;
+  replayed: boolean;
+  lines: number;
+  batchesCreated: number;
+  dryRun?: boolean;
+}
+
+// ---------------------------------------------------------------- P6 hardware, devices, lookup
+export type DeviceStatus =
+  'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
+export interface FloorDevice {
+  id: string;
+  locationId: string;
+  label: string;
+  stationId: string | null;
+  stationCode: string | null;
+  status: DeviceStatus;
+  os: string | null;
+  model: string | null;
+  appVersion: string | null;
+  batteryPct: number | null;
+  pendingEvents: number;
+  lastSeenAt: string | null;
+  lastSyncAt: string | null;
+  lastUserName: string | null;
+  tokenExpiresAt: string | null;
+  registrationExpiresAt: string | null;
+  trusted: boolean;
+  isCertified: boolean;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  version: number;
+}
+export interface RegistrationTicket {
+  deviceId: string;
+  label: string;
+  registrationCode: string;
+  registrationExpiresAt: string;
+  qrPayload: string;
+}
+export interface Station {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'packing' | 'receiving';
+  zoneId: string | null;
+  printerId: string | null;
+  scaleId: string | null;
+  status: 'active' | 'inactive';
+  version: number;
+}
+export interface Printer {
+  id: string;
+  code: string | null;
+  name: string;
+  model: string | null;
+  kind: 'thermal_4x6_zpl' | 'laser_a4';
+  connection: string;
+  address: string | null;
+  status: 'active' | 'inactive' | 'faulty';
+  lastPrintAt: string | null;
+  version: number;
+}
+export interface Scale {
+  id: string;
+  code: string | null;
+  name: string;
+  model: string | null;
+  connection: string;
+  protocol: string;
+  unit: 'g' | 'kg';
+  toleranceG: number;
+  status: 'active' | 'inactive' | 'faulty';
+  version: number;
+}
+export interface LookupResult {
+  kind: 'sku' | 'bin' | 'putaway_label' | 'grn' | 'expectation' | 'unknown';
+  scan: {
+    raw: string;
+    symbology: string;
+    gs1?: { gtin?: string; batch?: string; expiry?: string; serial?: string };
+  };
+  sku?: {
+    id: string;
+    code: string;
+    name: string;
+    uom: string;
+    barcodeKind?: string;
+    qtyPer?: number;
+  };
+  positions?: {
+    bin: string | null;
+    state: string;
+    batchNo: string | null;
+    expiresOn: string | null;
+    qty: number;
+  }[];
+  bin?: {
+    id: string;
+    code: string;
+    zone: string;
+    status: string;
+    capacityUnits: number | null;
+    usedUnits: number;
+  };
+  contents?: { sku: string; name: string; state: string; batchNo: string | null; qty: number }[];
+  task?: {
+    id: string;
+    labelNo: string;
+    status: string;
+    sku: string;
+    qty: number;
+    qtyDone: number;
+    suggestedBin: string | null;
+  };
+  grn?: { id: string; grnNo: string; status: string; vendorName: string | null };
+  expectation?: { id: string; expectationNo: string; referenceNo: string; status: string };
+  recent?: {
+    occurredAt: string;
+    reason: string;
+    sku: string;
+    qty: number;
+    fromBin: string | null;
+    toBin: string | null;
+  }[];
 }

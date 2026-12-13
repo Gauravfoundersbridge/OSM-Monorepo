@@ -13,6 +13,8 @@ export const INVENTORY_TABS = [
   { to: 'adjustments', label: 'Adjustments' },
   { to: 'moves', label: 'Moves' },
   { to: 'replenishment', label: 'Replenishment' },
+  { to: 'opening-stock', label: 'Opening stock' },
+  { to: 'lookup', label: 'Lookup' },
 ] as const;
 
 export const STOCK_STATES: StockState[] = [

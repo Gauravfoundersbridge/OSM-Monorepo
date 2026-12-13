@@ -8,6 +8,7 @@ import {
   FilterBar,
   PageHeader,
   Pagination,
+  PermissionGate,
   SearchInput,
   Select,
   StatusBadge,
@@ -110,8 +111,18 @@ export function SkusPage(): JSX.Element {
     <>
       <PageHeader
         title="SKU catalogue"
-        subtitle="Read model of the product master: tracking flags, barcodes and stock across locations."
+        subtitle="Every product in the warehouse: category, tracking flags, barcodes and stock across locations."
         crumbs={[{ label: 'Catalogue' }, { label: 'SKUs' }]}
+        actions={
+          <PermissionGate permission="wms.setup.manage">
+            <Link className="wms-btn" to="/warehouse/catalogue/skus/import">
+              Import CSV
+            </Link>{' '}
+            <Link className="wms-btn primary" to="/warehouse/catalogue/skus/new">
+              + New SKU
+            </Link>
+          </PermissionGate>
+        }
       />
       <FilterBar
         activeCount={active}

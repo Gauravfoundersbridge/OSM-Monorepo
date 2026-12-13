@@ -44,6 +44,18 @@ const LINKS = [
     text: 'Where received stock goes: by item class, category, expiry or size, to a zone or bin.',
     spec: '§6.4',
   },
+  {
+    to: 'stations',
+    title: 'Devices & hardware',
+    text: 'Handhelds (health, battery, unsynced scans), stations, label printers and scales.',
+    spec: '§14',
+  },
+  {
+    to: 'users',
+    title: 'Users & roles',
+    text: 'Add people, give them roles at one warehouse or all of them, remove access.',
+    spec: 'Addition',
+  },
 ];
 
 /** Setup landing page (task.md §10 Setup). */

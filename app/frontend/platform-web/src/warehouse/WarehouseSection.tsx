@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { WarehouseLayout } from './layout/WarehouseLayout';
 import { SkuDetailPage } from './pages/catalogue/SkuDetailPage';
+import { SkuFormPage } from './pages/catalogue/SkuFormPage';
+import { SkuImportPage } from './pages/catalogue/SkuImportPage';
 import { SkusPage } from './pages/catalogue/SkusPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ExpectationDetailPage } from './pages/inbound/ExpectationDetailPage';
@@ -16,6 +18,8 @@ import { BatchesPage } from './pages/inventory/BatchesPage';
 import { HoldsPage } from './pages/inventory/HoldsPage';
 import { LedgerPage } from './pages/inventory/LedgerPage';
 import { MovesPage } from './pages/inventory/MovesPage';
+import { LookupPage } from './pages/inventory/LookupPage';
+import { OpeningStockPage } from './pages/inventory/OpeningStockPage';
 import { ReplenishmentPage } from './pages/inventory/ReplenishmentPage';
 import { ReservationsPage } from './pages/inventory/ReservationsPage';
 import { StockByBinPage } from './pages/inventory/StockByBinPage';
@@ -28,6 +32,8 @@ import { BinImportPage } from './pages/setup/BinImportPage';
 import { BinsPage } from './pages/setup/BinsPage';
 import { BinTypesPage } from './pages/setup/BinTypesPage';
 import { PutawayRulesPage } from './pages/setup/PutawayRulesPage';
+import { StationsPage } from './pages/setup/StationsPage';
+import { UsersPage } from './pages/setup/UsersPage';
 import { ReasonsPage } from './pages/setup/ReasonsPage';
 import { SetupHomePage } from './pages/setup/SetupHomePage';
 import { ThresholdsPage } from './pages/setup/ThresholdsPage';
@@ -65,13 +71,18 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="reasons" element={<ReasonsPage />} />
           <Route path="thresholds" element={<ThresholdsPage />} />
           <Route path="putaway-rules" element={<PutawayRulesPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="stations" element={<StationsPage />} />
           <Route path="*" element={<Navigate to="/warehouse/setup" replace />} />
         </Route>
 
         <Route path="catalogue">
           <Route index element={<Navigate to="skus" replace />} />
           <Route path="skus" element={<SkusPage />} />
+          <Route path="skus/new" element={<SkuFormPage />} />
+          <Route path="skus/import" element={<SkuImportPage />} />
           <Route path="skus/:id" element={<SkuDetailPage />} />
+          <Route path="skus/:id/edit" element={<SkuFormPage />} />
           <Route path="*" element={<Navigate to="/warehouse/catalogue/skus" replace />} />
         </Route>
 
@@ -99,6 +110,8 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="adjustments/:id" element={<AdjustmentDetailPage />} />
           <Route path="moves" element={<MovesPage />} />
           <Route path="replenishment" element={<ReplenishmentPage />} />
+          <Route path="opening-stock" element={<OpeningStockPage />} />
+          <Route path="lookup" element={<LookupPage />} />
           <Route path="*" element={<Navigate to="/warehouse/inventory/stock" replace />} />
         </Route>
 

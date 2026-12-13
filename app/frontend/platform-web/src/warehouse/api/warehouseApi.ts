@@ -9,13 +9,24 @@ import {
   BulkCreateInput,
   BulkCreateReport,
   DevUser,
+  FloorDevice,
   ImportReport,
+  LookupResult,
+  Printer,
+  RegistrationTicket,
+  Scale,
+  Station,
+  OpeningInput,
+  OpeningResult,
+  UserInput,
+  WmsUser,
   ListResponse,
   QcChecklist,
   QueryParams,
   ReasonCode,
   ReasonKind,
   SkuDetail,
+  SkuInput,
   SkuRow,
   SystemStatus,
   Warehouse,
@@ -121,6 +132,9 @@ export const warehouseApi = createApi({
     'Replenishment',
     'Inbound',
     'PutawayRule',
+    'User',
+    'Device',
+    'Hardware',
   ],
   endpoints: (build) => ({
     devUsers: build.query<DevUser[], void>({ query: () => ({ url: '/wms/dev/users' }) }),
@@ -287,6 +301,118 @@ export const warehouseApi = createApi({
     categories: build.query<{ category: string; count: number }[], void>({
       query: () => ({ url: '/wms/catalogue/categories' }),
       providesTags: ['Sku'],
+    }),
+    createSku: build.mutation<{ id: string; code: string }, SkuInput>({
+      query: (data) => ({ url: '/wms/catalogue/skus', method: 'POST', data }),
+      invalidatesTags: ['Sku'],
+    }),
+    updateSku: build.mutation<{ id: string; code: string }, { id: string; data: SkuInput }>({
+      query: ({ id, data }) => ({ url: `/wms/catalogue/skus/${id}`, method: 'PATCH', data }),
+      invalidatesTags: ['Sku'],
+    }),
+    importSkus: build.mutation<ImportReport, { csv: string; dryRun: boolean }>({
+      query: (data) => ({ url: '/wms/catalogue/skus/import', method: 'POST', data }),
+      invalidatesTags: (_r, _e, arg) => (arg.dryRun ? [] : ['Sku']),
+    }),
+
+    // ---------------- users & roles, opening stock (additions beyond Spec 2)
+    users: build.query<WmsUser[], void>({
+      query: () => ({ url: '/wms/users' }),
+      providesTags: ['User'],
+    }),
+    createUser: build.mutation<WmsUser, UserInput>({
+      query: (data) => ({ url: '/wms/users', method: 'POST', data }),
+      invalidatesTags: ['User'],
+    }),
+    updateUser: build.mutation<WmsUser, { userId: string; displayName: string }>({
+      query: ({ userId, displayName }) => ({
+        url: `/wms/users/${userId}`,
+        method: 'PATCH',
+        data: { displayName },
+      }),
+      invalidatesTags: ['User'],
+    }),
+    addAssignment: build.mutation<
+      WmsUser,
+      { userId: string; roleCode: string; locationId: string | null }
+    >({
+      query: ({ userId, ...data }) => ({
+        url: `/wms/users/${userId}/assignments`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['User'],
+    }),
+    setAssignmentActive: build.mutation<
+      WmsUser,
+      { userId: string; assignmentId: string; isActive: boolean }
+    >({
+      query: ({ userId, assignmentId, isActive }) => ({
+        url: `/wms/users/${userId}/assignments/${assignmentId}`,
+        method: 'PATCH',
+        data: { isActive },
+      }),
+      invalidatesTags: ['User'],
+    }),
+    openingBalance: build.mutation<OpeningResult, OpeningInput>({
+      query: (data) => ({ url: '/wms/inventory/opening-balance', method: 'POST', data }),
+      invalidatesTags: (_r, _e, arg) =>
+        arg.dryRun ? [] : ['Stock', 'Batch', 'Ledger', 'Dashboard', 'Bin', 'Sku'],
+    }),
+
+    // ---------------- P6 hardware setup, devices, lookup
+    devices: build.query<FloorDevice[], string>({
+      query: (locationId) => ({ url: '/wms/devices', params: { location_id: locationId } }),
+      providesTags: ['Device'],
+    }),
+    createDevice: build.mutation<
+      RegistrationTicket,
+      { locationId: string; label: string; stationId?: string }
+    >({
+      query: (data) => ({ url: '/wms/devices', method: 'POST', data }),
+      invalidatesTags: ['Device'],
+    }),
+    reissueDeviceCode: build.mutation<RegistrationTicket, string>({
+      query: (id) => ({ url: `/wms/devices/${id}/registration-code`, method: 'POST' }),
+      invalidatesTags: ['Device'],
+    }),
+    revokeDevice: build.mutation<FloorDevice, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/wms/devices/${id}/revoke`,
+        method: 'POST',
+        data: { reason },
+      }),
+      invalidatesTags: ['Device'],
+    }),
+    stations: build.query<Station[], string>({
+      query: (locationId) => ({ url: '/wms/stations', params: { location_id: locationId } }),
+      providesTags: ['Hardware'],
+    }),
+    createStation: build.mutation<Station, Record<string, unknown>>({
+      query: (data) => ({ url: '/wms/stations', method: 'POST', data }),
+      invalidatesTags: ['Hardware'],
+    }),
+    printers: build.query<Printer[], string>({
+      query: (locationId) => ({ url: '/wms/printers', params: { location_id: locationId } }),
+      providesTags: ['Hardware'],
+    }),
+    createPrinter: build.mutation<Printer, Record<string, unknown>>({
+      query: (data) => ({ url: '/wms/printers', method: 'POST', data }),
+      invalidatesTags: ['Hardware'],
+    }),
+    scales: build.query<Scale[], string>({
+      query: (locationId) => ({ url: '/wms/scales', params: { location_id: locationId } }),
+      providesTags: ['Hardware'],
+    }),
+    createScale: build.mutation<Scale, Record<string, unknown>>({
+      query: (data) => ({ url: '/wms/scales', method: 'POST', data }),
+      invalidatesTags: ['Hardware'],
+    }),
+    lookup: build.query<LookupResult, { locationId: string; code: string }>({
+      query: ({ locationId, code }) => ({
+        url: '/wms/lookup',
+        params: { location_id: locationId, code },
+      }),
     }),
 
     // ---------------- inventory screens (P4-FE-01..04)
@@ -627,6 +753,26 @@ export const {
   useSkusQuery,
   useSkuQuery,
   useCategoriesQuery,
+  useCreateSkuMutation,
+  useUpdateSkuMutation,
+  useImportSkusMutation,
+  useUsersQuery,
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useAddAssignmentMutation,
+  useSetAssignmentActiveMutation,
+  useOpeningBalanceMutation,
+  useDevicesQuery,
+  useCreateDeviceMutation,
+  useReissueDeviceCodeMutation,
+  useRevokeDeviceMutation,
+  useStationsQuery,
+  useCreateStationMutation,
+  usePrintersQuery,
+  useCreatePrinterMutation,
+  useScalesQuery,
+  useCreateScaleMutation,
+  useLazyLookupQuery,
   useDashboardSummaryQuery,
   useStockQuery,
   usePositionsQuery,

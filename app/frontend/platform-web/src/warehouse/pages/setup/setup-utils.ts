@@ -237,3 +237,55 @@ export function describeConditions(rule: { conditions: PutawayConditions | null 
   ].filter(Boolean);
   return parts.length ? parts.join(', ') : 'Every receipt';
 }
+
+/** WMS roles (spec §2 plus Owner, D-18), as shown on the Users & roles screen. */
+export const ROLE_LABELS: Record<string, string> = {
+  owner: 'Owner',
+  admin: 'Admin',
+  ops_head: 'Ops head',
+  warehouse_manager: 'Warehouse manager',
+  supervisor: 'Supervisor',
+  qc: 'QC',
+  floor: 'Floor associate',
+  finance: 'Finance',
+};
+export const ROLE_HINTS: Record<string, string> = {
+  owner: 'Everything, including granting Owner',
+  admin: 'Setup and user admin everywhere',
+  ops_head: 'Runs operations across warehouses',
+  warehouse_manager: 'Runs one warehouse; adds floor, QC and supervisor users',
+  supervisor: 'Assigns floor work, approves overrides',
+  qc: 'Quality checks on inbound and returns',
+  floor: 'Handheld work at exactly one warehouse',
+  finance: 'Stock value and reports, read only',
+};
+/** Value used in the warehouse picker for "all warehouses" (stored as no location). */
+export const ALL_LOCATIONS = '__all__';
+
+/** Devices screen: how each device status reads, and its badge colour. */
+export const DEVICE_STATUS: Record<
+  string,
+  { label: string; tone: 'green' | 'amber' | 'red' | 'blue' | 'grey' }
+> = {
+  online: { label: 'Online', tone: 'green' },
+  offline: { label: 'Offline', tone: 'grey' },
+  pending_registration: { label: 'Waiting to register', tone: 'blue' },
+  token_expiring: { label: 'Token expiring', tone: 'amber' },
+  token_expired: { label: 'Token expired', tone: 'red' },
+  revoked: { label: 'Revoked', tone: 'red' },
+};
+export const REVOKE_REASONS = [
+  { code: 'lost', label: 'Device lost' },
+  { code: 'stolen', label: 'Device stolen' },
+  { code: 'retired', label: 'Device retired' },
+  { code: 'compromised', label: 'Suspected misuse' },
+];
+export const STATION_KINDS = ['packing', 'receiving'];
+export const HARDWARE_CONNECTIONS = [
+  'print_agent',
+  'browser',
+  'web_serial',
+  'web_bluetooth',
+  'manual',
+];
+export const SCALE_PROTOCOLS = ['generic_ascii', 'essae', 'phoenix', 'mettler_basic'];
