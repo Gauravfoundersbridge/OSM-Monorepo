@@ -1,6 +1,6 @@
 # Books (Accounting) — session handoff (start here)
 
-Written 12 Dec 2026 at the end of B4; updated 13 Dec with the B5 backend (`18-b5-banking.md`), screens next. A new Claude session (any account) reads this file first, then the files it lists, and works only from them, the requirement PDF and the code — not from memory.
+Written 12 Dec 2026 at the end of B4; updated 13 Dec: B5 banking complete (`18-b5-banking.md`, `19-b5-screens.md`). A new Claude session (any account) reads this file first, then the files it lists, and works only from them, the requirement PDF and the code — not from memory.
 
 ## 1. Read these, in order
 
@@ -39,7 +39,7 @@ Rules that hold: everything managed from `satyam-feat` (no other branches involv
 | B5 banking                                                                   | Next — not started, plan not yet written                                                                  |
 | B6 GST/TDS returns, B7 automation + orders/warehouse integration, B8 reports | Planned                                                                                                   |
 
-## 5. B5 Banking — agreed 12 Dec, decided 13 Dec (CSV only, one phase, opening balances in B5, HDFC/ICICI from published layouts); backend built
+## 5. B5 Banking — agreed 12 Dec, decided 13 Dec (CSV only, one phase, opening balances in B5, HDFC/ICICI from published layouts); backend and screens built
 
 Scope (README build plan): bank accounts, statement import (HDFC and ICICI first), rules, matching, reconciliation, transfers, loans.
 

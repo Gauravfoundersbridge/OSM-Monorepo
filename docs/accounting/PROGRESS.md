@@ -13,7 +13,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)             |
 | B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
 | B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built      |
-| B5    | Banking, one phase (`18-b5-banking.md`, ADR-B016)                                 | Backend built; screens next            |
+| B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)             | Backend and screens built              |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                      |
 | B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
 | B8    | Reports, auditor pack, acceptance tests, performance                              | —                                      |
@@ -21,13 +21,14 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 ## Exactly where it stopped
 
 - `satyam-feat` (`c2109ba`) has B0–B3 complete (PRs #7–#20) and the B4 purchases backend (PR #21). B4 screens are on `satyam-books-b4-fe` (`9cd3375`, plus `09fca47` handoff docs), PR into `satyam-feat` to be merged.
-- **B5 banking backend built** for **`satyam-books-b5-be`** (`18-b5-banking.md`, ADR-B016). Lead decisions: CSV only, one phase, opening balances in B5, HDFC/ICICI from published layouts. 211 unit and 106 integration tests pass (14 new for acceptance scenario 8); root checks pass. To commit, push and open the PR into `satyam-feat`.
+- **B5 banking backend** on **`satyam-books-b5-be`** (`18-b5-banking.md`, ADR-B016). Lead decisions: CSV only, one phase, opening balances in B5, HDFC/ICICI from published layouts. 211 unit and 106 integration tests (14 new for acceptance scenario 8).
+- **B5 screens** on **`satyam-books-b5-fe`** (from the backend branch; `19-b5-screens.md`): Banking menu, account cards, line panel with every action, statement import with preview, reconciliation, rules, transfers, loans, settings. 130 web tests; Chrome run end to end. With it, B5 is complete. Both branches to commit, push and PR into `satyam-feat` (backend first).
 - 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending.
 
 ## Next steps (in order)
 
-1. Merge the B4 screens PR, then the B5 backend PR, into `satyam-feat`.
-2. B5 screens on `satyam-books-b5-fe` (Banking menu: account cards, uncategorised lines with suggestions and actions, rules, reconcile and report, transfers, loans and EMIs, statement imports, settings), then `19-b5-screens.md`.
+1. Merge into `satyam-feat`, in order: B4 screens PR, B5 backend PR, B5 screens PR.
+2. Newbie walkthrough of B5 for Satyam (Glow Labs story), then plan B6 (GST outputs) for approval.
 3. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
 4. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
 
@@ -48,6 +49,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-13 (2)
+
+- B5 screens on `satyam-books-b5-fe` (`19-b5-screens.md`): 11 pages under Banking. Backend addition: transfer suggestions carry the other account (`bankAccountId`).
+- Found by the browser run and fixed: Banking Settings lost its "Saved." note; statement files read with `FileReader` (the test runner's `File` has no `.text()`).
+- Verified: 130 web tests (23 new), root lint, typecheck, tests and build, 106 integration tests, Chrome run of the whole April flow to a ₹0 reconciliation.
 
 ### 2026-12-13
 

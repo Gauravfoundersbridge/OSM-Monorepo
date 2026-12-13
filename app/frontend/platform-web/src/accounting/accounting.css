@@ -495,6 +495,86 @@ main.accounting {
 .accounting .import-result table {
   margin-top: 8px;
 }
+/* Banking (B5) */
+.accounting .bank-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.accounting .bank-card-head a {
+  text-decoration: none;
+}
+.accounting .bank-cards .bank-name {
+  font-size: 1.1rem;
+}
+.accounting .bank-card.inactive {
+  opacity: 0.6;
+}
+.accounting .bank-figures {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 6px 0;
+}
+.accounting .bank-figures dt {
+  color: #57606a;
+}
+.accounting .bank-figures dd {
+  margin: 0;
+  text-align: right;
+}
+.accounting .row-actions.left {
+  text-align: left;
+}
+.accounting .row-actions.left > * {
+  margin: 0 12px 0 0;
+}
+.accounting .bank-lines .line-link {
+  text-align: left;
+  white-space: normal;
+}
+.accounting .line-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.accounting .line-amount {
+  font-size: 1.3rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.accounting .line-amount.in {
+  color: #116329;
+}
+.accounting .line-amount.out {
+  color: #1f2328;
+}
+.accounting .line-action {
+  margin-top: 12px;
+}
+.accounting .suggestions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eaeef2;
+}
+.accounting .file-head {
+  max-height: 220px;
+  overflow: auto;
+  background: #f6f8fa;
+  padding: 8px;
+  font-size: 0.75rem;
+}
+@media print {
+  .accounting .sidebar,
+  .accounting .ui-actions {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   .accounting .grid.templates {
     grid-template-columns: 1fr;
