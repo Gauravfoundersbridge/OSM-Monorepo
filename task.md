@@ -905,18 +905,18 @@ Tests
 
 ### P4 — Inventory screens and operations
 
-- [ ] P4-FE-01 Stock by SKU (`/warehouse/inventory`): every §5.6 column, filters, expandable bins and batches, row actions
-- [ ] P4-FE-02 Stock by bin; stock by batch with expiry tabs (expired, ≤30, ≤60, ≤90, all)
-- [ ] P4-FE-03 Stock ledger (`/warehouse/inventory/ledger`): filters, load more, export, drill-down from any figure
-- [ ] P4-FE-04 Reservations list (release with confirm, permission-gated)
-- [ ] P4-BE-01 Holds on bin / batch / SKU / item: stock leaves available at once, `stock.changed`; release with reason
-- [ ] P4-BE-02 Adjustments: draft, lines, value, approval chain (manager / owner thresholds), post, `wms.stock.adjusted`
-- [ ] P4-BE-03 Moves: web-initiated tasks + supervisor direct moves; `wms.stock.moved`
-- [ ] P4-BE-04 Replenishment rules (min/max per pick face), generation, execution
-- [ ] P4-BE-05 Batch block / recall / unblock; nightly expiry and recall sweep → quarantine + adjustment draft; `wms.batch.*` events
-- [ ] P4-FE-05 Holds and quarantine, Adjustments (+ approval inbox), Moves, Replenishment screens
-- [ ] P4-FE-06 Permission-aware UI: hidden / disabled actions; cost columns hidden when not permitted
-- [ ] P4-QA-01 Approval-threshold tests; scenario 11 (recall) for in-bin stock; Vitest for every screen
+- [x] P4-FE-01 Stock by SKU (`/warehouse/inventory`): every §5.6 column, filters, expandable bins and batches, row actions
+- [x] P4-FE-02 Stock by bin; stock by batch with expiry tabs (expired, ≤30, ≤60, ≤90, all)
+- [x] P4-FE-03 Stock ledger (`/warehouse/inventory/ledger`): filters, load more, export, drill-down from any figure
+- [x] P4-FE-04 Reservations list (release with confirm, permission-gated)
+- [x] P4-BE-01 Holds on bin / batch / SKU / item: stock leaves available at once, `stock.changed`; release with reason
+- [x] P4-BE-02 Adjustments: draft, lines, value, approval chain (manager / owner thresholds), post, `wms.stock.adjusted`
+- [x] P4-BE-03 Moves: web-initiated tasks + supervisor direct moves; `wms.stock.moved`
+- [x] P4-BE-04 Replenishment rules (min/max per pick face), generation, execution
+- [x] P4-BE-05 Batch block / recall / unblock; nightly expiry and recall sweep → quarantine + adjustment draft; `wms.batch.*` events
+- [x] P4-FE-05 Holds and quarantine, Adjustments (+ approval inbox), Moves, Replenishment screens
+- [x] P4-FE-06 Permission-aware UI: hidden / disabled actions; cost columns hidden when not permitted
+- [x] P4-QA-01 Approval-threshold tests; scenario 11 (recall) for in-bin stock; Vitest for every screen
 
 ### P5 — Inbound: expectations, GRN, QC, put-away (web)
 

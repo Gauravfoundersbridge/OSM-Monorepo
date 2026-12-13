@@ -11,11 +11,11 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 
 ## Module status
 
-| Module                             | Owner  | Branch        | Plan                                                          | Current phase  | Status                                   |
-| ---------------------------------- | ------ | ------------- | ------------------------------------------------------------- | -------------- | ---------------------------------------- |
-| Order Management (Clickpost)       | Gaurav | `gaurav-feat` | `docs/order-management/`, `GAURAV_PROGRESS.md`                | Step 1 build   | In progress (see session log)            |
-| Warehouse Management (Unicommerce) | Nisha  | `nisha-feat`  | `task.md` (10 phases), session handoff in `nisha-progress.md` | P4 — Inventory | P1–P3 done, in `development` (PR #23)    |
-| Accounting (Zoho Books)            | —      | —             | —                                                             | —              | Started by the team; details to be added |
+| Module                             | Owner  | Branch        | Plan                                                          | Current phase | Status                                     |
+| ---------------------------------- | ------ | ------------- | ------------------------------------------------------------- | ------------- | ------------------------------------------ |
+| Order Management (Clickpost)       | Gaurav | `gaurav-feat` | `docs/order-management/`, `GAURAV_PROGRESS.md`                | Step 1 build  | In progress (see session log)              |
+| Warehouse Management (Unicommerce) | Nisha  | `nisha-feat`  | `task.md` (10 phases), session handoff in `nisha-progress.md` | P5 — Inbound  | P1–P4 done; P4 uncommitted on `nisha-feat` |
+| Accounting (Zoho Books)            | —      | —             | —                                                             | —             | Started by the team; details to be added   |
 
 ### Warehouse Management — 10 phases (spec: D2C OS Spec 2 — WMS, 7 Dec 2026)
 
@@ -24,7 +24,7 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 | P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                             |
 | P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                  |
 | P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open) |
-| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Not started                                                                           |
+| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done 2026-12-13 (not yet committed)                                                   |
 | P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Not started                                                                           |
 | P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | Not started                                                                           |
 | P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Not started                                                                           |
@@ -126,3 +126,12 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
 - Full §18 seed through the services (≈60k units, 1,111 bins, 51 SKUs, 120 batches, 150 reservations); invariants healthy.
 - Gates green (12/12); backend 55 unit + 12 Postgres integration tests; web 78 tests. Committed on `nisha-feat` (`7bc1838`, `adc7452`, `dd9be33`), merged into `development` via PR #23 (`63863a1`); no teammate review before merge.
 - Open: cron-scheduler wiring for partitions/invariants, reservation consume (P7), OMS typed client (with Gaurav), load + contract tests. Next: P4 inventory screens.
+
+### 2026-12-13 — Nisha: WMS P4 (inventory screens and operations)
+
+- Migration 0004 `CreateInventoryOperations`: active-hold uniqueness, `wms.position_held()`, `stock_summary.held_qty` (sellable excludes held stock), batch status reason/note, `adjustments` + `adjustment_lines`, `replenishment_rules`, `move_tasks`, document-number sequences. Up/down written; applied to the dev DB.
+- Backend (`src/inventory/operations/`): holds (bin/batch/SKU/item), adjustments with Manager/Owner approval chain (thresholds from warehouse profile, personal limit, no self-approval) and ledger posting, moves (tasks + supervisor direct moves, capacity override), min/max replenishment (FEFO from bulk, net of open tasks), batch block/recall/unblock + daily expiry/recall sweep (quarantine moves + write-off draft). Stock-by-bin API, P4 filters on stock/positions/batches, dashboard operations counts.
+- Web (`/warehouse/inventory/*`): stock by SKU, stock by bin, batches & expiry, ledger (load more, CSV), reservations, holds, adjustments (inbox, detail, new), moves, replenishment; permission-aware; cost hidden without valuation.
+- Seed: Owner demo user, manager approval limit ₹25,000, holds, adjustments at each approval stage, moves, 6 replenishment rules → 3 tasks, one batch recall, expiry sweep. Invariants healthy.
+- Tests: backend unit 64, Postgres integration 22 (10 new P4), web vitest 92 (14 new). Bug found by tests and fixed: expiry sweep read `UPDATE … RETURNING` wrongly; ledger "load more" duplicated the first page.
+- Open: commit/PR (not done, awaiting go-ahead); migration down not yet exercised on the dev DB; adjustment draft editing UI (API exists); cron-scheduler wiring for the sweep (runs in-process daily).

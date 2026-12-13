@@ -15,21 +15,42 @@
 
 ## Start here (next session)
 
-| Item                              | Value                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Current phase                     | **P1–P3 done (2026-12-11), merged to `development` via PR #23 on 2026-12-11** → next **P4 — Inventory screens, holds, adjustments**                                                                                                                                                                                                                                                        |
-| Next task                         | Review P2/P3 locally. Then the P3 leftovers (see Session 3 "Open"), then **P4-FE-01** stock by SKU.                                                                                                                                                                                                                                                                                        |
-| Run locally                       | Postgres + Redis up · DB: `npm run db:setup -w warehouse-management-service` (build → migrate → full §18 seed, ≈40 s) · API: `npm run start:dev -w warehouse-management-service` · Web: `npm run dev -w platform-web` → /warehouse. This session ran them on **API :3104** and **web :3100** (`VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104`) because older processes hold 3004/3000. |
-| Integration tests                 | `npm run test:e2e -w warehouse-management-service` — creates and migrates a throwaway DB `wms_it` (dropped and recreated every run)                                                                                                                                                                                                                                                        |
-| Read first                        | `task.md` §17 P4 · §5.6 stock columns · §7.2 holds/adjustments                                                                                                                                                                                                                                                                                                                             |
-| Blockers                          | None                                                                                                                                                                                                                                                                                                                                                                                       |
-| Open questions waiting on someone | OMS typed client for the inventory contract (Gaurav, P3-BE-10); cron-scheduler wiring for partitions + invariants (P3-DB-05, P3-BE-11); XLSX import and PDF labels need dependency approval; floor-app deps (D-07, P6); approval thresholds (D-05/Q5, P4)                                                                                                                                  |
+| Item                              | Value                                                                                                                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current phase                     | **P4 done (2026-12-13), not yet committed** on `nisha-feat` → next **P5 — Inbound**                                                                                                                                                                                                  |
+| Next task                         | Commit P4 (after review), PR into `development`. Then P5.                                                                                                                                                                                                                            |
+| Run locally                       | Docker Desktop → Postgres + Redis · `npm run db:setup -w warehouse-management-service` (build → migrate → seed incl. P4 data) · API on :3004 · web on :3000 → `/warehouse/inventory/stock`. Acting user switcher: `mgr.blr` sees the approval inbox, `owner` approves above ₹50,000. |
+| Integration tests                 | `npm run test:e2e -w warehouse-management-service` (DBs `wms_it`, `wms_it_ops`)                                                                                                                                                                                                      |
+| Read first                        | `task.md` §17 P5                                                                                                                                                                                                                                                                     |
+| Blockers                          | None. Docker Desktop hung once on 2026-12-13; force-quit + restart fixed it.                                                                                                                                                                                                         |
+| Open questions waiting on someone | D-18 Owner role (implemented as proposed); approval thresholds (D-05/Q5); OMS typed client (Gaurav); cron-scheduler wiring (partitions, invariants, expiry sweep)                                                                                                                    |
+
+--------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current phase | **P1–P3 done (2026-12-11), merged to `development` via PR #23 on 2026-12-11** → next **P4 — Inventory screens, holds, adjustments** |
+| Next task | Review P2/P3 locally. Then the P3 leftovers (see Session 3 "Open"), then **P4-FE-01** stock by SKU. |
+| Run locally | Postgres + Redis up · DB: `npm run db:setup -w warehouse-management-service` (build → migrate → full §18 seed, ≈40 s) · API: `npm run start:dev -w warehouse-management-service` · Web: `npm run dev -w platform-web` → /warehouse. This session ran them on **API :3104** and **web :3100** (`VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104`) because older processes hold 3004/3000. |
+| Integration tests | `npm run test:e2e -w warehouse-management-service` — creates and migrates a throwaway DB `wms_it` (dropped and recreated every run) |
+| Read first | `task.md` §17 P4 · §5.6 stock columns · §7.2 holds/adjustments |
+| Blockers | None |
+| Open questions waiting on someone | OMS typed client for the inventory contract (Gaurav, P3-BE-10); cron-scheduler wiring for partitions + invariants (P3-DB-05, P3-BE-11); XLSX import and PDF labels need dependency approval; floor-app deps (D-07, P6); approval thresholds (D-05/Q5, P4) |
 
 ---
 
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 4 — 2026-12-13 — P4 (inventory screens and operations)
+
+- **Tasks ticked:** all P4 (P4-FE-01…06, P4-BE-01…05, P4-QA-01).
+- **Migration:** `1797120000000-CreateInventoryOperations` (holds uniqueness + `position_held()`, `held_qty`, batch status columns, adjustments + lines, replenishment rules, move tasks, sequences).
+- **Backend:** `src/inventory/operations/` — holds, adjustments (approval chain, FIFO valuation, posting), moves, replenishment (pure planner `replenishment-plan.ts`), batch control + sweep; `ledger.service` allows found-stock into non-receivable bins; strict-FEFO pinning skips held stock; `GET /wms/inventory/bins`; dashboard `operations` block.
+- **Web:** `src/warehouse/pages/inventory/` (9 screens + dialogs), sub-nav, routes, dashboard KPIs.
+- **Seed:** `seed-operations.ts`; Owner user added to `demo-users.ts`.
+- **Tests:** backend unit 64; integration 22 (`test/inventory-ops.e2e-spec.ts` new: holds, thresholds/limit/self/owner, moves, replenishment, scenario 11 recall, expiry sweep, invariants); web 92 (`inventory.test.tsx` new). Typecheck + lint clean for both.
+- **Bugs fixed:** sweep destructured `UPDATE … RETURNING` wrongly (pg returns `[rows, count]`); ledger load-more duplicated page 1.
+- **Not done:** commit/PR; migration revert on dev DB; draft-edit UI; cron wiring for sweep.
+- **Stopped at:** P4 running locally (API :3004 restarted with the new build, web :3000) for the founder demo.
 
 ### Session 3 — 2026-12-10/11 — P2 (warehouse setup) + P3 (stock ledger core)
 
