@@ -3,6 +3,17 @@ import { WarehouseLayout } from './layout/WarehouseLayout';
 import { SkuDetailPage } from './pages/catalogue/SkuDetailPage';
 import { SkusPage } from './pages/catalogue/SkusPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { AdjustmentDetailPage } from './pages/inventory/AdjustmentDetailPage';
+import { AdjustmentNewPage } from './pages/inventory/AdjustmentNewPage';
+import { AdjustmentsPage } from './pages/inventory/AdjustmentsPage';
+import { BatchesPage } from './pages/inventory/BatchesPage';
+import { HoldsPage } from './pages/inventory/HoldsPage';
+import { LedgerPage } from './pages/inventory/LedgerPage';
+import { MovesPage } from './pages/inventory/MovesPage';
+import { ReplenishmentPage } from './pages/inventory/ReplenishmentPage';
+import { ReservationsPage } from './pages/inventory/ReservationsPage';
+import { StockByBinPage } from './pages/inventory/StockByBinPage';
+import { StockBySkuPage } from './pages/inventory/StockBySkuPage';
 import { KitPage } from './pages/KitPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { BinBulkCreatePage } from './pages/setup/BinBulkCreatePage';
@@ -21,9 +32,9 @@ import { WAREHOUSE_SECTIONS } from './sections';
 import './warehouse.css';
 
 /** Sections with real screens; the rest show their planned-phase placeholder. */
-const BUILT = new Set(['dashboard', 'setup', 'catalogue']);
+const BUILT = new Set(['dashboard', 'setup', 'catalogue', 'inventory']);
 
-/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06). */
+/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06, P4-FE-01..05). */
 export function WarehouseSectionRoutes(): JSX.Element {
   return (
     <Routes>
@@ -54,6 +65,22 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="skus" element={<SkusPage />} />
           <Route path="skus/:id" element={<SkuDetailPage />} />
           <Route path="*" element={<Navigate to="/warehouse/catalogue/skus" replace />} />
+        </Route>
+
+        <Route path="inventory">
+          <Route index element={<Navigate to="stock" replace />} />
+          <Route path="stock" element={<StockBySkuPage />} />
+          <Route path="bins" element={<StockByBinPage />} />
+          <Route path="batches" element={<BatchesPage />} />
+          <Route path="ledger" element={<LedgerPage />} />
+          <Route path="reservations" element={<ReservationsPage />} />
+          <Route path="holds" element={<HoldsPage />} />
+          <Route path="adjustments" element={<AdjustmentsPage />} />
+          <Route path="adjustments/new" element={<AdjustmentNewPage />} />
+          <Route path="adjustments/:id" element={<AdjustmentDetailPage />} />
+          <Route path="moves" element={<MovesPage />} />
+          <Route path="replenishment" element={<ReplenishmentPage />} />
+          <Route path="*" element={<Navigate to="/warehouse/inventory/stock" replace />} />
         </Route>
 
         {WAREHOUSE_SECTIONS.filter((s) => !BUILT.has(s.path)).map((section) => (

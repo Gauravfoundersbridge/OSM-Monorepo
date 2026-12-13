@@ -135,7 +135,7 @@ describe('Warehouse shell', () => {
     renderAt('/warehouse/dashboard');
     expect(await screen.findByText('Demo D2C Brand (DEMO-D2C)')).toBeInTheDocument();
     expect(screen.getAllByText('Available from P7')).toHaveLength(2);
-    expect(screen.getAllByText(/Available from P/)).toHaveLength(7);
+    expect(screen.getAllByText(/Available from P/)).toHaveLength(6);
   });
 
   it('shows live stock KPIs from the dashboard summary', async () => {

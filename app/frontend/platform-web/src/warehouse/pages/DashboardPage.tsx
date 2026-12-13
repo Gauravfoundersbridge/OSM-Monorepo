@@ -34,7 +34,6 @@ const inr = new Intl.NumberFormat('en-IN', {
 const LATER_KPIS: { label: string; from: string }[] = [
   { label: 'Inbound expected vs received today', from: 'P5' },
   { label: 'Outbound by stage vs cut-off', from: 'P7' },
-  { label: 'Open tasks by type', from: 'P5' },
   { label: 'Short picks', from: 'P7' },
   { label: 'Count variances pending', from: 'P9' },
   { label: 'Returns pending grading', from: 'P9' },
@@ -178,6 +177,38 @@ function LiveKpis(): JSX.Element {
               />
             )}
           </div>
+          {d.operations && (
+            <div className="wms-grid">
+              <KpiCard
+                label="Active holds"
+                value={<Link to="/warehouse/inventory/holds">{d.operations.activeHolds}</Link>}
+                hint={`${fmt.format(d.operations.heldQty)} units held out of sellable`}
+              />
+              <KpiCard
+                label="Adjustments awaiting approval"
+                value={
+                  <Link to="/warehouse/inventory/adjustments?view=pending_approval">
+                    {d.operations.pendingApprovals}
+                  </Link>
+                }
+                hint={`${d.operations.openAdjustments} draft or ready to post`}
+              />
+              <KpiCard
+                label="Open move tasks"
+                value={<Link to="/warehouse/inventory/moves">{d.operations.openMoves}</Link>}
+                hint={`${d.operations.openReplenishment} replenishment tasks open`}
+              />
+              <KpiCard
+                label="Blocked / recalled batches"
+                value={
+                  <Link to="/warehouse/inventory/batches?window=all&status=blocked">
+                    {d.operations.blockedBatches}
+                  </Link>
+                }
+                hint="Not sellable at any location"
+              />
+            </div>
+          )}
           <div className="wms-two-col">
             <div className="wms-card">
               <h2>Units by stock state</h2>

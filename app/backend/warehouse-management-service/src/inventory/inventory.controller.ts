@@ -20,6 +20,7 @@ import {
 } from './inventory.dto';
 import { ReservationsService } from './reservations/reservations.service';
 import { StockCommandsService } from './stock-commands.service';
+import { StockByBinQuery } from './operations/operations.dto';
 
 @Controller('wms')
 export class InventoryController {
@@ -47,6 +48,13 @@ export class InventoryController {
   @RequirePermission('wms.read')
   positions(@RequestCtx() ctx: Ctx, @Query() q: PositionsQuery) {
     return this.query.positions(ctx, q);
+  }
+
+  /** Stock by bin (P4-FE-02): bins with utilisation and contents. */
+  @Get('inventory/bins')
+  @RequirePermission('wms.read')
+  byBin(@RequestCtx() ctx: Ctx, @Query() q: StockByBinQuery) {
+    return this.query.stockByBin(ctx, q);
   }
 
   @Get('inventory/available')

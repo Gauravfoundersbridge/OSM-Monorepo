@@ -207,7 +207,8 @@ export class ReservationsService implements OnModuleInit, OnModuleDestroy {
               z.kind AS "zoneKind", b.status AS "binStatus", (b.is_pickable AND z.is_sellable_zone AND z.status = 'active') AS "isPickable"
          FROM wms.inventory_items i JOIN wms.bins b ON b.id = i.bin_id JOIN wms.zones z ON z.id = b.zone_id
          LEFT JOIN wms.batches bt ON bt.id = i.batch_id
-        WHERE i.location_id = $1 AND i.sku_id = $2 AND i.state = 'available' AND i.qty > 0`,
+        WHERE i.location_id = $1 AND i.sku_id = $2 AND i.state = 'available' AND i.qty > 0
+          AND NOT wms.position_held(i.organisation_id, i.id, i.location_id, i.bin_id, i.sku_id, i.batch_id)`,
       [input.locationId, input.skuId],
     );
     const plan = allocate(candidates, input.qty, {

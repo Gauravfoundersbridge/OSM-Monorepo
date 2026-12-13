@@ -25,6 +25,23 @@ import {
   WmsActor,
   Zone,
   DashboardSummary,
+  AdjustmentDetail,
+  AdjustmentInput,
+  AdjustmentLineInput,
+  AdjustmentRow,
+  BatchActionResult,
+  BatchList,
+  GenerateResult,
+  HoldInput,
+  HoldRow,
+  LedgerPage,
+  MoveInput,
+  MoveTaskRow,
+  PositionRow,
+  ReplenishmentRule,
+  ReservationRow,
+  StockBinRow,
+  StockRow,
 } from './types';
 
 export interface ApiError {
@@ -47,6 +64,21 @@ function clean(params: QueryParams): QueryParams {
   return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
 }
 
+/** Anything that changes stock refreshes every stock view. */
+const STOCK_TAGS = [
+  'Stock',
+  'Batch',
+  'Ledger',
+  'Reservation',
+  'Hold',
+  'Adjustment',
+  'Move',
+  'Replenishment',
+  'Dashboard',
+  'Bin',
+  'Sku',
+] as const;
+
 /** RTK Query slice for the warehouse service (task.md D-08: server state lives here). */
 export const warehouseApi = createApi({
   reducerPath: 'warehouseApi',
@@ -63,6 +95,14 @@ export const warehouseApi = createApi({
     'Thresholds',
     'Sku',
     'Dashboard',
+    'Stock',
+    'Batch',
+    'Ledger',
+    'Reservation',
+    'Hold',
+    'Adjustment',
+    'Move',
+    'Replenishment',
   ],
   endpoints: (build) => ({
     devUsers: build.query<DevUser[], void>({ query: () => ({ url: '/wms/dev/users' }) }),
@@ -230,6 +270,155 @@ export const warehouseApi = createApi({
       query: () => ({ url: '/wms/catalogue/categories' }),
       providesTags: ['Sku'],
     }),
+
+    // ---------------- inventory screens (P4-FE-01..04)
+    stock: build.query<ListResponse<StockRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/inventory', params: clean(params) }),
+      providesTags: ['Stock'],
+    }),
+    positions: build.query<ListResponse<PositionRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/inventory/positions', params: clean(params) }),
+      providesTags: ['Stock'],
+    }),
+    stockByBin: build.query<ListResponse<StockBinRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/inventory/bins', params: clean(params) }),
+      providesTags: ['Stock', 'Bin'],
+    }),
+    batches: build.query<BatchList, QueryParams>({
+      query: (params) => ({ url: '/wms/batches', params: clean(params) }),
+      providesTags: ['Batch', 'Stock'],
+    }),
+    batchAction: build.mutation<
+      BatchActionResult,
+      { id: string; action: 'block' | 'recall' | 'unblock'; reasonCode: string; note?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/batches/${id}`, method: 'PATCH', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    ledger: build.query<LedgerPage, QueryParams>({
+      query: (params) => ({ url: '/wms/ledger', params: clean(params) }),
+      providesTags: ['Ledger'],
+    }),
+    reservations: build.query<ListResponse<ReservationRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/reservations', params: clean(params) }),
+      providesTags: ['Reservation'],
+    }),
+    releaseReservation: build.mutation<ReservationRow, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/wms/reservations/${id}/release`,
+        method: 'POST',
+        data: { reason },
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+
+    // ---------------- holds (P4-FE-05)
+    holds: build.query<ListResponse<HoldRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/holds', params: clean(params) }),
+      providesTags: ['Hold'],
+    }),
+    placeHold: build.mutation<{ id: string; scopeLabel: string }, HoldInput>({
+      query: (data) => ({ url: '/wms/holds', method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    releaseHold: build.mutation<{ id: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/wms/holds/${id}/release`,
+        method: 'POST',
+        data: { reason },
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+
+    // ---------------- adjustments (P4-FE-05)
+    adjustments: build.query<ListResponse<AdjustmentRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/adjustments', params: clean(params) }),
+      providesTags: ['Adjustment'],
+    }),
+    adjustment: build.query<AdjustmentDetail, string>({
+      query: (id) => ({ url: `/wms/adjustments/${id}` }),
+      providesTags: ['Adjustment'],
+    }),
+    createAdjustment: build.mutation<{ id: string; adjustmentNo: string }, AdjustmentInput>({
+      query: (data) => ({ url: '/wms/adjustments', method: 'POST', data }),
+      invalidatesTags: ['Adjustment', 'Dashboard'],
+    }),
+    updateAdjustment: build.mutation<
+      { id: string; version: number },
+      {
+        id: string;
+        version: number;
+        reasonCode?: string;
+        note?: string;
+        lines?: AdjustmentLineInput[];
+      }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/adjustments/${id}`, method: 'PUT', data }),
+      invalidatesTags: ['Adjustment'],
+    }),
+    adjustmentAction: build.mutation<
+      { id: string; status: string },
+      {
+        id: string;
+        action: 'submit' | 'approve' | 'reject' | 'post' | 'cancel';
+        note?: string;
+        version?: number;
+      }
+    >({
+      query: ({ id, action, ...data }) => ({
+        url: `/wms/adjustments/${id}/${action}`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+
+    // ---------------- moves and replenishment (P4-FE-05)
+    moves: build.query<ListResponse<MoveTaskRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/moves', params: clean(params) }),
+      providesTags: ['Move'],
+    }),
+    createMove: build.mutation<{ id: string; taskNo: string; status: string }, MoveInput>({
+      query: (data) => ({ url: '/wms/moves', method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    executeMove: build.mutation<
+      { id: string; status: string; movedQty: number },
+      { id: string; qty?: number; toBinId?: string; note?: string; forceCapacity?: boolean }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/moves/${id}/execute`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    cancelMove: build.mutation<{ id: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/wms/moves/${id}/cancel`,
+        method: 'POST',
+        data: { reason },
+      }),
+      invalidatesTags: ['Move', 'Replenishment', 'Dashboard'],
+    }),
+    replenishmentRules: build.query<ListResponse<ReplenishmentRule>, QueryParams>({
+      query: (params) => ({ url: '/wms/replenishment/rules', params: clean(params) }),
+      providesTags: ['Replenishment'],
+    }),
+    saveReplenishmentRule: build.mutation<
+      { id: string },
+      { id?: string; data: Record<string, unknown> }
+    >({
+      query: ({ id, data }) =>
+        id
+          ? { url: `/wms/replenishment/rules/${id}`, method: 'PATCH', data }
+          : { url: '/wms/replenishment/rules', method: 'POST', data },
+      invalidatesTags: ['Replenishment'],
+    }),
+    generateReplenishment: build.mutation<GenerateResult, string>({
+      query: (locationId) => ({
+        url: '/wms/replenishment/generate',
+        method: 'POST',
+        data: { locationId },
+      }),
+      invalidatesTags: ['Replenishment', 'Move', 'Dashboard'],
+    }),
   }),
 });
 
@@ -265,7 +454,42 @@ export const {
   useSkuQuery,
   useCategoriesQuery,
   useDashboardSummaryQuery,
+  useStockQuery,
+  usePositionsQuery,
+  useStockByBinQuery,
+  useBatchesQuery,
+  useBatchActionMutation,
+  useLedgerQuery,
+  useLazyLedgerQuery,
+  useReservationsQuery,
+  useReleaseReservationMutation,
+  useHoldsQuery,
+  usePlaceHoldMutation,
+  useReleaseHoldMutation,
+  useAdjustmentsQuery,
+  useAdjustmentQuery,
+  useCreateAdjustmentMutation,
+  useUpdateAdjustmentMutation,
+  useAdjustmentActionMutation,
+  useMovesQuery,
+  useCreateMoveMutation,
+  useExecuteMoveMutation,
+  useCancelMoveMutation,
+  useReplenishmentRulesQuery,
+  useSaveReplenishmentRuleMutation,
+  useGenerateReplenishmentMutation,
 } = warehouseApi;
+
+/** Ledger CSV export of the current filter (server caps at 50,000 rows). */
+export async function fetchLedgerCsv(params: QueryParams): Promise<string> {
+  const response = await warehouseClient.request<string>({
+    url: '/wms/ledger',
+    params: { ...clean(params), format: 'csv', limit: 50_000 },
+    responseType: 'text',
+    transformResponse: (body: string) => body,
+  });
+  return response.data;
+}
 
 /** Labels come back as raw text (HTML or ZPL), so they bypass RTK Query. */
 export async function fetchBinLabels(binIds: string[], format: 'html' | 'zpl'): Promise<string> {

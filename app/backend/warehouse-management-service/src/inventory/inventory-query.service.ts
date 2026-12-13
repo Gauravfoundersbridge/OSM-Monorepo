@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { parseListQuery, toListResponse } from '../common/pagination/list-query';
 import { assertLocationInScope, Ctx, scopedLocations } from '../common/request-context';
 import { BatchListQuery, InventoryListQuery, LedgerQuery, PositionsQuery } from './inventory.dto';
+import { StockByBinQuery } from './operations/operations.dto';
 
 /** Expiry buckets used on the batches screen and dashboard (task.md §7.3). */
 export const EXPIRY_BUCKET_SQL = `(CASE
@@ -11,6 +12,14 @@ export const EXPIRY_BUCKET_SQL = `(CASE
   WHEN bt.expires_on < current_date + 30 THEN 'lt30'
   WHEN bt.expires_on < current_date + 90 THEN '30to90'
   ELSE 'gt90' END)`;
+
+/** Bin utilisation % by its bin type's capacity measure. */
+const UTIL_SQL = `(CASE bt.capacity_measure WHEN 'units' THEN b.used_units * 100.0 / nullif(b.capacity_units, 0)
+  WHEN 'volume' THEN b.used_volume_cm3 * 100.0 / nullif(b.capacity_volume_cm3, 0)
+  ELSE b.used_weight_g * 100.0 / nullif(b.capacity_weight_g, 0) END)`;
+
+/** inventory_items row `i` is covered by an active hold (task.md §7.5). */
+const HELD_SQL = `wms.position_held(i.organisation_id, i.id, i.location_id, i.bin_id, i.sku_id, i.batch_id)`;
 
 /** Read side of the stock engine (P3-BE-06/07/08). Never writes. */
 @Injectable()
@@ -52,6 +61,33 @@ export class InventoryQueryService {
     }
     if (query.negative_risk === 'true')
       where.push('ss.reserved_unpinned_qty > ss.sellable_available_qty');
+    if (query.zero_available === 'true')
+      where.push('ss.sellable_available_qty - ss.reserved_unpinned_qty <= 0');
+    if (query.held === 'true') where.push('ss.held_qty > 0');
+    if (query.batch_tracked) {
+      params.push(query.batch_tracked === 'true');
+      where.push(`s.is_batch_tracked = $${params.length}`);
+    }
+    if (query.abc) {
+      params.push(query.abc);
+      where.push(`s.abc_class = $${params.length}`);
+    }
+    if (query.zone_id) {
+      params.push(query.zone_id);
+      where.push(`EXISTS (SELECT 1 FROM wms.inventory_items zi JOIN wms.bins zb ON zb.id = zi.bin_id
+        WHERE zi.location_id = ss.location_id AND zi.sku_id = ss.sku_id AND zi.qty > 0 AND zb.zone_id = $${params.length})`);
+    }
+    if (query.state) {
+      params.push(query.state);
+      where.push(`EXISTS (SELECT 1 FROM wms.inventory_items si WHERE si.location_id = ss.location_id
+        AND si.sku_id = ss.sku_id AND si.qty > 0 AND si.state = $${params.length})`);
+    }
+    if (query.expiring_within !== undefined) {
+      params.push(query.expiring_within);
+      where.push(`EXISTS (SELECT 1 FROM wms.inventory_items ei JOIN wms.batches eb ON eb.id = ei.batch_id
+        WHERE ei.location_id = ss.location_id AND ei.sku_id = ss.sku_id AND ei.qty > 0
+          AND ei.state NOT IN ('dispatched', 'scrapped') AND eb.expires_on < current_date + $${params.length}::int)`);
+    }
     const order = {
       sku: 's.code',
       on_hand: 'ss.on_hand_qty',
@@ -75,10 +111,18 @@ export class InventoryQueryService {
               ss.returned_qty::float AS returned, ss.in_transit_qty::float AS "inTransit",
               greatest(ss.sellable_available_qty - ss.reserved_unpinned_qty, 0)::float AS "availableToPromise",
               (ss.reserved_unpinned_qty > ss.sellable_available_qty) AS "negativeRisk",
-              ss.last_movement_at AS "lastMovementAt",
+              ss.last_movement_at AS "lastMovementAt", ss.held_qty::float AS "heldQty",
+              s.image_url AS "imageUrl", s.abc_class AS "abcClass", s.is_batch_tracked AS "isBatchTracked",
+              agg.bins AS "binCount", agg.nearest_expiry AS "nearestExpiry",
               (SELECT coalesce(sum(c.qty_remaining * c.unit_cost_paise), 0)::bigint::text FROM wms.cost_layers c
                 WHERE c.location_id = ss.location_id AND c.sku_id = ss.sku_id) AS "valuePaise"
-       ${from} ORDER BY ${order} ${parsed.sort.direction} NULLS LAST, s.code, l.code LIMIT ${parsed.take} OFFSET ${parsed.skip}`,
+       ${from.replace(
+         'WHERE',
+         `LEFT JOIN LATERAL (SELECT count(DISTINCT i.bin_id)::int AS bins, min(bt.expires_on) AS nearest_expiry
+            FROM wms.inventory_items i LEFT JOIN wms.batches bt ON bt.id = i.batch_id
+           WHERE i.location_id = ss.location_id AND i.sku_id = ss.sku_id AND i.qty > 0
+             AND i.state NOT IN ('dispatched', 'scrapped')) agg ON true WHERE`,
+       )} ORDER BY ${order} ${parsed.sort.direction} NULLS LAST, s.code, l.code LIMIT ${parsed.take} OFFSET ${parsed.skip}`,
       params,
     );
     return toListResponse(rows, total, parsed);
@@ -102,7 +146,8 @@ export class InventoryQueryService {
     if (query.zone_id) add('b.zone_id = ?', query.zone_id);
     if (query.batch_id) add('i.batch_id = ?', query.batch_id);
     if (query.state) add('i.state = ?', query.state);
-    if (parsed.q) add('(s.code ILIKE ? OR b.code ILIKE ?)', `%${parsed.q}%`);
+    if (query.held === 'true') where.push(HELD_SQL);
+    if (parsed.q) add('(s.code ILIKE ? OR b.code ILIKE ? OR bt.batch_no ILIKE ?)', `%${parsed.q}%`);
     const order = { bin: 'b.pick_sequence', sku: 's.code', expiry: 'bt.expires_on', qty: 'i.qty' }[
       parsed.sort.field
     ];
@@ -117,7 +162,8 @@ export class InventoryQueryService {
       `SELECT i.id, i.location_id AS "locationId", l.code AS "locationCode", i.bin_id AS "binId", b.code AS "binCode",
               z.code AS "zoneCode", b.status AS "binStatus", i.sku_id AS "skuId", s.code AS "skuCode", s.name AS "skuName",
               i.batch_id AS "batchId", bt.batch_no AS "batchNo", bt.expires_on AS "expiresOn", bt.status AS "batchStatus",
-              i.state, i.qty::float AS qty, i.last_movement_at AS "lastMovementAt"
+              i.state, i.qty::float AS qty, i.last_movement_at AS "lastMovementAt",
+              ${HELD_SQL} AS held, z.kind AS "zoneKind", l.kind AS "locationKind"
        ${from} ORDER BY ${order} ${parsed.sort.direction} NULLS LAST, b.code, s.code LIMIT ${parsed.take} OFFSET ${parsed.skip}`,
       params,
     );
@@ -137,6 +183,11 @@ export class InventoryQueryService {
     if (query.sku_id) add('bt.sku_id = ?', query.sku_id);
     if (query.status) add('bt.status = ?', query.status);
     if (query.bucket) add(`${EXPIRY_BUCKET_SQL} = ?`, query.bucket);
+    if (query.expiring_within)
+      add(
+        'bt.expires_on >= current_date AND bt.expires_on < current_date + ?::int',
+        query.expiring_within,
+      );
     if (parsed.q) add('(bt.batch_no ILIKE ? OR s.code ILIKE ?)', `%${parsed.q}%`);
     if (query.in_stock !== 'false') where.push('oh.qty > 0');
     const order = {
@@ -158,7 +209,13 @@ export class InventoryQueryService {
       `SELECT bt.id, bt.batch_no AS "batchNo", bt.sku_id AS "skuId", s.code AS "skuCode", s.name AS "skuName",
               bt.manufactured_on AS "manufacturedOn", bt.expires_on AS "expiresOn", bt.received_on AS "receivedOn",
               bt.status, ${EXPIRY_BUCKET_SQL} AS "expiryBucket", (bt.expires_on - current_date) AS "daysToExpiry",
-              bt.unit_cost_paise AS "unitCostPaise", oh.qty AS "onHand", oh.bins AS "binCount"
+              bt.unit_cost_paise AS "unitCostPaise", oh.qty AS "onHand", oh.bins AS "binCount",
+              bt.status_reason AS "statusReason", bt.status_note AS "statusNote", bt.status_changed_at AS "statusChangedAt",
+              (SELECT coalesce(jsonb_object_agg(x.state, x.qty), '{}'::jsonb) FROM (
+                 SELECT i.state, sum(i.qty)::float AS qty FROM wms.inventory_items i
+                  WHERE i.batch_id = bt.id AND i.qty > 0 AND ($2::uuid[] IS NULL OR i.location_id = ANY($2)) GROUP BY i.state) x) AS "qtyByState",
+              (SELECT count(DISTINCT i.location_id)::int FROM wms.inventory_items i WHERE i.batch_id = bt.id AND i.qty > 0
+                 AND i.state NOT IN ('dispatched', 'scrapped')) AS "locationCount"
        ${from} ORDER BY ${order} ${parsed.sort.direction} NULLS LAST, bt.batch_no LIMIT ${parsed.take} OFFSET ${parsed.skip}`,
       params,
     );
@@ -251,6 +308,55 @@ export class InventoryQueryService {
     return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
   }
 
+  /** Stock by bin (P4-FE-02, spec §5.7): bins with utilisation and their contents. */
+  async stockByBin(ctx: Ctx, query: StockByBinQuery) {
+    const parsed = parseListQuery(query, ['bin', 'utilisation', 'zone', 'last_counted'] as const);
+    const params: unknown[] = [ctx.organisationId, this.locations(ctx, query.location_id)];
+    const where = ['b.organisation_id = $1', '($2::uuid[] IS NULL OR b.location_id = ANY($2))'];
+    const add = (sql: string, v: unknown): void => {
+      params.push(v);
+      where.push(sql.replace(/\?/g, `$${params.length}`));
+    };
+    if (query.zone_id) add('b.zone_id = ?', query.zone_id);
+    if (query.status) add('b.status = ?', query.status);
+    if (query.has_stock !== 'false') where.push('b.used_units > 0');
+    if (query.min_utilisation !== undefined) add(`${UTIL_SQL} >= ?`, query.min_utilisation);
+    if (parsed.q)
+      add(
+        `(b.code ILIKE ? OR EXISTS (SELECT 1 FROM wms.inventory_items qi JOIN wms.skus qs ON qs.id = qi.sku_id
+            WHERE qi.bin_id = b.id AND qi.qty > 0 AND qs.code ILIKE ?))`,
+        `%${parsed.q}%`,
+      );
+    const order = {
+      bin: 'b.pick_sequence',
+      utilisation: UTIL_SQL,
+      zone: 'z.code',
+      last_counted: 'b.last_counted_at',
+    }[parsed.sort.field];
+    const from = `FROM wms.bins b JOIN wms.zones z ON z.id = b.zone_id JOIN wms.bin_types bt ON bt.id = b.bin_type_id
+      JOIN wms.locations l ON l.id = b.location_id WHERE ${where.join(' AND ')}`;
+    const [{ total }] = await this.dataSource.query(
+      `SELECT count(*)::int AS total ${from}`,
+      params,
+    );
+    const rows = await this.dataSource.query(
+      `SELECT b.id, b.code, b.location_id AS "locationId", l.code AS "locationCode", z.code AS "zoneCode", z.kind AS "zoneKind",
+              bt.code AS "binTypeCode", bt.capacity_measure AS "capacityMeasure", b.status, b.block_reason AS "blockReason",
+              b.over_capacity AS "overCapacity", b.is_pickable AS "isPickable", b.last_counted_at AS "lastCountedAt",
+              round(${UTIL_SQL}, 1)::float AS "utilisationPct", b.used_units::float AS "usedUnits",
+              EXISTS (SELECT 1 FROM wms.holds h WHERE h.scope_kind = 'bin' AND h.scope_id = b.id AND h.released_at IS NULL) AS "binHeld",
+              (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                  'id', i.id, 'skuId', i.sku_id, 'skuCode', s.code, 'skuName', s.name, 'batchId', i.batch_id,
+                  'batchNo', ib.batch_no, 'expiresOn', ib.expires_on, 'state', i.state, 'qty', i.qty::float,
+                  'held', ${HELD_SQL}) ORDER BY s.code, i.state), '[]'::jsonb)
+                 FROM wms.inventory_items i JOIN wms.skus s ON s.id = i.sku_id LEFT JOIN wms.batches ib ON ib.id = i.batch_id
+                WHERE i.bin_id = b.id AND i.qty > 0) AS contents
+       ${from} ORDER BY ${order} ${parsed.sort.direction} NULLS LAST, b.code LIMIT ${parsed.take} OFFSET ${parsed.skip}`,
+      params,
+    );
+    return toListResponse(rows, total, parsed);
+  }
+
   /** One SKU across locations with bin positions (P3-BE-06 /inventory/skus/:id). */
   async sku(ctx: Ctx, skuId: string) {
     const [sku] = await this.dataSource.query(
@@ -341,6 +447,23 @@ export class InventoryQueryService {
       [ctx.organisationId],
     );
     stock.inTransit += transit.qty;
+    // P4: open work and controls (task.md §10 dashboard "open tasks by type").
+    const [operations] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.holds WHERE organisation_id = $1 AND released_at IS NULL
+                 AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "activeHolds",
+              (SELECT coalesce(sum(held_qty), 0)::float FROM wms.stock_summary WHERE organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "heldQty",
+              (SELECT count(*)::int FROM wms.adjustments WHERE organisation_id = $1 AND status = 'pending_approval'
+                 AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "pendingApprovals",
+              (SELECT count(*)::int FROM wms.adjustments WHERE organisation_id = $1 AND status IN ('draft', 'approved')
+                 AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "openAdjustments",
+              (SELECT count(*)::int FROM wms.move_tasks WHERE organisation_id = $1 AND kind = 'move'
+                 AND status IN ('open', 'in_progress') AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "openMoves",
+              (SELECT count(*)::int FROM wms.move_tasks WHERE organisation_id = $1 AND kind = 'replenishment'
+                 AND status IN ('open', 'in_progress') AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "openReplenishment",
+              (SELECT count(*)::int FROM wms.batches WHERE organisation_id = $1 AND status IN ('blocked', 'recalled')) AS "blockedBatches"`,
+      p,
+    );
     return {
       stock,
       bins,
@@ -349,6 +472,7 @@ export class InventoryQueryService {
       inventoryValuePaise: value.inventoryValuePaise,
       movements,
       negativeRisk: lowStock,
+      operations,
     };
   }
 }

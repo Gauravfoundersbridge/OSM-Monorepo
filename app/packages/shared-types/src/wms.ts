@@ -258,6 +258,12 @@ export const WMS_ERROR_CODES = {
   BATCH_REQUIRED: 422,
   EXPIRY_REQUIRED: 422,
   BIN_BLOCKED: 422,
+  // P4: inventory operations
+  ITEM_CLASS_NOT_ALLOWED: 422,
+  INVALID_STATUS: 409,
+  APPROVAL_LIMIT_EXCEEDED: 403,
+  SELF_APPROVAL: 403,
+  HOLD_EXISTS: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -270,6 +276,10 @@ export type WmsEventType =
   | 'wms.stock.moved'
   | 'wms.batch.blocked'
   | 'wms.batch.recalled'
+  | 'wms.batch.unblocked'
+  | 'wms.batch.expired'
+  | 'wms.hold.placed'
+  | 'wms.hold.released'
   | 'wms.grn.created'
   | 'wms.grn.qc_completed'
   | 'wms.grn.posted'
@@ -345,4 +355,82 @@ export interface WmsReservation {
 export interface WmsInventoryCommand {
   reserve(request: WmsReserveRequest): Promise<WmsReservation[]>;
   release(reservationId: string, reason: string): Promise<WmsReservation>;
+}
+
+// ---------------------------------------------------------------- P4: inventory operations
+
+/** Holds remove stock from available without changing its state (task.md §7.5). */
+export const WMS_HOLD_SCOPES = ['bin', 'batch', 'sku', 'item'] as const;
+export type WmsHoldScope = (typeof WMS_HOLD_SCOPES)[number];
+
+/** Adjustment kinds and lifecycle (task.md §6.4, §7.5). */
+export const WMS_ADJUSTMENT_KINDS = ['count', 'damage', 'found', 'scrap', 'correction'] as const;
+export type WmsAdjustmentKind = (typeof WMS_ADJUSTMENT_KINDS)[number];
+
+export const WMS_ADJUSTMENT_STATUSES = [
+  'draft',
+  'pending_approval',
+  'approved',
+  'posted',
+  'rejected',
+  'cancelled',
+] as const;
+export type WmsAdjustmentStatus = (typeof WMS_ADJUSTMENT_STATUSES)[number];
+
+/** Who must approve an adjustment, from its value against the warehouse thresholds. */
+export type WmsApprovalLevel = 'none' | 'manager' | 'owner';
+
+/** Move and replenishment tasks share one table (task.md §6.4 move_tasks). */
+export const WMS_MOVE_TASK_KINDS = ['move', 'replenishment'] as const;
+export type WmsMoveTaskKind = (typeof WMS_MOVE_TASK_KINDS)[number];
+export const WMS_MOVE_TASK_SOURCES = ['manual', 'min_max', 'wave_shortfall', 'quarantine'] as const;
+export type WmsMoveTaskSource = (typeof WMS_MOVE_TASK_SOURCES)[number];
+export const WMS_MOVE_TASK_STATUSES = ['open', 'in_progress', 'done', 'cancelled'] as const;
+export type WmsMoveTaskStatus = (typeof WMS_MOVE_TASK_STATUSES)[number];
+
+/** Batch control actions (PATCH /wms/batches/:id). */
+export const WMS_BATCH_ACTIONS = ['block', 'recall', 'unblock'] as const;
+export type WmsBatchAction = (typeof WMS_BATCH_ACTIONS)[number];
+
+/** `wms.stock.adjusted` payload (consumer: Books). */
+export interface WmsStockAdjustedPayload {
+  adjustmentId: string;
+  adjustmentNo: string;
+  locationId: string;
+  kind: WmsAdjustmentKind;
+  reasonCode: string;
+  postingId: string;
+  lines: {
+    skuId: string;
+    binId: string | null;
+    batchId: string | null;
+    state: WmsStockState;
+    qtyDelta: number;
+    unitCostPaise: string;
+  }[];
+}
+
+/** `wms.stock.moved` payload (consumer: Reports). */
+export interface WmsStockMovedPayload {
+  taskId: string;
+  taskNo: string;
+  kind: WmsMoveTaskKind;
+  locationId: string;
+  skuId: string;
+  batchId: string | null;
+  fromBinId: string;
+  toBinId: string;
+  qty: number;
+  postingId: string;
+}
+
+/** `wms.batch.*` payload (consumer: OMS listing hold). */
+export interface WmsBatchStatusPayload {
+  batchId: string;
+  batchNo: string;
+  skuId: string;
+  status: 'active' | 'expired' | 'recalled' | 'blocked';
+  previousStatus: string;
+  reasonCode: string | null;
+  locationIds: string[];
 }
