@@ -60,8 +60,21 @@ export class StockCommandsService {
   async openingBalance(
     ctx: Ctx,
     dto: OpeningBalanceDto,
-  ): Promise<PostingResult & { batchesCreated: number }> {
+  ): Promise<PostingResult & { batchesCreated: number; dryRun?: boolean }> {
     assertLocationInScope(ctx, dto.locationId);
+    try {
+      return await this.postOpening(ctx, dto);
+    } catch (error) {
+      // "Check file": everything ran and validated, then the transaction was rolled back.
+      if (error instanceof DryRunRollback) return { ...error.result, dryRun: true };
+      throw error;
+    }
+  }
+
+  private postOpening(
+    ctx: Ctx,
+    dto: OpeningBalanceDto,
+  ): Promise<PostingResult & { batchesCreated: number }> {
     return this.dataSource.transaction(async (m) => {
       const skuCodes = [...new Set(dto.lines.map((l) => l.skuCode))];
       const skus: { id: string; code: string; is_batch_tracked: boolean }[] = await m.query(
@@ -138,7 +151,16 @@ export class StockCommandsService {
         },
         m,
       );
-      return { ...result, batchesCreated };
+      const posted = { ...result, batchesCreated };
+      if (dto.dryRun) throw new DryRunRollback(posted);
+      return posted;
     });
+  }
+}
+
+/** Thrown inside the transaction to roll a dry run back while keeping its result. */
+class DryRunRollback extends Error {
+  constructor(readonly result: PostingResult & { batchesCreated: number }) {
+    super('dry run');
   }
 }

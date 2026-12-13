@@ -136,6 +136,8 @@ export class OpeningBalanceDto {
   @IsString() @Length(1, 80) documentId!: string;
   @IsOptional() @IsString() @Length(1, 80) clientEventId?: string;
   @IsOptional() @IsBoolean() forceCapacity?: boolean;
+  /** Validate and post inside a transaction, then roll back ("Check file" on the upload screen). */
+  @IsOptional() @IsBoolean() dryRun?: boolean;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(5000)
