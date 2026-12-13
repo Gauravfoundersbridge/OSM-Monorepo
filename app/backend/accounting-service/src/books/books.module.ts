@@ -1,4 +1,30 @@
 import {
+  BankAccountsController,
+  BankingSettingsController,
+  BankReconciliationsController,
+  BankRulesController,
+  BankTransactionsController,
+  BankTransfersController,
+  LoansController,
+} from '../banking/banking.controller';
+import { BankAccountsService } from '../banking/bank-accounts.service';
+import { BankReconciliationsService } from '../banking/bank-reconciliations.service';
+import { BankTransactionsService } from '../banking/bank-transactions.service';
+import { BankingSupport } from '../banking/banking-support.service';
+import {
+  BankAccount,
+  BankActionLog,
+  BankClearing,
+  BankingSettings,
+  BankReconciliation,
+  BankRule,
+  BankStatementImport,
+  BankTransaction,
+  Loan,
+  LoanInstallment,
+} from '../banking/banking.entities';
+import { LoansService } from '../banking/loans.service';
+import {
   BillsController,
   ExpensesController,
   PaymentRunsController,
@@ -183,13 +209,24 @@ export const BOOKS_ENTITIES = [
   Expense,
   PaymentRun,
   PaymentRunItem,
+  BankingSettings,
+  BankAccount,
+  BankStatementImport,
+  BankRule,
+  BankReconciliation,
+  BankTransaction,
+  BankClearing,
+  Loan,
+  LoanInstallment,
+  BankActionLog,
 ];
 
 /**
  * Books (Spec 3): ledger core (B1), tax engine (B2), contacts and items (B3a), invoices (B3b),
  * payments received and credit notes (B3c), estimates, sales orders, challans and
  * recurring invoices (B3d), PDFs, statements, sending, reminders, import/export (B3e),
- * purchases: orders, goods received, bills, vendor credits, payments made, expenses, payment runs (B4). Areas stay in their own folders
+ * purchases: orders, goods received, bills, vendor credits, payments made, expenses, payment runs (B4),
+ * banking: accounts, statement imports, matching, rules, reconciliation, transfers, loans (B5). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -229,6 +266,13 @@ export const BOOKS_ENTITIES = [
     ExpensesController,
     PaymentRunsController,
     PurchaseSettingsController,
+    BankAccountsController,
+    BankTransactionsController,
+    BankReconciliationsController,
+    BankRulesController,
+    BankTransfersController,
+    LoansController,
+    BankingSettingsController,
   ],
   providers: [
     OrgContext,
@@ -271,6 +315,11 @@ export const BOOKS_ENTITIES = [
     PurchaseOrdersService,
     ExpensesService,
     PaymentRunsService,
+    BankingSupport,
+    BankAccountsService,
+    BankTransactionsService,
+    BankReconciliationsService,
+    LoansService,
   ],
   exports: [
     JournalsService,

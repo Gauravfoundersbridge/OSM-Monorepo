@@ -139,6 +139,7 @@ export enum JournalSource {
   VendorCredit = 'vendor_credit',
   Expense = 'expense',
   PurchaseReceive = 'purchase_receive',
+  Bank = 'bank',
 }
 
 export enum JournalStatus {

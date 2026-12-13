@@ -366,6 +366,9 @@ export class CreateExpenseDto {
   @IsOptional() @IsBoolean() isService?: boolean;
   @IsOptional() @IsBoolean() itcBlocked?: boolean;
   @IsOptional() @IsBoolean() reverseCharge?: boolean;
+  /** Round the total to the rupee; default: the GST registration's setting. A bank line's
+   * expense is never rounded: the bank took the exact amount. */
+  @IsOptional() @IsBoolean() roundOff?: boolean;
   @IsOptional() @IsUUID() gstRegistrationId?: string;
   @IsOptional() @IsString() @MaxLength(64) referenceNo?: string;
   @IsOptional() @IsString() @MaxLength(2000) description?: string;

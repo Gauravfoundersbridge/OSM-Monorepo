@@ -237,7 +237,11 @@ suite('Books payments received and credit notes (PostgreSQL)', () => {
     ]);
     expect((await invoiceBody('inv1')).displayStatus).toBe('paid');
     const inv2 = await invoiceBody('inv2');
-    expect(inv2).toMatchObject({ balancePaise: 3_700_00, displayStatus: 'partially_paid' });
+    expect(inv2.balancePaise).toBe(3_700_00);
+    // Due 10 Dec 2026: shown as overdue once that date has passed on the clock running the test.
+    expect(inv2.displayStatus).toBe(
+      new Date().toISOString().slice(0, 10) > inv2.dueDate ? 'overdue' : 'partially_paid',
+    );
     expect(inv2.applications[0]).toMatchObject({ sourceNo: 'RCPT/26-27/00001', status: 'active' });
 
     await ledgerMatchesDocuments();

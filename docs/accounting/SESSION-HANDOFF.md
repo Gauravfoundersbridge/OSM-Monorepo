@@ -1,14 +1,14 @@
 # Books (Accounting) — session handoff (start here)
 
-Written 12 Dec 2026 at the end of B4, before B5. A new Claude session (any account) reads this file first, then the files it lists, and works only from them, the requirement PDF and the code — not from memory.
+Written 12 Dec 2026 at the end of B4; updated 13 Dec with the B5 backend (`18-b5-banking.md`), screens next. A new Claude session (any account) reads this file first, then the files it lists, and works only from them, the requirement PDF and the code — not from memory.
 
 ## 1. Read these, in order
 
 1. `CLAUDE.md` (repo root) — architecture, branches, hard rules.
 2. `docs/accounting/PROGRESS.md` — where work stopped, open questions, session log.
 3. `docs/accounting/NOTES.md` — how to run, test and troubleshoot.
-4. `docs/accounting/README.md` — the B0–B8 build plan and every decision (ADR-B001 … ADR-B015).
-5. `docs/accounting/16-b4-purchases.md` and `17-b4-screens.md` — the latest phase, as a model of how each phase is built and documented.
+4. `docs/accounting/README.md` — the B0–B8 build plan and every decision (ADR-B001 … ADR-B016).
+5. `docs/accounting/18-b5-banking.md` (the latest backend), `16-b4-purchases.md` and `17-b4-screens.md` — as a model of how each phase is built and documented.
 6. The **requirement PDF** (D2C OS Build Spec 3 "Books", on top of Spec 0 "Platform Foundation"). It is **not in the repo**: Satyam attaches it to the session. Its banking section is the source for B5. Zoho Books (India) is the reference product for behaviour and screens.
 7. `.claude/skills/*/SKILL.md` — code conventions (development, react, schema, test).
 
@@ -39,7 +39,7 @@ Rules that hold: everything managed from `satyam-feat` (no other branches involv
 | B5 banking                                                                   | Next — not started, plan not yet written                                                                  |
 | B6 GST/TDS returns, B7 automation + orders/warehouse integration, B8 reports | Planned                                                                                                   |
 
-## 5. B5 Banking — agreed so far (12 Dec 2026)
+## 5. B5 Banking — agreed 12 Dec, decided 13 Dec (CSV only, one phase, opening balances in B5, HDFC/ICICI from published layouts); backend built
 
 Scope (README build plan): bank accounts, statement import (HDFC and ICICI first), rules, matching, reconciliation, transfers, loans.
 
