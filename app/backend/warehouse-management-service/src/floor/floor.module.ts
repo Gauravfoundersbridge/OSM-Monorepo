@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserLocationScope } from '../access/entities/user-location-scope.entity';
+import { InboundModule } from '../inbound/inbound.module';
+import { InventoryModule } from '../inventory/inventory.module';
 import { SetupModule } from '../setup/setup.module';
 import { DevicesController } from './devices/devices.controller';
 import { DevicesService } from './devices/devices.service';
@@ -17,6 +19,9 @@ import { HardwareController } from './hardware/hardware.controller';
 import { HardwareService } from './hardware/hardware.service';
 import { FloorSessionService } from './session/floor-session.service';
 import { FloorUsersController, FloorUsersService } from './users/floor-users';
+import { FloorSyncService } from './work/floor-sync.service';
+import { FloorWorkService } from './work/floor-work.service';
+import { WorkWebController } from './work/work-web.controller';
 
 /**
  * P6 — stations, devices and the floor app API. `FloorAuthGuard` is exported so the
@@ -26,8 +31,16 @@ import { FloorUsersController, FloorUsersService } from './users/floor-users';
   imports: [
     TypeOrmModule.forFeature([Printer, Scale, BoxPreset, Station, FloorDevice, UserLocationScope]),
     SetupModule,
+    InboundModule,
+    InventoryModule,
   ],
-  controllers: [HardwareController, DevicesController, FloorUsersController, FloorController],
+  controllers: [
+    HardwareController,
+    DevicesController,
+    FloorUsersController,
+    FloorController,
+    WorkWebController,
+  ],
   providers: [
     HardwareService,
     DevicesService,
@@ -36,6 +49,8 @@ import { FloorUsersController, FloorUsersService } from './users/floor-users';
     FloorSessionService,
     FloorAuthGuard,
     FloorRateLimiter,
+    FloorWorkService,
+    FloorSyncService,
   ],
   exports: [FloorAuthGuard, FloorAuthService, DevicesService],
 })

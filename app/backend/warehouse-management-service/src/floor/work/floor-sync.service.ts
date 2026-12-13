@@ -1,0 +1,292 @@
+import { HttpException, Injectable } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { WmsPermission } from '@oms/shared-types';
+import { DataSource } from 'typeorm';
+import { Ctx } from '../../common/request-context';
+import { wmsErrorCode } from '../../common/errors/wms-error';
+import {
+  AddGrnLineDto,
+  CompletePutawayDto,
+  CreateGrnDto,
+  QcResultDto,
+} from '../../inbound/inbound.dto';
+import { GrnsService } from '../../inbound/grns.service';
+import { PutawayService } from '../../inbound/putaway.service';
+import { QcService } from '../../inbound/qc.service';
+import { CreateMoveDto } from '../../inventory/operations/operations.dto';
+import { MovesService } from '../../inventory/operations/moves.service';
+import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
+import { FloorEventDto, FloorEventKind, SyncDto } from './floor-work.dto';
+import { FloorWorkService, floorCtx } from './floor-work.service';
+
+export type SyncResult = {
+  clientEventId: string;
+  result: 'applied' | 'duplicate' | 'rejected';
+  error?: string;
+  warning?: string;
+  response?: unknown;
+};
+
+/** Permission each event needs (checked before it runs; the services check again). */
+export const EVENT_PERMISSION: Record<FloorEventKind, WmsPermission> = {
+  'receive.start': 'wms.inbound.receive',
+  'receive.line': 'wms.inbound.receive',
+  'receive.finish': 'wms.inbound.receive',
+  'qc.result': 'wms.inbound.qc',
+  'putaway.complete': 'wms.putaway.execute',
+  move: 'wms.stock.move',
+};
+
+/**
+ * Order events are applied in: per task by `occurred_at` (§8), tasks in the order their
+ * first event happened, ties by position in the batch. Events without a task keep time order.
+ */
+export function orderEvents<T extends Pick<FloorEventDto, 'occurredAt' | 'taskId'>>(
+  events: T[],
+): T[] {
+  const indexed = events.map((e, i) => ({ e, i, t: Date.parse(e.occurredAt) }));
+  const firstOfTask = new Map<string, number>();
+  for (const x of indexed) {
+    const key = x.e.taskId ?? `#${x.i}`;
+    firstOfTask.set(key, Math.min(firstOfTask.get(key) ?? Infinity, x.t));
+  }
+  return indexed
+    .sort((a, b) => {
+      const ka = a.e.taskId ?? `#${a.i}`;
+      const kb = b.e.taskId ?? `#${b.i}`;
+      return (
+        firstOfTask.get(ka)! - firstOfTask.get(kb)! ||
+        (ka === kb ? 0 : ka < kb ? -1 : 1) ||
+        a.t - b.t ||
+        a.i - b.i
+      );
+    })
+    .map((x) => x.e);
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof HttpException) {
+    const body = error.getResponse() as string | { message?: string | string[] };
+    if (typeof body === 'string') return body;
+    return Array.isArray(body.message) ? body.message.join('; ') : (body.message ?? error.message);
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * `/floor/sync` (P6-BE-04): applies up to 200 offline events. Each event is applied once per
+ * `client_event_id` (replays get `duplicate` and the first response); each gets its own result,
+ * so one bad scan never blocks the rest. Conflict rules from §7.9:
+ * - put-away into a bin that filled up meanwhile is accepted with a warning;
+ * - moves and receipts that no longer fit the ledger are rejected with the reason.
+ */
+@Injectable()
+export class FloorSyncService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly work: FloorWorkService,
+    private readonly grns: GrnsService,
+    private readonly qc: QcService,
+    private readonly putaway: PutawayService,
+    private readonly moves: MovesService,
+  ) {}
+
+  async sync(device: FloorDeviceCtx, session: FloorSessionCtx, dto: SyncDto) {
+    const ctx = floorCtx(device, session);
+    const results: SyncResult[] = [];
+    for (const event of orderEvents(dto.events))
+      results.push(await this.one(device, session, ctx, event));
+    await this.work.releaseFinished(device.organisationId);
+    await this.dataSource.query(
+      `UPDATE wms.floor_devices SET last_sync_at = now(), last_seen_at = now(), last_user_id = $2 WHERE id = $1`,
+      [device.deviceId, session.userId],
+    );
+    // Keep the batch's order in the response, as the device sent it.
+    const byId = new Map(results.map((r) => [r.clientEventId, r]));
+    return {
+      serverTime: new Date().toISOString(),
+      results: dto.events.map((e) => byId.get(e.clientEventId)!),
+      tasks: dto.since ? await this.work.tasks(device, session, { since: dto.since }) : undefined,
+    };
+  }
+
+  private async one(
+    device: FloorDeviceCtx,
+    session: FloorSessionCtx,
+    ctx: Ctx,
+    event: FloorEventDto,
+  ): Promise<SyncResult> {
+    const prior = await this.prior(device.organisationId, event.clientEventId);
+    if (prior) return prior;
+
+    let outcome: Omit<SyncResult, 'clientEventId'>;
+    try {
+      if (!session.actor.permissions.includes(EVENT_PERMISSION[event.kind]))
+        throw new HttpException(`Your role cannot send ${event.kind} events`, 403);
+      if (Date.parse(event.occurredAt) > Date.now() + 5 * 60_000)
+        throw new HttpException('occurredAt is in the future; check the device clock', 400);
+      outcome = await this.apply(device, ctx, event);
+    } catch (error) {
+      outcome = { result: 'rejected', error: messageOf(error) };
+    }
+
+    try {
+      await this.dataSource.query(
+        `INSERT INTO wms.floor_events (organisation_id, location_id, client_event_id, device_id, user_id,
+            task_kind, task_id, kind, payload, occurred_at, result, error, response)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          device.organisationId,
+          device.locationId,
+          event.clientEventId,
+          device.deviceId,
+          session.userId,
+          event.taskKind ?? null,
+          event.taskId ?? null,
+          event.kind,
+          JSON.stringify(event.payload),
+          event.occurredAt,
+          outcome.result,
+          outcome.error ?? null,
+          JSON.stringify({ warning: outcome.warning ?? null, response: outcome.response ?? null }),
+        ],
+      );
+    } catch (error) {
+      // A concurrent sync of the same event got there first: report its result.
+      if ((error as { code?: string }).code === '23505') {
+        const again = await this.prior(device.organisationId, event.clientEventId);
+        if (again) return again;
+      }
+      throw error;
+    }
+    return { clientEventId: event.clientEventId, ...outcome };
+  }
+
+  private async prior(organisationId: string, clientEventId: string): Promise<SyncResult | null> {
+    const [row] = (await this.dataSource.query(
+      `SELECT result, error, response FROM wms.floor_events WHERE organisation_id = $1 AND client_event_id = $2`,
+      [organisationId, clientEventId],
+    )) as {
+      result: string;
+      error: string | null;
+      response: { warning?: string; response?: unknown } | null;
+    }[];
+    if (!row) return null;
+    return {
+      clientEventId,
+      result: 'duplicate',
+      ...(row.error ? { error: row.error } : {}),
+      ...(row.response?.warning ? { warning: row.response.warning } : {}),
+      response: {
+        firstResult: row.result,
+        ...(row.response?.response ? { data: row.response.response } : {}),
+      },
+    };
+  }
+
+  private async dto<T extends object>(cls: new () => T, plain: unknown): Promise<T> {
+    const value = plainToInstance(cls, plain);
+    const errors = await validate(value, { whitelist: true });
+    if (errors.length)
+      throw new HttpException(
+        errors
+          .map(
+            (e) => Object.values(e.constraints ?? { [e.property]: `${e.property} is invalid` })[0],
+          )
+          .join('; '),
+        400,
+      );
+    return value;
+  }
+
+  /** A GRN started offline is referred to by the client event id of its `receive.start`. */
+  private async grnId(organisationId: string, payload: Record<string, unknown>): Promise<string> {
+    if (typeof payload.grnId === 'string') return payload.grnId;
+    if (typeof payload.grnClientEventId === 'string') {
+      const [row] = (await this.dataSource.query(
+        `SELECT response FROM wms.floor_events
+          WHERE organisation_id = $1 AND client_event_id = $2 AND kind = 'receive.start' AND result = 'applied'`,
+        [organisationId, payload.grnClientEventId],
+      )) as { response: { response?: { id?: string } } }[];
+      const id = row?.response?.response?.id;
+      if (id) return id;
+      throw new HttpException(
+        'The receipt this line belongs to was not started on the server',
+        409,
+      );
+    }
+    throw new HttpException('grnId or grnClientEventId is required', 400);
+  }
+
+  private async apply(
+    device: FloorDeviceCtx,
+    ctx: Ctx,
+    event: FloorEventDto,
+  ): Promise<Omit<SyncResult, 'clientEventId'>> {
+    const p = { ...event.payload };
+    switch (event.kind) {
+      case 'receive.start': {
+        const dto = await this.dto(CreateGrnDto, { ...p, locationId: device.locationId });
+        return { result: 'applied', response: await this.grns.create(ctx, dto) };
+      }
+      case 'receive.line': {
+        const id = await this.grnId(ctx.organisationId, p);
+        delete p.grnId;
+        delete p.grnClientEventId;
+        const dto = await this.dto(AddGrnLineDto, p);
+        return { result: 'applied', response: await this.grns.addLine(ctx, id, dto) };
+      }
+      case 'receive.finish': {
+        const id = await this.grnId(ctx.organisationId, p);
+        return { result: 'applied', response: await this.grns.completeCount(ctx, id) };
+      }
+      case 'qc.result': {
+        const lineId = String(p.grnLineId ?? event.taskId ?? '');
+        delete p.grnLineId;
+        const dto = await this.dto(QcResultDto, p);
+        return { result: 'applied', response: await this.qc.result(ctx, lineId, dto) };
+      }
+      case 'putaway.complete': {
+        const taskId = String(p.taskId ?? event.taskId ?? '');
+        delete p.taskId;
+        const dto = await this.dto(CompletePutawayDto, {
+          ...p,
+          clientEventId: event.clientEventId,
+          forceCapacity: undefined,
+        });
+        try {
+          return { result: 'applied', response: await this.putaway.complete(ctx, taskId, dto) };
+        } catch (error) {
+          if (wmsErrorCode(messageOf(error)) !== 'CAPACITY_EXCEEDED') throw error;
+          // §7.9: the bin filled up while the device was offline; the units are already
+          // there physically, so accept and flag it.
+          const forced: Ctx = {
+            ...ctx,
+            actor: { ...ctx.actor, permissions: [...ctx.actor.permissions, 'wms.stock.adjust'] },
+          };
+          const response = await this.putaway.complete(forced, taskId, {
+            ...dto,
+            forceCapacity: true,
+            note: `Offline put-away accepted over capacity (floor sync ${event.clientEventId})`,
+          });
+          return {
+            result: 'applied',
+            warning:
+              'BIN_OVER_CAPACITY: the bin filled up while you were offline; accepted and flagged',
+            response,
+          };
+        }
+      }
+      case 'move': {
+        const dto = await this.dto(CreateMoveDto, {
+          ...p,
+          locationId: device.locationId,
+          executeNow: undefined,
+        });
+        const planned = (await this.moves.create(ctx, dto)) as { id: string };
+        return { result: 'applied', response: await this.moves.execute(ctx, planned.id, {}) };
+      }
+    }
+  }
+}

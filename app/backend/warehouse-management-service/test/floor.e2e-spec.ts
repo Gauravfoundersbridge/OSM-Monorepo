@@ -32,6 +32,7 @@ import { FLOOR_ACCESS } from '../src/floor/floor-auth.decorators';
 import { FloorController } from '../src/floor/floor.controller';
 import { FloorModule } from '../src/floor/floor.module';
 import { PIN_FAILURE } from '../src/floor/session/floor-session.service';
+import { FILE_STORE } from '../src/files/file-store';
 import { OutboxService } from '../src/outbox/outbox.service';
 import { WarehousesService } from '../src/setup/warehouses/warehouses.service';
 
@@ -78,8 +79,14 @@ const authClientStub = {
 
 @Global()
 @Module({
-  providers: [AuditService, OutboxService, { provide: AuthClient, useValue: authClientStub }],
-  exports: [AuditService, OutboxService, AuthClient],
+  providers: [
+    AuditService,
+    OutboxService,
+    // FloorModule reaches InboundModule (floor sync); photos are not used here.
+    { provide: FILE_STORE, useValue: {} },
+    { provide: AuthClient, useValue: authClientStub },
+  ],
+  exports: [AuditService, OutboxService, AuthClient, FILE_STORE],
 })
 class TestSharedModule {}
 
