@@ -9,8 +9,8 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done. Tick tasks here as they 
 | P2    | Couriers, rate cards, serviceability           | §8.4–8.6                     |        11 | 20 Jan 2027 | Built 10 Dec 2026 (10/10), awaiting review |
 | P3    | Shipping core and Delhivery                    | §6.2–6.4, §13                |      11.5 | 5 Feb 2027  | Built 11 Dec 2026, awaiting review         |
 | P4    | Tracking and notifications                     | §6.5                         |       6.5 | 16 Feb 2027 | Built 11 Dec 2026, awaiting review         |
-| P5    | Allocation and SLA                             | §6.1, §8.7, §10              |         9 | 1 Mar 2027  | —                                          |
-| P6    | NDR management                                 | §7.1                         |       6.5 | 10 Mar 2027 | —                                          |
+| P5    | Allocation and SLA                             | §6.1, §8.7, §10              |         9 | 1 Mar 2027  | Built 14 Dec 2026 (C1 + unit tests open)   |
+| P6    | NDR management                                 | §7.1                         |       6.5 | 10 Mar 2027 | Built 14 Dec 2026, awaiting review         |
 | P7    | Returns, RTO, refunds, customers               | §7.2–7.5                     |       9.5 | 24 Mar 2027 | —                                          |
 | P8    | All couriers and aggregators                   | §13                          |       9.5 | 7 Apr 2027  | —                                          |
 | P9    | Risk, expected values, invoicing, settings     | §6.6, §8.8, §10              |        10 | 21 Apr 2027 | —                                          |
@@ -85,6 +85,44 @@ Gaps left open: live Delhivery untested (no staging account; NSL codes from publ
 
 Later phases' tasks: see the live tracker sheet (https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU) and the phase plan doc (https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL).
 
+## Phase 5 tasks (started 13 Dec 2026)
+
+Design note and API contract: `06-phase-5-allocation-sla.md`.
+
+- [x] P5-01 Design note + migrations `1765410000000-Allocation`, `1765410100000-SlaAndOrderSettings` (up → down → up)
+- [x] P5-02 Domain: rule matching, balanced scoring with lane prior, location ranking, chargeable weight, SLA clock (business hours, holidays, cut-offs)
+- [x] P5-03 WMS stand-in: `InventoryPort` + stub stock/reservations
+- [x] P5-04 Allocation API: options panel, allocate (override reason), deallocate, assign courier, split, decision log, bulk, auto-allocate on confirm
+- [x] P5-05 Allocation rules: CRUD, reorder, versions, simulation (last 30 days, cost difference)
+- [x] P5-06 Courier performance by courier / lane
+- [x] P5-07 Settings persistence (allocation + SLA sections), SLA definitions, location calendars and cut-offs
+- [x] P5-08 SLA stamping (process_by, ship_by, promise), 5-minute breach job, breaches desk + resolve, summary; orders list SLA filter/sort
+- [x] P5-09 Web: allocation panel + dialogs + decision log + SLA strip, list SLA column/filter/bulk allocate, rules + simulate, performance, settings, SLA desk, dashboard cards, stock stand-in
+- [~] P5-11 Spec cross-check additions A1–A13 + ClickPost C1–C3 (bulk allocate/assign, change ship-from, cancel releases stock, address re-check, channel rules by state/SKU, courier value/dimension limits, courier at pack, short-pick, scorecard metrics, SLA grouping/ageing/at-risk, label-failure fallback, weighted split, breach event) — see design note addendum
+- [~] P5-10 Seeds (`seed:allocation`, `seed:sla`), tests, tenant-leak check, live end-to-end
+
+Verified 14 Dec: migrations `1765410000000` down → up on local Postgres; backend 433 tests (69 suites), oms-domain 336, web 67; typecheck + lint clean; tenant-leak 44 endpoints, 0 leaks; live: bulk allocate 5/5, deallocate releases stock, override without reason → 400, cancel of an allocated order releases stock, simulation over 30 days (109 orders, 59 changed, −₹1,554). `seed:sla` folded into `seed:allocation`.
+
+Open in Phase 5: C1 label-failure fallback (`labelFailureNext` / `recordLabelFallback` exist, not called from the label path); no unit specs for `allocation.service.ts` / `allocation-rules.service.ts`; allocation panel and dialogs not yet clicked through in a browser; orders allocated before Phase 5 (via shipment creation) have no `allocations` row, so deallocate refuses them (409).
+
+## Phase 6 tasks (built 14 Dec 2026)
+
+Design note and API contract: `07-phase-6-ndr.md`.
+
+- [x] P6-01 Design note + migration `1765420000000-NdrManagement` (`ndr_cases`, `ndr_contacts`, `ndr_case_events`; down → up verified)
+- [x] P6-02 Cases from tracking: open on failed attempt, attempts counted on the open case, closed on delivered / RTO / lost; `oms.shipment.ndr_raised`; backfill for shipments already in NDR
+- [x] P6-03 Customer contact: WhatsApp prompt with buttons + context id, inbound replies (`POST /ndr/inbound`), call log with outcomes, marketplace orders never messaged (§7.5)
+- [x] P6-04 Courier side: `CourierAdapter.submitNdrAction` (Delhivery NDR API `RE-ATTEMPT` / `DEFER_DLV` / `EDIT_DETAILS`; sandbox acks), NDR-desk email fallback, courier ack, `oms.shipment.ndr_actioned`
+- [x] P6-05 Desk actions: re-attempt (date, instructions, slot), update address (order address updated + audited), RTO, mark fake (dispute + re-attempt), assign, note, close, bulk (prompt / re-attempt / RTO / assign)
+- [x] P6-06 Automation: prompt on raise, reply → action, no reply in N h → desk, M attempts / K days → RTO, refused → RTO rule; 5-minute job (`NDR_JOB`); NDR settings section
+- [x] P6-07 Reports: `/ndr/summary` (tabs, age buckets, reasons, couriers, attempts, response rate, time to action, NDR → delivered, RTO saved, fake-attempt rate)
+- [x] P6-08 Web: workbench (tiles, 8 tabs, filters, bulk), NDR record (actions, attempts, contact log, timeline, simulate reply in dev), NDR settings, shipment record NDR tab, dashboard card
+- [x] P6-09 Seeds `seed:ndr`, rules unit tests, tenant-leak (46 endpoints), live acceptance §16.7 and §16.8
+
+Verified 14 Dec: typecheck + lint clean; oms-domain 336, backend 441, web 69 tests; live: prompt → "Deliver tomorrow" → re-attempt accepted → delivered → `delivered_after_ndr`; no reply 5 h → desk → re-attempt → second failure → auto RTO (limit 2) → RTO delivered; call log with new address updates the order; mark fake; 409 on final cases; 404 for another brand.
+
+Gaps left open: WhatsApp BSP not connected (prompts queued to notification-service, which only logs; replies via `/ndr/inbound` or "Simulate reply"); Delhivery NDR API untested live (public docs shapes); RTO at Delhivery goes by desk email; courier NDR desk emails not configured (`settings.ndr.courierNdrEmails`); no unit specs for `NdrService` (rules covered, flows verified live); self-serve NDR page on the tracking page, IVR, courier escalation matrix and automatic fake-attempt detection are backlog (ClickPost-only / spec Phase 2); permission guard `oms.ndr.*` waits for auth (P10).
+
 ## Phase 1 notes (10 Dec 2026)
 
 Verified: backend 201 unit tests, oms-domain 209, web 42; typecheck, lint, prettier clean; 7 new migrations run → revert → run on local Postgres; live smoke of every endpoint; tenant leak check `npm run check:tenant-leak -w order-management-service` (20 endpoints, 0 leaks); outbox dispatcher publishes to Bull queues.
@@ -120,4 +158,4 @@ Implication: the platform serves several brands; each brand = one organisation (
 
 ## ClickPost features found outside the spec (backlog, decide later)
 
-COD-to-prepaid conversion and pre-dispatch COD confirmation calls; customer self-service order edit before dispatch; preferred delivery location from the tracking page; middle-mile hub scans; partial delivery and partial RTO; exchange-first returns; WhatsApp opt-in per shipment; POD PDF and manual POD upload; pre-assigned AWB upload; async report exports; audit log of daily shipment counts.
+COD-to-prepaid conversion and pre-dispatch COD confirmation calls; customer self-service order edit before dispatch; preferred delivery location from the tracking page; middle-mile hub scans; partial delivery and partial RTO; exchange-first returns; WhatsApp opt-in per shipment; POD PDF and manual POD upload; pre-assigned AWB upload; async report exports; audit log of daily shipment counts; courier daily capacity cap per pickup location; EDD API for storefront/checkout; courier holiday calendar in delivery promise.

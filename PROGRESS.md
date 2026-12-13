@@ -134,3 +134,31 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 2. Run `npm test` and `npm run typecheck` (not re-run after the 11 Dec evening changes), new DB also needs `seed:pincodes` and `migration:run`; then raise the PR into `development`.
 3. Next: Phase 5 — allocation and SLA (§6.1, §8.7, §10).
 4. Client answers 11 Dec (Suraj): xlsx approved; pincode master = India Post; rate cards per brand per courier (updated separately); pickup addresses come from each brand; Delhivery API login re-explained, waiting. Still needed: Delhivery staging token, WhatsApp BSP + SES, production secrets, first pilot brand.
+
+### 2026-12-14 (00:00–01:00) — Phase 5 wired and verified (Gaurav)
+
+- The 13 Dec VS Code session wrote most of Phase 5 (domain, `AllocationService` + planner, SLA module, web screens, 2 migrations) and hung before wiring it: allocation had no controller/module, so every allocation screen showed sample data, bulk Allocate returned 400, and the dashboard went blank (SLA cards crashed on the real `/sla/summary` shape).
+- Added: `src/allocation/allocation.module.ts` + controllers (allocate, deallocate, assign-courier, change-ship-from, split, options, decision log, bulk allocate / allocate_to_location / assign_courier, rules CRUD + reorder + versions + simulate, courier performance by courier/lane/mode, stock-stub + short-pick dev trigger, channel rules), `AllocationRulesService`, `CourierPerformanceService`, `StockStubService`, DTOs. Removed the P1-17 `allocation-rules/` placeholder.
+- Hooks: cancel of an Allocated order releases its reservation (A3); confirm runs auto-allocate when on (§8.8); address change re-checks the allocated courier (A4); creating a shipment from a Confirmed order now allocates through the engine (reservation + decision log) instead of jumping straight to Allocated.
+- Web: adapters for two contract mismatches between web and API — SLA summary shape (`sla/api.ts normaliseSlaSummary`) and rule outcomes (`couriers[]` on the wire vs `courierAccountIds` / `splits` in the editor, `allocation/api.ts`).
+- `npm run seed:allocation -w order-management-service`: adds missing SKUs for open demo orders, stub stock, 3 rules, SLA definitions, cut-offs, allocates confirmed orders. Local DB backup before migrating: scratchpad `oms-before-p5.dump` (session-only).
+- Spec audit (all of Build Spec 1 vs code, P1–P6) done; top gaps beyond Phase 5: no permission guard (§14), no Idempotency-Key / partitions / RLS (§9, §11), order timeline lacks courier + notification sources (§16 #18), WhatsApp/SES not connected, no auto pickup scheduler, only Delhivery adapter.
+- Not committed.
+
+### 2026-12-14 (01:00–03:00) — Phase 6 NDR built (Gaurav)
+
+- Gaurav asked to start Phase 6 after Phase 5. Contract: `docs/order-management/07-phase-6-ndr.md`; tasks P6-01…P6-09 in `docs/order-management/TRACKER.md`. Backend and web built in parallel against the note.
+- Backend (`src/ndr/`): migration `1765420000000-NdrManagement` (`ndr_cases`, `ndr_contacts`, `ndr_case_events`); `NdrService` (cases opened/closed from `TrackingIngestService`, attempts on the open case, WhatsApp prompt + `/ndr/inbound` replies, call log, re-attempt / update address / RTO / mark fake / courier ack / assign / note / close / bulk, NDR summary), `NdrJobService` (5-minute automation, `NDR_JOB`), `ndr-rules.ts` (+ spec). `CourierAdapter.submitNdrAction` (Delhivery NDR API + sandbox). Settings section `ndr` (editable). Reason `fake_attempt_suspected` added. Shipment record Re-attempt / Convert to RTO go through the open case. Events `oms.shipment.ndr_raised` / `ndr_actioned`.
+- Web (`src/ndr/`): workbench, NDR record, NDR settings, shipment NDR tab, dashboard "NDR open by age" card (own error boundary).
+- Demo: `npm run seed:ndr -w order-management-service` (backfill + NDR scans + a reply, a call and a note). Live run of §16.7 and §16.8 passed (details in TRACKER).
+- New env: `NDR_JOB` (default on outside tests), `NDR_JOB_INTERVAL_MS`.
+- Checks: typecheck 16/16, lint 13/13, tests oms-domain 336 / backend 441 / web 69, tenant-leak 46 endpoints 0 leaks.
+- Not committed — Gaurav validates on localhost first.
+
+### Next session — start here (14 Dec)
+
+1. Validate Phases 5 + 6 on http://localhost:3000 (order record → Allocate; Rules → Simulate; SLA breaches; NDR workbench → case → actions; NDR settings). Then commit on `gaurav-feat` (backend / frontend / docs separately), PR into `development`.
+2. New DB order: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`; with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`.
+3. Leftovers: P5 C1 label-failure fallback + allocation service specs; P6 `NdrService` specs; courier NDR desk emails per courier (client).
+4. Next phase: Phase 7 — returns, RTO, refunds, customers (§7.2–7.5). Waiting for go-ahead.
+5. Client: WhatsApp BSP + SES, Delhivery staging token, production secrets, first pilot brand.

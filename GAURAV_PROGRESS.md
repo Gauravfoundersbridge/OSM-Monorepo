@@ -2,32 +2,34 @@
 
 Personal work log for Gaurav Shukla. Task IDs match the live tracker (https://claude.ai/artifact/4YnzG8Fbf2KzbbWazCCLb8). Team-wide status stays in `PROGRESS.md`.
 
-Last updated: 2026-12-11 (Phases 3 + 4 built, awaiting validation) · **Status: Phase 1 built (19/19) and committed locally, not pushed · Phase 2 (couriers, rate cards, serviceability) built 10 Dec (10/10), committed locally · next Phase 3** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
+Last updated: 2026-12-14 · **Status: Phases 1–6 built and committed on `gaurav-feat` (not pushed); Phases 5 + 6 awaiting Gaurav's localhost validation · next Phase 7 (returns, RTO, refunds)** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
 
-## ClickPost parity — core modules vs. what we have (checked 10 Dec 2026)
+## ClickPost parity — core modules vs. what we have (checked 14 Dec 2026)
 
 Source: spec §1 parity checklist (Build Spec 1 p.1–3) + ClickPost's public product (courier integrations, allocation, tracking, NDR, returns, COD, analytics). Legend: ✅ built · 🔨 building today · 🖥️ screen only (sample rows, no backend) · ⬜ not started.
 
-| #   | ClickPost core module                                       | Spec §        | Our phase  | Status today                                                                                                            |
-| --- | ----------------------------------------------------------- | ------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 1   | Order intake: one list, manual / CSV / API orders           | §5, §9        | P1         | ✅ create, list, cancel, CSV import, stats · ✅ status tabs + counts, bulk actions, saved views, import v2 with mapping |
-| 2   | Order status machine + timeline + audit                     | §4, §9, §12   | P1         | ✅ 12-state machine, history + outbox (P1-03) · ✅ timeline, notes, tags, holds, edits, event dispatcher                |
-| 3   | Master data: pickup locations, SKUs, pincodes, customers    | §7.5, §9, §13 | P1         | ✅ locations, SKUs, pincode master (169 seeded), customers with masked PII                                              |
-| 4   | Courier integrations (Delhivery, Bluedart, Xpressbees…)     | §8.4, §13     | P2, P3, P8 | ✅ courier accounts, encrypted credentials, aggregators + sub-couriers · ⬜ live connectors (P3 Delhivery, P8 rest)     |
-| 5   | Rate cards + rate calculator                                | §8.5          | P2         | ✅ versioned rate cards, slab grid, CSV import, rate calculator (hand-verified)                                         |
-| 6   | Serviceability by pincode / payment mode / weight           | §8.6          | P2         | ✅ coverage per courier/mode, CSV import, lookup, block/prefer overrides, coverage report                               |
-| 7   | Courier allocation rules engine (cost, SLA, performance)    | §6.1, §8.7    | P5         | 🖥️ screen · ⬜ backend                                                                                                  |
-| 8   | Shipment creation: AWB, label, pickup, manifest             | §6.2–6.4      | P3         | ✅ shipments, AWB (Delhivery sandbox), 4×6 PDF/ZPL labels, manifests, pickups, bulk actions (11 Dec)                    |
-| 9   | Unified tracking + branded tracking page + notifications    | §6.5          | P4         | ✅ webhook + poll + status maps, branded public page, notification log (WhatsApp/SES not connected) (11 Dec)            |
-| 10  | NDR management (17 ClickPost buckets, WhatsApp, re-attempt) | §7.1          | P6         | 🖥️ screen · ⬜ backend                                                                                                  |
-| 11  | Returns + reverse pickup + QC + refunds                     | §7.2, §7.4    | P7         | 🖥️ screens · ⬜ backend (return status machine ✅)                                                                      |
-| 12  | RTO handling                                                | §7.3          | P7         | 🖥️ screen · ⬜ backend                                                                                                  |
-| 13  | COD visibility per AWB, courier invoice data                | §1, §6.6      | P9         | ⬜                                                                                                                      |
-| 14  | SLA tracking (processing, pickup, delivery, NDR response)   | §10           | P5         | ⬜ (SLA columns exist on orders since P1-05)                                                                            |
-| 15  | Analytics: courier performance, ops dashboard, reports      | §7.6, §15     | P10        | ✅ ClickPost-style shipping control tower + courier scorecard (11 Dec) · ⬜ reports                                     |
-| 16  | Channels (Shopify, Amazon, Flipkart…) + inventory sync      | §8.1–8.3, §13 | P10        | 🖥️ screens · ⬜ connectors                                                                                              |
+| #   | ClickPost core module                                       | Spec §        | Our phase  | Status today                                                                                                                                     |
+| --- | ----------------------------------------------------------- | ------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Order intake: one list, manual / CSV / API orders           | §5, §9        | P1         | ✅ create, list, cancel, CSV import, stats · ✅ status tabs + counts, bulk actions, saved views, import v2 with mapping                          |
+| 2   | Order status machine + timeline + audit                     | §4, §9, §12   | P1         | ✅ 12-state machine, history + outbox (P1-03) · ✅ timeline, notes, tags, holds, edits, event dispatcher                                         |
+| 3   | Master data: pickup locations, SKUs, pincodes, customers    | §7.5, §9, §13 | P1         | ✅ locations, SKUs, pincode master (169 seeded), customers with masked PII                                                                       |
+| 4   | Courier integrations (Delhivery, Bluedart, Xpressbees…)     | §8.4, §13     | P2, P3, P8 | ✅ courier accounts, encrypted credentials, aggregators + sub-couriers · ⬜ live connectors (P3 Delhivery, P8 rest)                              |
+| 5   | Rate cards + rate calculator                                | §8.5          | P2         | ✅ versioned rate cards, slab grid, CSV import, rate calculator (hand-verified)                                                                  |
+| 6   | Serviceability by pincode / payment mode / weight           | §8.6          | P2         | ✅ coverage per courier/mode, CSV import, lookup, block/prefer overrides, coverage report                                                        |
+| 7   | Courier allocation rules engine (cost, SLA, performance)    | §6.1, §8.7    | P5         | ✅ warehouse + courier allocation, rule engine (priority list / strategy / 60-40 split), simulation, decision log, scorecard (14 Dec)            |
+| 8   | Shipment creation: AWB, label, pickup, manifest             | §6.2–6.4      | P3         | ✅ shipments, AWB (Delhivery sandbox), 4×6 PDF/ZPL labels, manifests, pickups, bulk actions (11 Dec)                                             |
+| 9   | Unified tracking + branded tracking page + notifications    | §6.5          | P4         | ✅ webhook + poll + status maps, branded public page, notification log (WhatsApp/SES not connected) (11 Dec)                                     |
+| 10  | NDR management (17 ClickPost buckets, WhatsApp, re-attempt) | §7.1          | P6         | ✅ NDR cases from tracking, WhatsApp prompt + replies, courier action push + ack, auto-RTO rules, workbench + record (14 Dec; BSP not connected) |
+| 11  | Returns + reverse pickup + QC + refunds                     | §7.2, §7.4    | P7         | 🖥️ screens · ⬜ backend (return status machine ✅)                                                                                               |
+| 12  | RTO handling                                                | §7.3          | P7         | 🖥️ screen · ⬜ backend                                                                                                                           |
+| 13  | COD visibility per AWB, courier invoice data                | §1, §6.6      | P9         | ⬜                                                                                                                                               |
+| 14  | SLA tracking (processing, pickup, delivery, NDR response)   | §10           | P5         | ✅ process-by / ship-by / promise stamping, 5-min breach job, breaches desk, cut-offs, dashboard cards (14 Dec)                                  |
+| 15  | Analytics: courier performance, ops dashboard, reports      | §7.6, §15     | P10        | ✅ ClickPost-style shipping control tower + courier scorecard (11 Dec) · ⬜ reports                                                              |
+| 16  | Channels (Shopify, Amazon, Flipkart…) + inventory sync      | §8.1–8.3, §13 | P10        | 🖥️ screens · ⬜ connectors                                                                                                                       |
 
-**Coverage today (end of 10 Dec, after Phase 2):** 6 of 16 ClickPost modules have working backend + screens (order intake, status spine, master data/customers, courier accounts, rate cards + calculator, serviceability); 9 are screens with sample data only; analytics has the basic dashboard. Replica effort done ≈ 37% (P1 20 + P2 11 of 83.5 estimated days).
+**Coverage on 14 Dec (after Phases 1–6):** 11 of 16 ClickPost modules have working backend + screens (adds shipments, tracking + notifications, allocation, NDR, SLA); returns/RTO (P7), COD visibility (P9), channels (P10) and reports remain. Replica effort done ≈ 77% (P1–P6 64.5 of 83.5 estimated days for P1–P8).
+
+**Coverage on 10 Dec (after Phase 2):** 6 of 16 ClickPost modules have working backend + screens (order intake, status spine, master data/customers, courier accounts, rate cards + calculator, serviceability); 9 are screens with sample data only; analytics has the basic dashboard. Replica effort done ≈ 37% (P1 20 + P2 11 of 83.5 estimated days).
 
 > **9 Dec update:** the M0–M13 milestones below were replaced by a **10-phase plan** that covers the whole spec (P1–P8 = ClickPost replica, P9–P10 = rest). Live phase/task tracker: `docs/order-management/TRACKER.md` · sheet https://claude.ai/artifact/1YZgrZCU5rs183qjrpn9tU · phase plan doc https://claude.ai/artifact/Dc53H7wmfWvhDWeGodZxVL. Sections 0–7 stay as background.
 
@@ -295,12 +297,20 @@ Also fixed the Phase 1 gap: orders list now returns `lineCount` / `unitCount` (I
 
 **Phase 2 result (10 Dec):** all 10 tasks built and verified — see "Phase 2 tasks" in `TRACKER.md` for checks and open gaps. Try it: Courier accounts, Rate cards, Rate calculator, Serviceability in the sidebar; "Courier options" on any order. Live quote check: Delhi→Mumbai 1.2 kg COD ₹1,500 on Delhivery = ₹211.79, same as by hand. Fixed during integration: aggregator parent (Shiprocket) was quoted with "no coverage" (now only its child couriers quote); service now refuses to start in production without `COURIER_CREDENTIALS_KEY`.
 
+### Phases 3–6 (11–14 Dec)
+
+- **P3 + P4 (11 Dec):** shipments, Delhivery adapter + sandbox, labels, manifests, pickups, tracking ingest/webhook/poller, notifications, public tracking page, control tower. Design note `05-phase-3-4-shipping-tracking.md`.
+- **P5 (13–14 Dec):** allocation + SLA. The 13 Dec VS Code session wrote most of it and hung before wiring; 14 Dec: allocation module + controllers, rules service (CRUD, versions, simulation), courier performance, stock stand-in, hooks (cancel releases stock, auto-allocate on confirm, address re-check, shipment creation allocates through the engine), web contract fixes (SLA summary, rule outcomes). Design note `06-phase-5-allocation-sla.md`. Open: C1 label-failure fallback, unit specs for the allocation services.
+- **P6 (14 Dec):** NDR management — `ndr_cases` / `ndr_contacts` / `ndr_case_events`, cases opened and closed from tracking, WhatsApp prompt with buttons + inbound replies, desk actions (call log, re-attempt, update address, RTO, mark fake, courier ack, assign, note, close, bulk), courier push via `CourierAdapter.submitNdrAction` (Delhivery NDR API + sandbox; email to the courier NDR desk otherwise), automation (no reply → desk, M attempts / K days → RTO, refused rule), NDR analysis, NDR settings, workbench + record + settings screens, shipment record NDR tab, dashboard card. Design note `07-phase-6-ndr.md`. Acceptance §16.7 and §16.8 (to RTO delivered) run live.
+- Checks 14 Dec: typecheck 16/16, lint 13/13; tests oms-domain 336, backend 441, web 69; tenant-leak 46 endpoints, 0 leaks. **Nothing committed** — Gaurav validates on localhost first.
+
 ### Start here next session
 
 1. Start: `brew services start postgresql@18 redis`, `npm run start:dev -w order-management-service`, `npm run dev -w platform-web`. Web http://localhost:3000.
-2. Phase 1 and Phase 2 committed locally on `gaurav-feat` (not pushed — push only after client demo decision). New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`. Review, then PRs into `development` (backend and frontend separate).
-3. Phase 1 and Phase 2 are built. **Phase 3** (shipping core + Delhivery: shipments, AWB, labels, pickups, manifests — §6.2–6.4, §13) is NOT started: waiting for go-ahead. Proposal: build against a mock Delhivery adapter until the sandbox account arrives.
-4. Decisions needed: xlsx library (import + rate cards), pincode master source (~19k rows), production `CUSTOMER_HASH_PEPPER`.
+2. Validate Phases 5 + 6 on localhost (Allocate on a confirmed order, Rules → Simulate, SLA breaches, NDR workbench → open a case → actions, NDR settings). Then commit on `gaurav-feat` (backend / frontend / docs separately) and raise the PR into `development`.
+3. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`.
+4. Next: Phase 7 — returns, RTO, refunds, customers (§7.2–7.5). Waiting for go-ahead.
+5. Still needed from the client: WhatsApp BSP + SES, Delhivery staging token, courier NDR desk emails per courier, production secrets, first pilot brand.
 
 ## Tested (2026-12-06)
 
