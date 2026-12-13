@@ -69,6 +69,11 @@ export interface CourierAccount {
   failuresToday?: number;
   maxCodPaise?: number | null;
   maxWeightG?: number | null;
+  /** Addendum A6: value and dimension limits used by allocation `withinLimits`. */
+  maxDeclaredValuePaise?: number | null;
+  maxLengthMm?: number | null;
+  maxWidthMm?: number | null;
+  maxHeightMm?: number | null;
   version: number;
   activeRateCard?: { id: string; name: string; version: number } | null;
   serviceablePincodes?: number;
@@ -86,6 +91,10 @@ export interface NewCourierAccount {
   volumetricDivisor: number;
   maxCodPaise?: number | null;
   maxWeightG?: number | null;
+  maxDeclaredValuePaise?: number | null;
+  maxLengthMm?: number | null;
+  maxWidthMm?: number | null;
+  maxHeightMm?: number | null;
 }
 
 export type ZoneRuleKind =

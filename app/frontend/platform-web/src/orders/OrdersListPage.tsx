@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  BulkAllocateToLocationDialog,
+  BulkAssignCourierDialog,
+} from '../allocation/BulkAllocationDialogs';
 import { ErrorList } from '../components/ErrorList';
 import { StatusBadge } from '../components/StatusBadge';
 import {
@@ -49,6 +53,7 @@ const FILTER_KEYS = [
   'max',
   'pincode',
   'tag',
+  'sla',
 ] as const;
 
 const CHANNEL_OPTIONS = ['shopify', 'amazon', 'flipkart', 'myntra', 'manual', 'csv', 'api'];
@@ -56,16 +61,13 @@ const CHANNEL_OPTIONS = ['shopify', 'amazon', 'flipkart', 'myntra', 'manual', 'c
 const SORTS: [string, string][] = [
   ['-order_date', 'Newest first'],
   ['order_date', 'Oldest first'],
-  ['ship_by', 'SLA: least time left'],
+  ['sla', 'SLA: least time left'],
   ['-total_paise', 'Amount: high to low'],
   ['total_paise', 'Amount: low to high'],
 ];
 
 /** Bulk actions from §5.1 that arrive in later phases; shown disabled with the phase. */
 const LATER_BULK: [string, number][] = [
-  ['Allocate (auto)', 5],
-  ['Allocate to location', 5],
-  ['Assign courier', 3],
   ['Generate labels', 3],
   ['Print invoices and labels', 3],
   ['Add to manifest', 3],
@@ -116,6 +118,9 @@ function toListParams(params: URLSearchParams): ListOrdersParams {
     maxTotalPaise: rupeesToPaise(params.get('max')),
     pincode: params.get('pincode') || undefined,
     tag: params.get('tag') || undefined,
+    slaBreached:
+      params.get('sla') === 'breached' ? true : params.get('sla') === 'ok' ? false : undefined,
+    slaAtRisk: params.get('sla') === 'risk' ? true : undefined,
     sort: params.get('sort') || '-order_date',
   };
 }
@@ -280,15 +285,20 @@ export function OrdersListPage(): JSX.Element {
     return focused ? [focused.id] : [];
   }, [selected, items, focus]);
 
-  async function runBulk(action: BulkAction, reasonCode?: string, note?: string) {
+  async function runBulk(
+    action: BulkAction,
+    reasonCode?: string,
+    note?: string,
+    extra: Record<string, unknown> = {},
+  ) {
     const ids = targetIds();
     if (!ids.length) return;
     setBusy(true);
     setErrors([]);
     try {
       const result = ids.every(isSampleId)
-        ? sampleBulkAction(action, ids, reasonCode, note)
-        : await bulkOrderAction(action, ids, reasonCode, note);
+        ? sampleBulkAction(action, ids, reasonCode, note, extra)
+        : await bulkOrderAction(action, ids, reasonCode, note, extra);
       setBulkResult({ ...result, action });
       setDialog(null);
       setReloadKey((k) => k + 1);
@@ -304,7 +314,8 @@ export function OrdersListPage(): JSX.Element {
       setNotice('Select orders first (x selects the highlighted row).');
       return;
     }
-    if (action === 'hold' || action === 'cancel') setDialog(action);
+    if (['hold', 'cancel', 'allocate_to_location', 'assign_courier'].includes(action))
+      setDialog(action);
     else void runBulk(action);
   }
 
@@ -369,7 +380,7 @@ export function OrdersListPage(): JSX.Element {
       else return;
     } else if (key === 'c') startBulk('confirm');
     else if (key === 'h') startBulk('hold');
-    else if (key === 'a') setNotice('Allocation arrives in Phase 5.');
+    else if (key === 'a') startBulk('allocate');
     else if (key === 'p') setNotice('Printing invoices and labels arrives in Phase 3.');
     else if (key === '?') setShowHelp((s) => !s);
     else return;
@@ -676,6 +687,19 @@ export function OrdersListPage(): JSX.Element {
               />
             </label>
             <label>
+              SLA
+              <select
+                aria-label="SLA breached"
+                value={params.get('sla') ?? ''}
+                onChange={(e) => update({ sla: e.target.value })}
+              >
+                <option value="">Any</option>
+                <option value="breached">SLA breached</option>
+                <option value="risk">At risk (due within 2 h)</option>
+                <option value="ok">Within SLA</option>
+              </select>
+            </label>
+            <label>
               Tag
               <DebouncedInput
                 value={params.get('tag') ?? ''}
@@ -721,6 +745,31 @@ export function OrdersListPage(): JSX.Element {
           >
             Cancel with reason
           </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={!selected.size || busy}
+            title="Allocates each confirmed order to its recommended location and courier"
+            onClick={() => startBulk('allocate')}
+          >
+            Allocate (auto)
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={!selected.size || busy}
+            onClick={() => startBulk('allocate_to_location')}
+          >
+            Allocate to location
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            disabled={!selected.size || busy}
+            onClick={() => startBulk('assign_courier')}
+          >
+            Assign courier
+          </button>
           <button type="button" className="ghost" disabled={!items.length} onClick={exportCsv}>
             Export
           </button>
@@ -741,8 +790,8 @@ export function OrdersListPage(): JSX.Element {
           <div className="bulk-result" role="region" aria-label="Bulk action results">
             <div className="card-head">
               <strong>
-                {bulkResult.action[0].toUpperCase() + bulkResult.action.slice(1)}:{' '}
-                {bulkResult.succeeded} done, {bulkResult.failed} not changed
+                {bulkResult.action[0].toUpperCase() + bulkResult.action.slice(1).replace(/_/g, ' ')}
+                : {bulkResult.succeeded} done, {bulkResult.failed} not changed
               </strong>
               <button type="button" className="ghost" onClick={() => setBulkResult(null)}>
                 Dismiss
@@ -836,7 +885,25 @@ export function OrdersListPage(): JSX.Element {
         )}
       </section>
 
-      {dialog && reasons && (
+      {dialog === 'allocate_to_location' && (
+        <BulkAllocateToLocationDialog
+          count={targetIds().length}
+          busy={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(locationId) => void runBulk(dialog, undefined, undefined, { locationId })}
+        />
+      )}
+      {dialog === 'assign_courier' && (
+        <BulkAssignCourierDialog
+          count={targetIds().length}
+          busy={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(courierAccountId, mode) =>
+            void runBulk(dialog, undefined, undefined, { courierAccountId, mode })
+          }
+        />
+      )}
+      {(dialog === 'hold' || dialog === 'cancel') && reasons && (
         <ReasonDialog
           title={
             dialog === 'hold'
@@ -873,7 +940,7 @@ export function OrdersListPage(): JSX.Element {
                 ['o or Enter', 'Open the highlighted order'],
                 ['c', 'Confirm selected orders'],
                 ['h', 'Hold selected orders'],
-                ['a', 'Allocate (Phase 5)'],
+                ['a', 'Allocate selected orders (recommended location and courier)'],
                 ['p', 'Print (Phase 3)'],
                 ['?', 'Show or hide this help'],
               ].map(([k, label]) => (
@@ -911,16 +978,22 @@ function OrderRow({
   location?: string;
   onToggle: () => void;
 }) {
-  const sla = [
+  const open = [
     'received',
     'pending_confirmation',
     'confirmed',
     'on_hold',
     'allocated',
     'packed',
-  ].includes(order.status)
-    ? slaText(order.shipBy)
+  ].includes(order.status);
+  const sla = open
+    ? slaText(
+        ['received', 'pending_confirmation'].includes(order.status)
+          ? (order.processBy ?? order.shipBy)
+          : order.shipBy,
+      )
     : null;
+  const breached = !!order.slaBreached || !!sla?.late;
   const lineCount = order.lineCount ?? order.lines?.length;
   const linesTitle = order.lines
     ?.map((l) => `${l.qtyOrdered} × ${l.sku} ${l.titleSnapshot}`)
@@ -932,6 +1005,7 @@ function OrderRow({
   if (order.holdReasonCode)
     flags.push([`Hold: ${order.holdReasonCode.replace(/_/g, ' ')}`, 'warn']);
   if (order.riskBand === 'high') flags.push(['High risk', 'critical']);
+  if (order.slaBreached) flags.push(['SLA breached', 'critical']);
   for (const e of order.exceptions ?? []) flags.push([EXCEPTION_LABELS[e] ?? e, 'critical']);
   return (
     <tr className={`${focused ? 'focused' : ''}${selected ? ' selected' : ''}`.trim() || undefined}>
@@ -982,7 +1056,9 @@ function OrderRow({
       <td className="faint" title="Courier and AWB arrive in Phase 3">
         —
       </td>
-      <td className={sla?.late ? 'danger nowrap' : 'muted nowrap'}>{sla?.text ?? '—'}</td>
+      <td className={breached ? 'danger nowrap' : 'muted nowrap'}>
+        {sla?.text ?? (order.slaBreached ? 'Breached' : '—')}
+      </td>
       <td>
         <div className="flags">
           {flags.length === 0 && <span className="faint">—</span>}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SAMPLE_CONNECTED, firstTabShowsAll, sampleDataEnabled, sampleRows } from './sample';
 import type { ScreenConfig } from './screens';
 
@@ -241,18 +242,25 @@ export function ModuleScreen({
 
       {screen.kind === 'groups' && (
         <div className="group-grid">
-          {screen.items?.map((item) => (
-            <button
-              key={item.title}
-              type="button"
-              className="card group-card"
-              disabled
-              title={soon}
-            >
-              <strong>{item.title}</strong>
-              <small>{item.detail}</small>
-            </button>
-          ))}
+          {screen.items?.map((item) =>
+            item.to ? (
+              <Link key={item.title} className="card group-card" to={item.to}>
+                <strong>{item.title}</strong>
+                <small>{item.detail}</small>
+              </Link>
+            ) : (
+              <button
+                key={item.title}
+                type="button"
+                className="card group-card"
+                disabled
+                title={soon}
+              >
+                <strong>{item.title}</strong>
+                <small>{item.detail}</small>
+              </button>
+            ),
+          )}
         </div>
       )}
     </>

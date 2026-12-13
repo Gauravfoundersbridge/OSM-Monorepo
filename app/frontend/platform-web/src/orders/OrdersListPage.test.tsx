@@ -172,6 +172,7 @@ describe('OrdersListPage', () => {
       ['o-1', 'o-2'],
       'address_verification',
       undefined,
+      {},
     );
   });
 

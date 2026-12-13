@@ -1,3 +1,4 @@
+import { ShipmentNdrCases } from '../ndr/ShipmentNdrCases';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ErrorList } from '../components/ErrorList';
@@ -458,6 +459,7 @@ export function ShipmentDetailPage(): JSX.Element {
                 </div>
               </dl>
             )}
+            {tab === 'NDR' && <ShipmentNdrCases shipmentId={s.id} />}
             {tab === 'NDR' &&
               (ndrEvents.length === 0 ? (
                 <div className="empty">

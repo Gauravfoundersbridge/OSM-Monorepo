@@ -282,6 +282,11 @@ function makeOrder(i: number): OrderDetail {
     lineCount,
     shipFromLocationId: SAMPLE_LOCATIONS[i % SAMPLE_LOCATIONS.length].id,
     shipBy: hoursAgo(age - 30),
+    processBy: hoursAgo(age - 24),
+    slaBreached:
+      ['received', 'pending_confirmation', 'confirmed', 'on_hold', 'allocated', 'packed'].includes(
+        status,
+      ) && age > 30,
     promiseDate: hoursAgo(age - 96).slice(0, 10),
     holdReasonCode: status === 'on_hold' ? 'address_verification' : null,
     riskScore: Math.floor(r() * 100),
@@ -318,6 +323,8 @@ const TRANSITIONS: Record<string, { from: OrderStatus[]; to: OrderStatus; label:
     label: 'Hold',
   },
   release: { from: ['on_hold'], to: 'confirmed', label: 'Release' },
+  allocate: { from: ['confirmed'], to: 'allocated', label: 'Allocate' },
+  deallocate: { from: ['allocated'], to: 'confirmed', label: 'Deallocate' },
   complete: { from: ['delivered'], to: 'completed', label: 'Complete' },
   cancel: {
     from: ['received', 'pending_confirmation', 'confirmed', 'on_hold', 'allocated'],
@@ -368,6 +375,11 @@ function matches(order: Order, p: ListOrdersParams, ignoreStatus = false): boole
   if (p.minTotalPaise !== undefined && order.totalPaise < p.minTotalPaise) return false;
   if (p.maxTotalPaise !== undefined && order.totalPaise > p.maxTotalPaise) return false;
   if (p.pincode && !order.shippingAddress.pincode.startsWith(p.pincode)) return false;
+  if (p.slaBreached !== undefined && !!order.slaBreached !== p.slaBreached) return false;
+  if (p.slaAtRisk) {
+    const left = order.shipBy ? new Date(order.shipBy).getTime() - Date.now() : -1;
+    if (!(left >= 0 && left <= 2 * 3600_000)) return false;
+  }
   if (p.search) {
     const q = p.search.toLowerCase();
     const hay = [order.orderNo, order.channelOrderId, order.customerName, order.customerPhone]
@@ -382,7 +394,11 @@ function sortOrders(orders: Order[], sort = '-order_date'): Order[] {
   const desc = sort.startsWith('-');
   const key = sort.replace(/^-/, '');
   const value = (o: Order): string | number =>
-    key === 'total_paise' ? o.totalPaise : key === 'ship_by' ? (o.shipBy ?? '') : o.orderDate;
+    key === 'total_paise'
+      ? o.totalPaise
+      : key === 'ship_by' || key === 'sla'
+        ? (o.shipBy ?? '9999')
+        : o.orderDate;
   return [...orders].sort((a, b) => {
     const x = value(a);
     const y = value(b);
@@ -472,9 +488,24 @@ export function sampleBulkAction(
   ids: string[],
   reasonCode?: string,
   note?: string,
+  extra: Record<string, unknown> = {},
 ): BulkResult {
   const results = ids.map((id) => {
     try {
+      if (action === 'assign_courier') {
+        const order = sampleStore().find((o) => o.id === id);
+        if (!order || !['allocated', 'packed'].includes(order.status))
+          throw new Error('Only allocated or packed orders can get a courier');
+        return { id, ok: true, status: order.status };
+      }
+      if (action === 'allocate_to_location' || action === 'allocate') {
+        const locationId =
+          (extra.locationId as string | undefined) ??
+          sampleStore().find((o) => o.id === id)?.shipFromLocationId ??
+          SAMPLE_LOCATIONS[0].id;
+        const updated = sampleSetAllocation(id, locationId);
+        return { id, ok: true, status: updated.status };
+      }
       const updated = sampleOrderAction(id, action, reasonCode, note);
       return { id, ok: true, status: updated.status };
     } catch (error) {
@@ -685,4 +716,12 @@ export function sampleStats(): OrderStats {
     ordersToday: orders.filter((o) => o.orderDate.slice(0, 10) === today).length,
     daily,
   };
+}
+
+/** Phase 5 allocate / deallocate on a sample order: status move plus the ship-from location. */
+export function sampleSetAllocation(id: string, locationId: string | null): OrderDetail {
+  const updated = sampleOrderAction(id, locationId ? 'allocate' : 'deallocate');
+  const order = sampleStore().find((o) => o.id === id);
+  if (order && locationId) order.shipFromLocationId = locationId;
+  return { ...updated, shipFromLocationId: locationId ?? updated.shipFromLocationId };
 }

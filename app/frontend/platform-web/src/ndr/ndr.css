@@ -1,0 +1,51 @@
+/* NDR workbench and record (Phase 6). Uses the shared design tokens. */
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 20px;
+  margin: 12px 0 0;
+}
+.kv-grid dt {
+  color: var(--text-3);
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.kv-grid dd {
+  margin: 0;
+}
+button.rate-tile {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ndr-age-card {
+  margin-bottom: 16px;
+}
+.ndr-age-card .ndr-age-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: baseline;
+}
+.ndr-age-card .ndr-age-row b {
+  font-size: 20px;
+}
+.ndr-age-card .danger b {
+  color: var(--critical);
+}
+.ndr-age-card .card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.ndr-age-card .card-head h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.toolbar.ndr-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -1,4 +1,13 @@
 import { Route, Routes } from 'react-router-dom';
+import { AllocationSettingsPage } from '../allocation/AllocationSettingsPage';
+import { CourierPerformancePage } from '../allocation/CourierPerformancePage';
+import { RulesPage } from '../allocation/RulesPage';
+import { StockStubPage } from '../allocation/StockStubPage';
+import { SlaBreachesPage } from '../sla/SlaBreachesPage';
+import { SlaSettingsPage } from '../sla/SlaSettingsPage';
+import { NdrCasePage } from '../ndr/NdrCasePage';
+import { NdrSettingsPage } from '../ndr/NdrSettingsPage';
+import { NdrWorkbenchPage } from '../ndr/NdrWorkbenchPage';
 import { CourierAccountsPage } from '../couriers/CourierAccountsPage';
 import { PickupLocationsPage } from '../couriers/PickupLocationsPage';
 import { RateCalculatorPage } from '../couriers/RateCalculator';
@@ -33,6 +42,7 @@ const LIVE_PATHS = [
   'shipments',
   'shipments/manifests',
   'shipments/pickups',
+  'ndr',
 ];
 
 /** Routes under /orders. Static module paths rank above the order-id route. */
@@ -60,6 +70,15 @@ export function OrdersSection(): JSX.Element {
       <Route path="couriers/rate-cards/:cardId" element={<RateCardDetailPage />} />
       <Route path="couriers/rate-calculator" element={<RateCalculatorPage />} />
       <Route path="couriers/serviceability" element={<ServiceabilityPage />} />
+      <Route path="couriers/rules" element={<RulesPage />} />
+      <Route path="couriers/performance" element={<CourierPerformancePage />} />
+      <Route path="settings/allocation" element={<AllocationSettingsPage />} />
+      <Route path="settings/sla" element={<SlaSettingsPage />} />
+      <Route path="settings/ndr" element={<NdrSettingsPage />} />
+      <Route path="ndr" element={<NdrWorkbenchPage />} />
+      <Route path="ndr/:id" element={<NdrCasePage />} />
+      <Route path="sla" element={<SlaBreachesPage />} />
+      <Route path="stock-stub" element={<StockStubPage />} />
       {SCREENS.filter((screen) => !LIVE_PATHS.includes(screen.path)).map((screen) => (
         <Route
           key={screen.path}

@@ -172,6 +172,12 @@ export interface Order {
   paymentTermsDays?: number | null;
   promiseDate?: string | null;
   shipBy?: string | null;
+  /** Phase 5 SLA stamps: confirm deadline and the breach flag the SLA job keeps. */
+  processBy?: string | null;
+  slaBreached?: boolean;
+  /** Set on split parents; they are no longer actionable. */
+  isSplitParent?: boolean;
+  parentOrderId?: string | null;
   riskScore?: number | null;
   riskBand?: string | null;
   holdReasonCode?: string | null;
@@ -230,7 +236,14 @@ export interface Reasons {
   hold: Reason[];
 }
 
-export type BulkAction = 'confirm' | 'hold' | 'release' | 'cancel';
+export type BulkAction =
+  | 'confirm'
+  | 'hold'
+  | 'release'
+  | 'cancel'
+  | 'allocate'
+  | 'allocate_to_location'
+  | 'assign_courier';
 
 export interface BulkItemResult {
   id: string;

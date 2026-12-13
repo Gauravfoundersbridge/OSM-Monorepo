@@ -23,7 +23,7 @@ export interface ScreenConfig {
   bulkActions?: string[];
   primaryActions?: string[];
   /** Cards (kind 'cards') or setting groups (kind 'groups'): title + one line. */
-  items?: { title: string; detail: string }[];
+  items?: { title: string; detail: string; to?: string }[];
   emptyTitle: string;
   emptyDetail: string;
 }
@@ -474,53 +474,6 @@ export const SCREENS: ScreenConfig[] = [
       "Coverage comes from each courier's serviceability API or an uploaded file, refreshed weekly.",
   },
   {
-    path: 'couriers/rules',
-    title: 'Allocation rules',
-    description: 'Ordered rules that choose the courier; the first match decides.',
-    spec: '§8.7',
-    phase: 5,
-    kind: 'table',
-    tabs: ['Active', 'Inactive'],
-    columns: [
-      'Priority',
-      'Rule name',
-      'Conditions',
-      'Outcome',
-      'Version',
-      'Orders matched (30 days)',
-      'Status',
-    ],
-    filters: ['Status'],
-    bulkActions: ['Activate', 'Deactivate'],
-    primaryActions: ['New rule', 'Simulate'],
-    emptyTitle: 'No allocation rules yet',
-    emptyDetail:
-      'Without rules, the default balanced strategy weighs cost, speed and lane performance.',
-  },
-  {
-    path: 'couriers/performance',
-    title: 'Courier performance',
-    description: 'Delivered %, TAT, RTO % and NDR % per courier and lane.',
-    spec: '§3, §15',
-    phase: 8,
-    kind: 'table',
-    tabs: ['By courier', 'By lane', 'By mode'],
-    columns: [
-      'Courier',
-      'Shipments',
-      'Delivered %',
-      'Avg TAT (days)',
-      'RTO %',
-      'NDR %',
-      'NDR to delivery',
-      'Pickup adherence',
-      'Weight disputes',
-    ],
-    filters: ['Date range', 'Courier', 'Mode', 'Zone'],
-    emptyTitle: 'No performance data yet',
-    emptyDetail: 'Scores build up from your own delivered shipments over the last 90 days.',
-  },
-  {
     path: 'settings',
     title: 'Order settings',
     description: 'How orders are confirmed, held, allocated, invoiced and returned.',
@@ -537,11 +490,13 @@ export const SCREENS: ScreenConfig[] = [
         title: 'Allocation',
         detail:
           'Auto-allocate on confirm, courier at allocation or at pack, split or hold on partial stock',
+        to: '/orders/settings/allocation',
       },
       { title: 'Cancellation', detail: 'Self-cancel window, reasons, auto-cancel unconfirmed COD' },
       {
         title: 'SLA',
         detail: 'Processing SLA by channel, pickup cut-offs, delivery promise, NDR response SLA',
+        to: '/orders/settings/sla',
       },
       {
         title: 'Invoicing',

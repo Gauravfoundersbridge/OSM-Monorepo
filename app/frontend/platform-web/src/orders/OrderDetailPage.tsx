@@ -1,6 +1,15 @@
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { AllocationLogTab } from '../allocation/AllocationLogTab';
+import { AllocationPanel } from '../allocation/AllocationPanel';
+import {
+  AssignCourierDialog,
+  DeallocateDialog,
+  SplitDialog,
+} from '../allocation/OrderAllocationDialogs';
+import { SplitResult } from '../allocation/types';
 import { ErrorList } from '../components/ErrorList';
+import { SlaStrip } from '../sla/SlaStrip';
 import { CourierOptionsCard } from '../couriers/CourierOptionsCard';
 import { OrderShipments } from '../shipments/OrderShipments';
 import { StatusBadge } from '../components/StatusBadge';
@@ -26,6 +35,7 @@ import {
   sampleNotes,
   sampleOrder,
   sampleOrderAction,
+  sampleSetAllocation,
   sampleTimeline,
   sampleUpdateOrder,
 } from './sampleOrders';
@@ -47,6 +57,7 @@ const TABS = [
   'Overview',
   'Customer',
   'Payments',
+  'Allocation',
   'Shipments',
   'Invoices',
   'Returns',
@@ -61,7 +72,6 @@ const USER_ACTIONS = ['confirm', 'hold', 'release', 'cancel', 'complete'];
 
 /** §5.2 action bar entries whose backend arrives in a later phase. */
 const LATER_ACTIONS: [string, number][] = [
-  ['Allocate', 5],
   ['Create return', 7],
   ['Issue refund', 7],
   ['Duplicate', 10],
@@ -79,6 +89,14 @@ const EDITABLE_UNTIL_SHIPPED: OrderStatus[] = [
 const LINES_EDITABLE: OrderStatus[] = ['received', 'pending_confirmation', 'confirmed', 'on_hold'];
 
 type Editing = 'header' | 'lines' | 'address' | null;
+type AllocDialog = 'allocate' | 'deallocate' | 'assign' | 'split' | null;
+
+/** Units still open across lines (split needs at least two). */
+const openUnits = (order: OrderDetail) =>
+  (order.lines ?? []).reduce(
+    (a, l) => a + Math.max(0, l.qtyOrdered - l.qtyCancelled - l.qtyShipped),
+    0,
+  );
 
 export function OrderDetailPage(): JSX.Element {
   const { id = '' } = useParams();
@@ -95,6 +113,9 @@ export function OrderDetailPage(): JSX.Element {
   const [editing, setEditing] = useState<Editing>(null);
   const [locations, setLocations] = useState<Location[]>([]);
   const [notes, setNotes] = useState<OrderNote[] | null>(null);
+  const [allocDialog, setAllocDialog] = useState<AllocDialog>(null);
+  const [allocNotice, setAllocNotice] = useState<string | null>(null);
+  const [splitResult, setSplitResult] = useState<SplitResult | null>(null);
   const reasons = useReasons();
   const sample = isSampleId(id);
 
@@ -173,6 +194,23 @@ export function OrderDetailPage(): JSX.Element {
   const locationName = (lid: string | null | undefined) =>
     lid ? (locations.find((l) => l.id === lid)?.name ?? 'Unknown location') : 'Default location';
 
+  /** After an allocation change: refresh the order (status, ship-from, SLA) and the log. */
+  function afterAllocation(message: string, sampleLocationId?: string | null) {
+    setAllocDialog(null);
+    setAllocNotice(message);
+    if (sample && sampleLocationId !== undefined) {
+      try {
+        const updated = sampleSetAllocation(id, sampleLocationId);
+        setOrder((current) => ({ ...updated, lines: updated.lines ?? current?.lines }));
+      } catch (error) {
+        setErrors([(error as Error).message]);
+      }
+      setReloadKey((k) => k + 1);
+      return;
+    }
+    reload();
+  }
+
   const pinned = notes?.find((n) => n.pinned);
   const actions = order ? buildActions(order) : [];
   const editable = order ? EDITABLE_UNTIL_SHIPPED.includes(order.status) : false;
@@ -202,6 +240,30 @@ export function OrderDetailPage(): JSX.Element {
         <SampleBanner>This is a made-up order. Changes stay in this browser tab.</SampleBanner>
       )}
       {errors.length > 0 && <ErrorList errors={errors} />}
+      {allocNotice && (
+        <div className="notice" role="status">
+          {allocNotice}{' '}
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setParams({ tab: 'Allocation' }, { replace: true })}
+          >
+            View decision log
+          </button>
+        </div>
+      )}
+      {splitResult && (
+        <div className="notice" role="status">
+          Split into{' '}
+          {splitResult.children.map((c, i) => (
+            <span key={`${c.id}-${i}`}>
+              {i > 0 && ', '}
+              <Link to={`/orders/${c.id}`}>{c.orderNo}</Link>
+            </span>
+          ))}
+          . This order is kept for the record and can no longer be allocated or shipped.
+        </div>
+      )}
       {!order && errors.length === 0 && <p className="muted">Loading…</p>}
       {order && (
         <>
@@ -267,6 +329,12 @@ export function OrderDetailPage(): JSX.Element {
                 </span>
               ))}
             </div>
+            <SlaStrip order={order} />
+            {order.isSplitParent && (
+              <p className="muted">
+                This order was split into child orders. It is kept for the record only.
+              </p>
+            )}
             {order.status === 'cancelled' && (
               <p className="muted">
                 Cancelled
@@ -340,6 +408,39 @@ export function OrderDetailPage(): JSX.Element {
               >
                 Shipments
               </button>
+              <button
+                type="button"
+                className={order.status === 'confirmed' ? 'primary' : undefined}
+                disabled={order.status !== 'confirmed' || order.isSplitParent || busy}
+                title={
+                  order.status === 'confirmed'
+                    ? 'Choose the ship-from location and courier'
+                    : 'Only confirmed orders can be allocated'
+                }
+                onClick={() => setAllocDialog('allocate')}
+              >
+                Allocate
+              </button>
+              {order.status === 'allocated' && (
+                <button type="button" onClick={() => setAllocDialog('deallocate')}>
+                  Deallocate
+                </button>
+              )}
+              {['allocated', 'packed'].includes(order.status) && (
+                <button type="button" onClick={() => setAllocDialog('assign')}>
+                  Assign courier
+                </button>
+              )}
+              {['confirmed', 'on_hold'].includes(order.status) && !order.isSplitParent && (
+                <button
+                  type="button"
+                  disabled={openUnits(order) < 2}
+                  title={openUnits(order) < 2 ? 'A single unit cannot be split' : undefined}
+                  onClick={() => setAllocDialog('split')}
+                >
+                  Split
+                </button>
+              )}
               {LATER_ACTIONS.map(([label, phase]) => (
                 <button key={label} type="button" disabled title={`Available in Phase ${phase}`}>
                   {label}
@@ -409,6 +510,7 @@ export function OrderDetailPage(): JSX.Element {
               />
             )}
             {tab === 'Payments' && <PaymentsTab order={order} />}
+            {tab === 'Allocation' && <AllocationLogTab orderId={order.id} reloadKey={reloadKey} />}
             {tab === 'Shipments' && <OrderShipments order={order} />}
             {tab === 'Invoices' && (
               <PhaseEmpty phase={9} title="No invoices yet">
@@ -437,6 +539,44 @@ export function OrderDetailPage(): JSX.Element {
             )}
           </section>
         </>
+      )}
+
+      {allocDialog === 'allocate' && order && (
+        <AllocationPanel
+          order={order}
+          onClose={() => setAllocDialog(null)}
+          onAllocated={(record) =>
+            afterAllocation(
+              `Allocated to ${record.locationName}${record.courierName ? ` · ${record.courierName}` : ''}${record.isOverride ? ' (override logged)' : ''}.`,
+              record.locationId,
+            )
+          }
+        />
+      )}
+      {allocDialog === 'deallocate' && order && (
+        <DeallocateDialog
+          order={order}
+          onClose={() => setAllocDialog(null)}
+          onDone={() => afterAllocation('Deallocated. Reserved stock was released.', null)}
+        />
+      )}
+      {allocDialog === 'assign' && order && (
+        <AssignCourierDialog
+          order={order}
+          onClose={() => setAllocDialog(null)}
+          onDone={() => afterAllocation('Courier assigned.')}
+        />
+      )}
+      {allocDialog === 'split' && order && (
+        <SplitDialog
+          order={order}
+          onClose={() => setAllocDialog(null)}
+          onDone={(result) => {
+            setAllocDialog(null);
+            setSplitResult(result);
+            if (!sample) reload();
+          }}
+        />
       )}
 
       {dialog && order && reasons && (

@@ -40,6 +40,10 @@ export interface ListOrdersParams {
   minTotalPaise?: number;
   maxTotalPaise?: number;
   pincode?: string;
+  slaBreached?: boolean;
+  /** Due within 2 h (addendum A12). */
+  slaAtRisk?: boolean;
+  splitParents?: boolean;
   search?: string;
   sort?: string;
   cursor?: string;
@@ -128,14 +132,21 @@ export async function cancelOrder(
   return runOrderAction(id, 'cancel', { reasonCode, note });
 }
 
+/** `extra` carries action parameters, e.g. `{ locationId }` or `{ courierAccountId, mode }`. */
 export async function bulkOrderAction(
   action: BulkAction,
   ids: string[],
   reasonCode?: string,
   note?: string,
+  extra: Record<string, unknown> = {},
 ): Promise<BulkResult> {
-  return (await apiClient.post<BulkResult>(`/v1/orders/bulk/${action}`, { ids, reasonCode, note }))
-    .data;
+  return (
+    await apiClient.post<BulkResult>(
+      `/v1/orders/bulk/${action}`,
+      { ids, reasonCode, note, ...extra },
+      { timeout: 60000 },
+    )
+  ).data;
 }
 
 export async function getReasons(): Promise<Reasons> {

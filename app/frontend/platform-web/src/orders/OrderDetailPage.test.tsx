@@ -151,6 +151,7 @@ describe('OrderDetailPage', () => {
       'Overview',
       'Customer',
       'Payments',
+      'Allocation',
       'Shipments',
       'Invoices',
       'Returns',
@@ -172,10 +173,8 @@ describe('OrderDetailPage', () => {
     expect(release).toBeDisabled();
     expect(release).toHaveAttribute('title', 'Only held orders can be released');
     expect(within(bar).getByRole('button', { name: 'Confirm' })).toBeEnabled();
-    // Allocation is a later phase even when the machine allows it.
-    const allocate = within(bar).getByRole('button', { name: 'Allocate' });
-    expect(allocate).toBeDisabled();
-    expect(allocate).toHaveAttribute('title', 'Available in Phase 5');
+    // Phase 5: Allocate opens the allocation panel when the machine allows it.
+    expect(within(bar).getByRole('button', { name: 'Allocate' })).toBeInTheDocument();
   });
 
   it('cancels with a reason', async () => {
