@@ -142,3 +142,10 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
 - `warehouse-management-service` `src/inbound/`: expected receipts (manual, CSV, Books stub, close short, overdue), GRN lifecycle with excess approval and batch/expiry rules, QC with photos and batch hold, rule-based put-away with overrides and splits; photo upload/download; P5 seed.
 - Tests: unit 74, Postgres integration 25 (scenario 2 green). Not committed.
 - Next: P5-FE-01 inbound screens + dashboard inbound KPIs. Open: Books consumer for `wms.grn.posted` (step 3), four P5 design decisions listed in `nisha-progress.md` session 5.
+
+### 2026-12-13 — Nisha: WMS P5 inbound screens (P5-FE-01)
+
+- Backend P5 pushed to `nisha-feat` (`b44aff4`, `ccb3535`).
+- `platform-web /warehouse/inbound`: expected receipts (form, CSV import), GRN list and record (scan, edit, excess approval, post, labels), QC queue with photo upload, put-away tasks (split, override); Setup → put-away rules; dashboard inbound KPIs and ageing alert; P5 thresholds.
+- Backend: dashboard inbound block, profile fields for the P5 thresholds, late arrivals stop being overdue, seed resets document sequences.
+- Tests: web 102, backend unit 74, integration 25. P5 ticked in task.md. Screens not committed yet.

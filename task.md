@@ -929,8 +929,8 @@ Tests
 - [x] P5-BE-06 Put-away completion → `available`; `wms.putaway.completed`; ageing alert
 - [x] P5-BE-07 Damage / QC photos through `FileStore`; put-away labels (PDF / ZPL) _(2026-12-13: ZPL + printable HTML, no PDF library without approval)_
 - [ ] P5-INT-01 Books stub: `books.purchase_order.approved` → expectation; consumes `wms.grn.posted` _(open: idempotent intake via `POST /wms/integrations/books/purchase-order-approved` done; `wms.grn.posted` / `debit_note_requested` are published but have no consumer until Books exists — step 3)_
-- [ ] P5-FE-01 Expected receipts, GRN list, GRN record, QC queue, put-away tasks (`/warehouse/inbound/...`)
-- [ ] P5-QA-01 Scenario 2 end-to-end through the API _(open: scenario 2 passes through the services in `test/inbound.e2e-spec.ts` + HTTP smoke; screen-level run waits for P5-FE-01)_
+- [x] P5-FE-01 Expected receipts, GRN list, GRN record, QC queue, put-away tasks (`/warehouse/inbound/...`) _(2026-12-13: plus put-away rules in Setup, inbound dashboard KPIs + ageing alert, P5 thresholds)_
+- [x] P5-QA-01 Scenario 2 end-to-end through the API _(2026-12-13: `test/inbound.e2e-spec.ts` on Postgres + HTTP smoke on :3104; screens covered by `inbound.test.tsx` and checked against the seeded API)_
 
 ### P6 — Stations, devices and the floor app
 

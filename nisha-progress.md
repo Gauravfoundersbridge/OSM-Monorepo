@@ -17,8 +17,8 @@
 
 | Item                              | Value                                                                                                                                                                                                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase                     | **P5 backend done (2026-12-13), not committed** → next **P5-FE-01 inbound screens**                                                                                                                                                                                       |
-| Next task                         | Review P5 backend; then P5-FE-01 (`/warehouse/inbound/...`: expected receipts, GRN list, GRN record, QC queue, put-away tasks) + dashboard inbound KPIs. Commit after review.                                                                                             |
+| Current phase                     | **P5 done (2026-12-13)**: backend committed `b44aff4`; screens not committed → next **P6** after review                                                                                                                                                                   |
+| Next task                         | Review the inbound screens on :3100 (API :3104) and the P5 decisions below; commit P5-FE-01 when approved; then P6 (task.md §17).                                                                                                                                         |
 | Run locally                       | Docker Desktop → Postgres + Redis · `npm run db:setup -w warehouse-management-service` (build → migrate → seed incl. P4 + P5 data) · API on :3004 · web on :3000. The :3004 process from the morning still runs the P4 build; this session ran the P5 build on **:3104**. |
 | Integration tests                 | `npm run test:e2e -w warehouse-management-service` (DBs `wms_it`, `wms_it_ops`, `wms_it_inbound`)                                                                                                                                                                         |
 | Read first                        | `task.md` §17 P5 · §7.6 · §8.3                                                                                                                                                                                                                                            |
@@ -39,6 +39,34 @@
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 6 — 2026-12-13 — P5-FE-01 inbound screens
+
+- **Pushed earlier today:** `b44aff4` (P5 backend) and `ccb3535` (docs) to `nisha-feat`.
+- **Web (`platform-web /warehouse/inbound`):**
+  - Expected receipts: tabs open / due today / overdue / next 7 days / closed; new receipt form; CSV import with "Check file" before "Import".
+  - Expected receipt record: Receive / Continue GRN, unloading slot, close short with a reason.
+  - GRN list: blind and excess flags; receive without a PO.
+  - GRN record: barcode scan (case multiplier), manual SKU entry, line edit (qty, batch, expiry, sample weight), excess banner with Manager approve / reject, problems list, complete count, post, cancel, HTML / ZPL labels, QC results, put-away tasks, trail.
+  - QC queue: checklist steps, rejected units, damage reason, photo upload (`POST /wms/files`), vendor return, batch hold.
+  - Put-away: my / unassigned / open / ageing / done; take, re-suggest, complete with split bins, override reason, supervisor overfill, client event id.
+  - Setup → Put-away rules (conditions → zone / bin / strategy).
+  - Thresholds: excess tolerance % and put-away ageing hours.
+  - Dashboard: inbound today (received / expected), receiving, QC queue, put-away open, ageing alert; P5 placeholder removed.
+- **Backend additions:**
+  - Dashboard `inbound` block.
+  - Profile entity/DTO expose `receiptExcessTolerancePct` and `putawayAgeingHours`.
+  - A GRN started against an overdue receipt sets it back to expected, and the hourly overdue job skips receipts with a GRN.
+  - The seed resets wms sequences, so document numbers start at 1001 on every reseed. This affects P4 numbers too.
+- **Tests:** web 102 (10 new + dashboard); backend unit 74, integration 25 (dashboard + late-arrival checks added). Typecheck / lint clean.
+- **Checked in the browser:** headless screenshots of every inbound screen against the reseeded API.
+- **Bugs found and fixed:**
+  - QC outcome values are `pass` / `fail` / `partial`.
+  - Invalid `<div>` inside `<p>`.
+  - Late-arriving receipts stayed "Overdue".
+- **Known, not mine:** 22 non-warehouse web files fail `prettier --check` locally (CRLF checkout), like shared-types `index.ts`.
+- **Running:** my API on :3104 and web on :3100 (VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104); the :3004 / :3000 processes are untouched and still run older builds.
+- **Stopped at:** P5 complete and verified; P5-FE-01 work not committed.
 
 ### Session 5 — 2026-12-13 — P5 backend (inbound)
 
