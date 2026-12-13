@@ -35,9 +35,9 @@ export function HealthPage(): JSX.Element {
     };
   }, []);
   return (
-    <main>
+    <main className="cos-page">
       <h1>Backend health</h1>
-      <ul>
+      <ul className="cos-card cos-list">
         {services.map((service) => (
           <li key={service.name}>
             {service.name}: {results[service.name] ?? 'checking'}

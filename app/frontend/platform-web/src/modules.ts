@@ -38,3 +38,48 @@ export const platformModules: PlatformModule[] = [
     service: 'analytics-service',
   },
 ];
+
+export type ModuleStatus = 'live' | 'build' | 'planned';
+
+/** How each module appears in the shell and on Home. `status` is build progress, not health. */
+export const MODULE_UI: Record<
+  string,
+  { short: string; icon: string; status: ModuleStatus; blurb: string }
+> = {
+  '/orders': {
+    short: 'Orders',
+    icon: '🛒',
+    status: 'build',
+    blurb: 'Create and track orders, shipments, NDR and returns across channels.',
+  },
+  '/warehouse': {
+    short: 'Warehouse',
+    icon: '🏬',
+    status: 'live',
+    blurb: 'Products, inbound, bin-level inventory, adjustments, users and go-live uploads.',
+  },
+  '/accounting': {
+    short: 'Accounting',
+    icon: '📒',
+    status: 'planned',
+    blurb: 'Invoices, bills, GST and books, linked to orders and stock.',
+  },
+  '/reconciliation': {
+    short: 'Reconciliation',
+    icon: '⚖',
+    status: 'planned',
+    blurb: 'Match marketplace settlements, courier remittances and bank credits.',
+  },
+  '/analytics': {
+    short: 'Analytics',
+    icon: '📈',
+    status: 'planned',
+    blurb: 'Cross-module reporting and intelligence.',
+  },
+};
+
+export const STATUS_LABEL: Record<ModuleStatus, string> = {
+  live: 'Live',
+  build: 'In build',
+  planned: 'Planned',
+};
