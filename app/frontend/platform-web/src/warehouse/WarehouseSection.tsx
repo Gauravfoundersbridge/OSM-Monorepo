@@ -3,6 +3,12 @@ import { WarehouseLayout } from './layout/WarehouseLayout';
 import { SkuDetailPage } from './pages/catalogue/SkuDetailPage';
 import { SkusPage } from './pages/catalogue/SkusPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ExpectationDetailPage } from './pages/inbound/ExpectationDetailPage';
+import { ExpectationsPage } from './pages/inbound/ExpectationsPage';
+import { GrnDetailPage } from './pages/inbound/GrnDetailPage';
+import { GrnsPage } from './pages/inbound/GrnsPage';
+import { PutawayPage } from './pages/inbound/PutawayPage';
+import { QcQueuePage } from './pages/inbound/QcQueuePage';
 import { AdjustmentDetailPage } from './pages/inventory/AdjustmentDetailPage';
 import { AdjustmentNewPage } from './pages/inventory/AdjustmentNewPage';
 import { AdjustmentsPage } from './pages/inventory/AdjustmentsPage';
@@ -21,6 +27,7 @@ import { BinDetailPage } from './pages/setup/BinDetailPage';
 import { BinImportPage } from './pages/setup/BinImportPage';
 import { BinsPage } from './pages/setup/BinsPage';
 import { BinTypesPage } from './pages/setup/BinTypesPage';
+import { PutawayRulesPage } from './pages/setup/PutawayRulesPage';
 import { ReasonsPage } from './pages/setup/ReasonsPage';
 import { SetupHomePage } from './pages/setup/SetupHomePage';
 import { ThresholdsPage } from './pages/setup/ThresholdsPage';
@@ -32,9 +39,9 @@ import { WAREHOUSE_SECTIONS } from './sections';
 import './warehouse.css';
 
 /** Sections with real screens; the rest show their planned-phase placeholder. */
-const BUILT = new Set(['dashboard', 'setup', 'catalogue', 'inventory']);
+const BUILT = new Set(['dashboard', 'setup', 'catalogue', 'inventory', 'inbound']);
 
-/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06, P4-FE-01..05). */
+/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06, P4-FE-01..05, P5-FE-01). */
 export function WarehouseSectionRoutes(): JSX.Element {
   return (
     <Routes>
@@ -57,6 +64,7 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="bin-types" element={<BinTypesPage />} />
           <Route path="reasons" element={<ReasonsPage />} />
           <Route path="thresholds" element={<ThresholdsPage />} />
+          <Route path="putaway-rules" element={<PutawayRulesPage />} />
           <Route path="*" element={<Navigate to="/warehouse/setup" replace />} />
         </Route>
 
@@ -65,6 +73,17 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="skus" element={<SkusPage />} />
           <Route path="skus/:id" element={<SkuDetailPage />} />
           <Route path="*" element={<Navigate to="/warehouse/catalogue/skus" replace />} />
+        </Route>
+
+        <Route path="inbound">
+          <Route index element={<Navigate to="expected" replace />} />
+          <Route path="expected" element={<ExpectationsPage />} />
+          <Route path="expected/:id" element={<ExpectationDetailPage />} />
+          <Route path="grns" element={<GrnsPage />} />
+          <Route path="grns/:id" element={<GrnDetailPage />} />
+          <Route path="qc" element={<QcQueuePage />} />
+          <Route path="putaway" element={<PutawayPage />} />
+          <Route path="*" element={<Navigate to="/warehouse/inbound/expected" replace />} />
         </Route>
 
         <Route path="inventory">

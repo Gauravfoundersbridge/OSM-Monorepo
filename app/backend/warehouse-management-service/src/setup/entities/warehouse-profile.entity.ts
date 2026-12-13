@@ -40,6 +40,17 @@ export class WarehouseProfile {
   @Column({ name: 'reservation_expiry_hours', type: 'int', default: 24 })
   reservationExpiryHours!: number;
   @Column({ name: 'strict_fefo', type: 'boolean', default: false }) strictFefo!: boolean;
+  /** P5: receipts above expected by more than this need Manager approval (task.md §7.6). */
+  @Column({
+    name: 'receipt_excess_tolerance_pct',
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    default: 5,
+  })
+  receiptExcessTolerancePct!: string;
+  /** P5: put-away tasks open longer than this raise the dashboard alert. */
+  @Column({ name: 'putaway_ageing_hours', type: 'int', default: 24 }) putawayAgeingHours!: number;
   @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) settings!: Record<string, unknown>;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @Column({ name: 'created_by', type: 'uuid', nullable: true }) createdBy!: string | null;

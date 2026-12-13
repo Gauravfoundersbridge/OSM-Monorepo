@@ -296,6 +296,12 @@ export class GrnsService {
       );
       let lines = 0;
       if (expectation && !closed) {
+        // The goods are here: a late receipt stops being overdue once receiving starts.
+        await m.query(
+          `UPDATE wms.inbound_expectations SET status = 'expected', updated_at = now()
+            WHERE id = $1 AND status = 'overdue'`,
+          [expectation.id],
+        );
         // Prefill the still-open quantity of each expected line; counting starts at 0.
         const classes = await checklistClasses(m, ctx.organisationId);
         const open: {

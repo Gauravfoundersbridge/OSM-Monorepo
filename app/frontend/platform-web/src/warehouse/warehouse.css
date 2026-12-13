@@ -902,3 +902,57 @@
   gap: 4px;
   margin-bottom: 8px;
 }
+
+/* ---------------------------------------------------------------- P5: inbound */
+.wms-banner {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #c9d7ee;
+  border-left: 4px solid #3b6fd8;
+  border-radius: 6px;
+  background: #f3f7fe;
+}
+
+.wms-banner.warn {
+  border-color: #f0d9a8;
+  border-left-color: #d98e04;
+  background: #fff8e8;
+}
+
+.wms-banner .wms-row-actions {
+  margin-left: 8px;
+}
+
+.wms-over {
+  color: #a35c00;
+  font-size: 12px;
+}
+
+.wms-short {
+  color: #b42318;
+  font-size: 12px;
+}
+
+.wms-problems {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: #b42318;
+}
+
+.wms-scan {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(100px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.wms-fieldset {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #e3e6ec;
+  border-radius: 6px;
+}
+
+.wms-block {
+  display: block;
+}

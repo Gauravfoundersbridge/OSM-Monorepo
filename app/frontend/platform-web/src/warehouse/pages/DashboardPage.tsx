@@ -28,11 +28,10 @@ const inr = new Intl.NumberFormat('en-IN', {
 
 /**
  * Warehouse dashboard (task.md §10 / spec §13). Stock, bin and expiry KPIs are live
- * aggregates from GET /wms/dashboard/summary (P3). KPIs whose data arrives in a later phase
+ * aggregates from GET /wms/dashboard/summary (P3), inbound from P5. KPIs whose data arrives in a later phase
  * show that phase instead of a fake number.
  */
 const LATER_KPIS: { label: string; from: string }[] = [
-  { label: 'Inbound expected vs received today', from: 'P5' },
   { label: 'Outbound by stage vs cut-off', from: 'P7' },
   { label: 'Short picks', from: 'P7' },
   { label: 'Count variances pending', from: 'P9' },
@@ -177,6 +176,53 @@ function LiveKpis(): JSX.Element {
               />
             )}
           </div>
+          {d.inbound && (
+            <div className="wms-grid">
+              <KpiCard
+                label="Inbound today"
+                value={
+                  <Link to="/warehouse/inbound/expected?view=today">
+                    {fmt.format(d.inbound.receivedTodayQty)} /{' '}
+                    {fmt.format(d.inbound.expectedTodayQty)}
+                  </Link>
+                }
+                hint={`Units received vs expected · ${d.inbound.expectedToday} receipts due · ${d.inbound.overdue} overdue`}
+              />
+              <KpiCard
+                label="Receiving in progress"
+                value={<Link to="/warehouse/inbound/grns?view=open">{d.inbound.openGrns}</Link>}
+                hint={
+                  d.inbound.excessPending
+                    ? `${d.inbound.excessPending} waiting for excess approval`
+                    : 'GRNs being counted'
+                }
+              />
+              <KpiCard
+                label="QC queue"
+                value={<Link to="/warehouse/inbound/qc">{d.inbound.qcPending}</Link>}
+                hint="Lines in QC hold, not sellable"
+              />
+              <KpiCard
+                label="Put-away open"
+                value={
+                  <Link to="/warehouse/inbound/putaway?view=open">{d.inbound.putawayOpen}</Link>
+                }
+                hint={
+                  d.inbound.putawayAgeing.tasks
+                    ? `⚠ ${d.inbound.putawayAgeing.tasks} ageing (${fmt.format(d.inbound.putawayAgeing.units)} units)`
+                    : 'Nothing ageing'
+                }
+              />
+            </div>
+          )}
+          {d.inbound && d.inbound.putawayAgeing.tasks > 0 && (
+            <div className="wms-banner warn" role="alert">
+              {d.inbound.putawayAgeing.tasks} put-away tasks (
+              {fmt.format(d.inbound.putawayAgeing.units)} units) have been waiting longer than the
+              warehouse limit. Received stock is not sellable until it is put away.{' '}
+              <Link to="/warehouse/inbound/putaway?view=ageing">See ageing tasks</Link>
+            </div>
+          )}
           {d.operations && (
             <div className="wms-grid">
               <KpiCard

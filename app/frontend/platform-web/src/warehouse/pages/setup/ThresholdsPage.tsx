@@ -56,6 +56,8 @@ function ThresholdsForm({ locationId }: { locationId: string }): JSX.Element {
       countVariancePct: String(data.countVariancePct),
       reservationExpiryHours: String(data.reservationExpiryHours),
       strictFefo: data.strictFefo,
+      receiptExcessTolerancePct: String(data.receiptExcessTolerancePct ?? '5'),
+      putawayAgeingHours: String(data.putawayAgeingHours ?? 24),
     });
   }, [data]);
 
@@ -87,6 +89,8 @@ function ThresholdsForm({ locationId }: { locationId: string }): JSX.Element {
         countVariancePct: form.countVariancePct,
         reservationExpiryHours: Number(form.reservationExpiryHours),
         strictFefo: form.strictFefo,
+        receiptExcessTolerancePct: form.receiptExcessTolerancePct,
+        putawayAgeingHours: Number(form.putawayAgeingHours),
       },
     });
     if ('error' in result) {
@@ -112,6 +116,18 @@ function ThresholdsForm({ locationId }: { locationId: string }): JSX.Element {
           hint="Units; larger receipts must be scanned unit by unit or by case."
           inputMode="numeric"
           {...text('manualQtyThreshold')}
+        />
+        <TextInput
+          label="Excess tolerance (%)"
+          hint="Receiving more than this above the PO needs Manager approval."
+          inputMode="decimal"
+          {...text('receiptExcessTolerancePct')}
+        />
+        <TextInput
+          label="Put-away ageing alert (hours)"
+          hint="Received stock not put away within this time shows on the dashboard."
+          inputMode="numeric"
+          {...text('putawayAgeingHours')}
         />
       </div>
       <h2>Packing</h2>

@@ -464,6 +464,41 @@ export class InventoryQueryService {
               (SELECT count(*)::int FROM wms.batches WHERE organisation_id = $1 AND status IN ('blocked', 'recalled')) AS "blockedBatches"`,
       p,
     );
+    // P5: inbound vs received today and the put-away ageing alert (task.md §10, §7.6).
+    const [inbound] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.inbound_expectations e WHERE e.organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR e.location_id = ANY($2)) AND e.expected_on = current_date
+                 AND e.status <> 'cancelled') AS "expectedToday",
+              (SELECT coalesce(sum(el.expected_qty), 0)::float FROM wms.inbound_expectation_lines el
+                 JOIN wms.inbound_expectations e ON e.id = el.expectation_id WHERE e.organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR e.location_id = ANY($2)) AND e.expected_on = current_date
+                 AND e.status <> 'cancelled') AS "expectedTodayQty",
+              (SELECT coalesce(sum(gl.received_qty), 0)::float FROM wms.grn_lines gl JOIN wms.grns g ON g.id = gl.grn_id
+                 WHERE g.organisation_id = $1 AND ($2::uuid[] IS NULL OR g.location_id = ANY($2))
+                 AND g.status <> 'cancelled' AND g.started_at >= current_date) AS "receivedTodayQty",
+              (SELECT count(*)::int FROM wms.inbound_expectations e WHERE e.organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR e.location_id = ANY($2)) AND e.status = 'overdue') AS overdue,
+              (SELECT count(*)::int FROM wms.grns g WHERE g.organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR g.location_id = ANY($2)) AND g.status IN ('open', 'counting')) AS "openGrns",
+              (SELECT count(*)::int FROM wms.grns g WHERE g.organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR g.location_id = ANY($2)) AND g.excess_status = 'pending') AS "excessPending",
+              (SELECT count(*)::int FROM wms.grn_lines gl JOIN wms.grns g ON g.id = gl.grn_id
+                 WHERE g.organisation_id = $1 AND ($2::uuid[] IS NULL OR g.location_id = ANY($2))
+                 AND gl.qc_required AND gl.qc_status = 'pending' AND gl.received_qty > 0
+                 AND g.status NOT IN ('open', 'counting', 'cancelled')) AS "qcPending",
+              (SELECT count(*)::int FROM wms.putaway_tasks t WHERE t.organisation_id = $1
+                 AND ($2::uuid[] IS NULL OR t.location_id = ANY($2))
+                 AND t.status IN ('open', 'in_progress', 'exception')) AS "putawayOpen"`,
+      p,
+    );
+    const [ageing] = await this.dataSource.query(
+      `SELECT count(*)::int AS tasks, coalesce(sum(t.qty - t.qty_done), 0)::float AS units, min(t.created_at) AS oldest
+         FROM wms.putaway_tasks t JOIN wms.warehouse_profiles wp ON wp.location_id = t.location_id
+        WHERE t.organisation_id = $1 AND ($2::uuid[] IS NULL OR t.location_id = ANY($2))
+          AND t.status IN ('open', 'in_progress', 'exception')
+          AND t.created_at < now() - make_interval(hours => wp.putaway_ageing_hours)`,
+      p,
+    );
     return {
       stock,
       bins,
@@ -473,6 +508,7 @@ export class InventoryQueryService {
       movements,
       negativeRisk: lowStock,
       operations,
+      inbound: { ...inbound, putawayAgeing: ageing },
     };
   }
 }

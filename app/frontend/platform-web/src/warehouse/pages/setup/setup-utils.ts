@@ -1,3 +1,5 @@
+import type { PutawayConditions } from '../../api/types';
+import { humanise } from '../../components';
 /** Constants and validators shared by the setup screens (kept out of .tsx for fast refresh). */
 export const LOCATION_KINDS = ['warehouse', 'owned_not_controlled', 'in_transit'] as const;
 export const ZONE_KINDS = [
@@ -170,6 +172,8 @@ export interface ThresholdForm {
   countVariancePct: string;
   reservationExpiryHours: string;
   strictFefo: boolean;
+  receiptExcessTolerancePct: string;
+  putawayAgeingHours: string;
 }
 
 /** "1500.50" rupees → "150050" paise; money never goes through floating point. */
@@ -209,8 +213,27 @@ export function validateThresholds(f: ThresholdForm): Record<string, string> {
   )
     errors.adjustmentOwnerApprovalRupees =
       'Owner approval limit must be at least the manager limit.';
+  pct('receiptExcessTolerancePct');
+  const ageing = Number(f.putawayAgeingHours);
+  if (!Number.isInteger(ageing) || ageing < 1 || ageing > 720)
+    errors.putawayAgeingHours = '1 to 720 hours.';
   const hours = Number(f.reservationExpiryHours);
   if (!Number.isInteger(hours) || hours < 1 || hours > 720)
     errors.reservationExpiryHours = '1 to 720 hours.';
   return errors;
+}
+
+/** Plain-language summary of a rule's conditions. */
+export function describeConditions(rule: { conditions: PutawayConditions | null }): string {
+  const c = rule.conditions ?? {};
+  const parts = [
+    c.itemClass && `item class ${humanise(c.itemClass)}`,
+    c.category && `category ${c.category}`,
+    c.batchTracked !== undefined && (c.batchTracked ? 'batch-tracked' : 'not batch-tracked'),
+    c.expiryWithinDays !== undefined && `expiring within ${c.expiryWithinDays} days`,
+    c.minQty !== undefined && `${c.minQty}+ units`,
+    c.skuId && 'one SKU',
+    c.vendorPartyId && 'one vendor',
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'Every receipt';
 }

@@ -35,8 +35,14 @@ const LINKS = [
   {
     to: 'thresholds',
     title: 'Thresholds',
-    text: 'QC policy, pack weight tolerance, approval limits, count variance, FEFO.',
+    text: 'QC policy, excess tolerance, pack weight tolerance, approval limits, count variance, FEFO.',
     spec: '§5.5',
+  },
+  {
+    to: 'putaway-rules',
+    title: 'Put-away rules',
+    text: 'Where received stock goes: by item class, category, expiry or size, to a zone or bin.',
+    spec: '§6.4',
   },
 ];
 

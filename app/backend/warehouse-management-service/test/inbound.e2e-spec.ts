@@ -21,6 +21,7 @@ import { ExpectationsService } from '../src/inbound/expectations.service';
 import { GrnsService } from '../src/inbound/grns.service';
 import { PutawayService } from '../src/inbound/putaway.service';
 import { QcService } from '../src/inbound/qc.service';
+import { InventoryQueryService } from '../src/inventory/inventory-query.service';
 import { LedgerService } from '../src/inventory/ledger/ledger.service';
 import { OutboxService } from '../src/outbox/outbox.service';
 import { BinTypesService } from '../src/setup/bin-types/bin-types';
@@ -89,6 +90,7 @@ suite('inbound: expectations, GRN, QC, put-away (PostgreSQL)', () => {
   let grns: GrnsService;
   let qc: QcService;
   let putaway: PutawayService;
+  let dashboard: InventoryQueryService;
   let close: () => Promise<void>;
   const sys = systemCtx(ORG);
   const sup = actor(USERS.sup, 'supervisor');
@@ -139,6 +141,7 @@ suite('inbound: expectations, GRN, QC, put-away (PostgreSQL)', () => {
         AuditService,
         OutboxService,
         LedgerService,
+        InventoryQueryService,
         ExpectationsService,
         GrnsService,
         QcService,
@@ -159,6 +162,7 @@ suite('inbound: expectations, GRN, QC, put-away (PostgreSQL)', () => {
     grns = app.get(GrnsService);
     qc = app.get(QcService);
     putaway = app.get(PutawayService);
+    dashboard = app.get(InventoryQueryService);
 
     await ds.query(
       `INSERT INTO wms.tenants (id, code, name) VALUES ($1, 'ITI', 'Inbound tenant')`,
@@ -332,6 +336,13 @@ suite('inbound: expectations, GRN, QC, put-away (PostgreSQL)', () => {
     await grns.decideExcess(mgr, grn.id, true);
     const booked = await grns.completeCount(sup, grn.id);
     expect(booked).toMatchObject({ status: 'qc_pending', qcLines: 1 });
+    const mid = (await dashboard.dashboard(sup, ids.loc)).inbound;
+    expect(mid).toMatchObject({
+      expectedToday: 1,
+      expectedTodayQty: 130,
+      receivedTodayQty: 132,
+      qcPending: 1,
+    });
 
     // Sample weigh filled the missing SKU weight and flagged it.
     const [weighed] = await ds.query(
@@ -479,6 +490,8 @@ suite('inbound: expectations, GRN, QC, put-away (PostgreSQL)', () => {
     );
     expect(summary.q).toBe(5);
     expect(await events('wms.putaway.completed')).toHaveLength(11);
+    const after = (await dashboard.dashboard(sup, ids.loc)).inbound;
+    expect(after).toMatchObject({ qcPending: 0, putawayOpen: 0, putawayAgeing: { tasks: 0 } });
     expect(await invariants()).toEqual([]);
   }, 120_000);
 
@@ -538,5 +551,10 @@ suite('inbound: expectations, GRN, QC, put-away (PostgreSQL)', () => {
       lines: [{ skuId: skuIds[6], expectedQty: 1 }],
     });
     expect((await expectations.get(sup, overdue.id)).status).toBe('overdue');
+    // The truck turns up late: receiving clears overdue, and the hourly job leaves it alone.
+    await grns.create(sup, { locationId: ids.loc, expectationId: overdue.id });
+    expect((await expectations.get(sup, overdue.id)).status).toBe('expected');
+    await expectations.markOverdue(ORG);
+    expect((await expectations.get(sup, overdue.id)).status).toBe('expected');
   }, 60_000);
 });

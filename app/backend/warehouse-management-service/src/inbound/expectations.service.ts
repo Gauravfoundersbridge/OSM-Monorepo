@@ -398,6 +398,9 @@ export class ExpectationsService implements OnModuleInit, OnModuleDestroy {
     const rows = await this.dataSource.query(
       `UPDATE wms.inbound_expectations SET status = 'overdue', updated_at = now()
         WHERE status = 'expected' AND expected_on < current_date AND ($1::uuid IS NULL OR organisation_id = $1)
+          -- Arrived late but being received: not overdue.
+          AND NOT EXISTS (SELECT 1 FROM wms.grns g WHERE g.expectation_id = inbound_expectations.id
+                            AND g.status <> 'cancelled')
         RETURNING id`,
       [organisationId ?? null],
     );

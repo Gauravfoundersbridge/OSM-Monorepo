@@ -94,6 +94,11 @@ async function wipe(dataSource: DataSource): Promise<void> {
       WHERE n.nspname = 'wms' AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
   );
   await dataSource.query(`TRUNCATE ${tables.map((x) => `wms."${x.t}"`).join(', ')} CASCADE`);
+  // Document numbers (GRN-…-1001, ADJ-…) start again, so every reseed gives the same demo data.
+  const sequences: { s: string }[] = await dataSource.query(
+    `SELECT sequencename AS s FROM pg_sequences WHERE schemaname = 'wms'`,
+  );
+  for (const { s } of sequences) await dataSource.query(`ALTER SEQUENCE wms."${s}" RESTART`);
 }
 
 seed().catch((error: unknown) => {
