@@ -113,142 +113,146 @@ export class PaymentsReceivedService {
 
   /** Records and posts a payment; allocations default to oldest due first. */
   create(organisationId: string, dto: CreatePaymentDto, actor: string): Promise<PaymentView> {
-    return this.run(organisationId, async (manager) => {
-      const entity = await manager.findOne(LegalEntity, {
-        where: { id: dto.entityId, organisationId },
-      });
-      if (!entity) throw new NotFoundException(`Legal entity ${dto.entityId} not found`);
-      const customer = await this.receivables.customer(
-        manager,
-        organisationId,
-        entity.id,
-        dto.customerId,
-      );
-      const problems: string[] = [];
-      if (!customer.isCustomer)
-        problems.push(`${customer.displayName} is not marked as a customer`);
-      const charges = dto.bankChargesPaise ?? 0;
-      const tds = dto.tdsPaise ?? 0;
-      if (charges > dto.amountPaise) problems.push('Bank charges are more than the amount');
-      if (dto.mode === 'cheque' && !dto.chequeNo) problems.push('Enter the cheque number');
-      const deposit = await this.receivables.moneyAccount(
-        manager,
-        organisationId,
-        entity.id,
-        dto.depositAccountId,
-      );
-      if (typeof deposit === 'string') problems.push(`Deposit to: ${deposit}`);
-      const open = await this.receivables.openInvoices(
-        manager,
-        organisationId,
-        entity.id,
-        customer.id,
-        dto.paymentDate,
-      );
-      const credit = dto.amountPaise + tds;
-      const allocations =
-        dto.allocations === undefined ? autoAllocate(open, credit) : dto.allocations;
-      problems.push(...checkAllocations(allocations, open, credit));
-      if (problems.length) throw new BusinessRulesException('payment.invalid', problems);
+    return this.run(organisationId, async (manager) =>
+      this.view(manager, await this.createIn(manager, organisationId, dto, actor)),
+    );
+  }
 
-      await this.numbering.seedDefaults(manager, organisationId, entity.id);
-      const paymentNo = await this.numbering.allocate(
-        manager,
-        organisationId,
-        entity.id,
-        'payment_received',
-        dto.paymentDate,
-        entity.fyStartMonth,
-      );
-      const id = randomUUID();
-      const applied = allocations.reduce((a, x) => a + x.amountPaise, 0);
-      const doc = { organisationId, entityId: entity.id };
-      const journal = await this.journals.postNew(
-        manager,
-        organisationId,
-        {
-          entityId: entity.id,
-          journalDate: dto.paymentDate,
-          narration: `Payment ${paymentNo} from ${customer.displayName}`,
-          referenceNo: dto.referenceNo ?? dto.chequeNo ?? paymentNo,
-          type: JournalType.Receipt,
-          sourceKind: JournalSource.Receipt,
-          sourceId: id,
-          lines: paymentJournalLines({
-            paymentId: id,
-            customerId: customer.id,
-            depositAccountId: dto.depositAccountId,
-            receivableAccountId: await this.sales.receivableFor(manager, customer),
-            advancesAccountId:
-              credit > applied
-                ? await this.receivables.systemAccount(
-                    manager,
-                    doc,
-                    'customer_advances',
-                    'Customer advances',
-                  )
-                : null,
-            bankChargesAccountId: charges
-              ? await this.receivables.systemAccount(manager, doc, 'bank_charges', 'Bank charges')
-              : null,
-            tdsAccountId: tds
+  /** Records a payment inside the caller's transaction (banking matches use this). */
+  async createIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreatePaymentDto,
+    actor: string,
+  ): Promise<PaymentReceived> {
+    const entity = await manager.findOne(LegalEntity, {
+      where: { id: dto.entityId, organisationId },
+    });
+    if (!entity) throw new NotFoundException(`Legal entity ${dto.entityId} not found`);
+    const customer = await this.receivables.customer(
+      manager,
+      organisationId,
+      entity.id,
+      dto.customerId,
+    );
+    const problems: string[] = [];
+    if (!customer.isCustomer) problems.push(`${customer.displayName} is not marked as a customer`);
+    const charges = dto.bankChargesPaise ?? 0;
+    const tds = dto.tdsPaise ?? 0;
+    if (charges > dto.amountPaise) problems.push('Bank charges are more than the amount');
+    if (dto.mode === 'cheque' && !dto.chequeNo) problems.push('Enter the cheque number');
+    const deposit = await this.receivables.moneyAccount(
+      manager,
+      organisationId,
+      entity.id,
+      dto.depositAccountId,
+    );
+    if (typeof deposit === 'string') problems.push(`Deposit to: ${deposit}`);
+    const open = await this.receivables.openInvoices(
+      manager,
+      organisationId,
+      entity.id,
+      customer.id,
+      dto.paymentDate,
+    );
+    const credit = dto.amountPaise + tds;
+    const allocations =
+      dto.allocations === undefined ? autoAllocate(open, credit) : dto.allocations;
+    problems.push(...checkAllocations(allocations, open, credit));
+    if (problems.length) throw new BusinessRulesException('payment.invalid', problems);
+
+    await this.numbering.seedDefaults(manager, organisationId, entity.id);
+    const paymentNo = await this.numbering.allocate(
+      manager,
+      organisationId,
+      entity.id,
+      'payment_received',
+      dto.paymentDate,
+      entity.fyStartMonth,
+    );
+    const id = randomUUID();
+    const applied = allocations.reduce((a, x) => a + x.amountPaise, 0);
+    const doc = { organisationId, entityId: entity.id };
+    const journal = await this.journals.postNew(
+      manager,
+      organisationId,
+      {
+        entityId: entity.id,
+        journalDate: dto.paymentDate,
+        narration: `Payment ${paymentNo} from ${customer.displayName}`,
+        referenceNo: dto.referenceNo ?? dto.chequeNo ?? paymentNo,
+        type: JournalType.Receipt,
+        sourceKind: JournalSource.Receipt,
+        sourceId: id,
+        lines: paymentJournalLines({
+          paymentId: id,
+          customerId: customer.id,
+          depositAccountId: dto.depositAccountId,
+          receivableAccountId: await this.sales.receivableFor(manager, customer),
+          advancesAccountId:
+            credit > applied
               ? await this.receivables.systemAccount(
                   manager,
                   doc,
-                  'tds_receivable',
-                  'TDS receivable',
+                  'customer_advances',
+                  'Customer advances',
                 )
               : null,
-            amountPaise: dto.amountPaise,
-            bankChargesPaise: charges,
-            tdsPaise: tds,
-            allocations,
-          }),
-        },
-        actor,
-        {},
-      );
-      // Inline allocations credit the customer's receivable; when an invoice was booked to a
-      // different receivable account the open item would not clear, so refuse that case.
-      await this.assertSameReceivable(
-        manager,
-        journal.id,
-        allocations.map((a) => a.invoiceId),
-      );
-      const payment = await manager.save(
-        manager.create(PaymentReceived, {
-          id,
-          organisationId,
-          entityId: entity.id,
-          customerId: customer.id,
-          paymentNo,
-          paymentDate: dto.paymentDate,
-          status: 'posted',
-          mode: dto.mode,
-          referenceNo: dto.referenceNo ?? null,
-          chequeNo: dto.chequeNo ?? null,
-          chequeDate: dto.chequeDate ?? null,
-          depositAccountId: dto.depositAccountId,
+          bankChargesAccountId: charges
+            ? await this.receivables.systemAccount(manager, doc, 'bank_charges', 'Bank charges')
+            : null,
+          tdsAccountId: tds
+            ? await this.receivables.systemAccount(manager, doc, 'tds_receivable', 'TDS receivable')
+            : null,
           amountPaise: dto.amountPaise,
           bankChargesPaise: charges,
           tdsPaise: tds,
-          appliedPaise: applied,
-          refundedPaise: 0,
-          unappliedPaise: credit - applied,
-          notes: dto.notes ?? null,
-          journalId: journal.id,
-          createdBy: actor,
+          allocations,
         }),
-      );
-      await this.receivables.recordInline(
-        manager,
-        { kind: 'payment', doc: payment },
-        allocations,
-        dto.paymentDate,
-        actor,
-      );
-      return this.view(manager, payment);
-    });
+      },
+      actor,
+      {},
+    );
+    // Inline allocations credit the customer's receivable; when an invoice was booked to a
+    // different receivable account the open item would not clear, so refuse that case.
+    await this.assertSameReceivable(
+      manager,
+      journal.id,
+      allocations.map((a) => a.invoiceId),
+    );
+    const payment = await manager.save(
+      manager.create(PaymentReceived, {
+        id,
+        organisationId,
+        entityId: entity.id,
+        customerId: customer.id,
+        paymentNo,
+        paymentDate: dto.paymentDate,
+        status: 'posted',
+        mode: dto.mode,
+        referenceNo: dto.referenceNo ?? null,
+        chequeNo: dto.chequeNo ?? null,
+        chequeDate: dto.chequeDate ?? null,
+        depositAccountId: dto.depositAccountId,
+        amountPaise: dto.amountPaise,
+        bankChargesPaise: charges,
+        tdsPaise: tds,
+        appliedPaise: applied,
+        refundedPaise: 0,
+        unappliedPaise: credit - applied,
+        notes: dto.notes ?? null,
+        journalId: journal.id,
+        createdBy: actor,
+      }),
+    );
+    await this.receivables.recordInline(
+      manager,
+      { kind: 'payment', doc: payment },
+      allocations,
+      dto.paymentDate,
+      actor,
+    );
+    return payment;
   }
 
   apply(

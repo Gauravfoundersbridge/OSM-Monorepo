@@ -149,6 +149,8 @@ export class GstComputeDto {
   /** State code; default: the counterparty GSTIN's state, else the registration's. */
   @IsOptional() @Matches(/^\d{2}$/) placeOfSupply?: string;
   @IsOptional() @IsBoolean() reverseCharge?: boolean;
+  /** Default: the registration's round-off setting. */
+  @IsOptional() @IsBoolean() roundOff?: boolean;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(1000)

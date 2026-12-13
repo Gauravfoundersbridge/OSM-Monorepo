@@ -206,7 +206,7 @@ export class GstService {
         registrationType: registration.registrationType,
         aatoAbove5Cr: registration.aatoAbove5Cr,
         einvoiceFrom: registration.einvoiceFrom,
-        roundOff: registration.roundOff,
+        roundOff: dto.roundOff ?? registration.roundOff,
         lutValidFrom: registration.lutValidFrom,
         lutValidTo: registration.lutValidTo,
       },

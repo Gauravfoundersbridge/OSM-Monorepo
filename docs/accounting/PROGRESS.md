@@ -4,7 +4,7 @@
 
 Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-service` (port 3006) · Spec: D2C OS Build Spec 3 (Books), on top of Spec 0 (Platform Foundation).
 
-## Where we are (updated 2026-12-10)
+## Where we are (updated 2026-12-13)
 
 | Phase | Scope                                                                             | Status                                 |
 | ----- | --------------------------------------------------------------------------------- | -------------------------------------- |
@@ -13,30 +13,29 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)             |
 | B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
 | B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built      |
-| B5    | Banking                                                                           | —                                      |
+| B5    | Banking, one phase (`18-b5-banking.md`, ADR-B016)                                 | Backend built; screens next            |
 | B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                      |
 | B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
 | B8    | Reports, auditor pack, acceptance tests, performance                              | —                                      |
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`c2109ba`) has B0–B3 complete (PRs #7–#20) and the B4 purchases backend (PR #21).
-- B4 screens committed on **`satyam-books-b4-fe`** (`9cd3375`) and pushed; the PR into `satyam-feat` is to be merged. With it, B4 is complete (`17-b4-screens.md`).
-- B5 banking not started: dependencies checked (none blocking) and five decisions listed in `SESSION-HANDOFF.md` §5.
+- `satyam-feat` (`c2109ba`) has B0–B3 complete (PRs #7–#20) and the B4 purchases backend (PR #21). B4 screens are on `satyam-books-b4-fe` (`9cd3375`, plus `09fca47` handoff docs), PR into `satyam-feat` to be merged.
+- **B5 banking backend built** for **`satyam-books-b5-be`** (`18-b5-banking.md`, ADR-B016). Lead decisions: CSV only, one phase, opening balances in B5, HDFC/ICICI from published layouts. 211 unit and 106 integration tests pass (14 new for acceptance scenario 8); root checks pass. To commit, push and open the PR into `satyam-feat`.
 - 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending.
 
 ## Next steps (in order)
 
-1. Merge the B4 screens PR into `satyam-feat`.
-2. Satyam answers the five B5 decisions (`SESSION-HANDOFF.md` §5) and shares sample bank statements.
-3. Write the B5 plan for approval, then backend (`satyam-books-b5-be`), then screens (`satyam-books-b5-fe`).
+1. Merge the B4 screens PR, then the B5 backend PR, into `satyam-feat`.
+2. B5 screens on `satyam-books-b5-fe` (Banking menu: account cards, uncategorised lines with suggestions and actions, rules, reconcile and report, transfers, loans and EMIs, statement imports, settings), then `19-b5-screens.md`.
+3. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
 4. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
 
 ## Open questions
 
 Satyam is the lead (decides project questions); the client is the CA (tax and business questions).
 
-1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP for B5 also open.
+1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP still open: B5 imports CSV only until then.
 2. Team (FYI from B3e): `npm audit` already lists advisories in packages the whole repo uses (NestJS, Sentry, multer, bull, typeorm, react-router…). B3e adds none (the list is the same before and after). Worth a shared upgrade pass. Real email/WhatsApp delivery waits for the platform notification service.
 3. Lead: permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
@@ -46,8 +45,15 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 8. CA (B4): 25. MSME 45-day rule — warnings and a pay-by date only, or also a report of deductions at risk at year end? 26. TDS on bills whose GST is shown separately is on the taxable value (CBDT circular 23/2017): confirm. 27. TDS on advances paid to vendors, and 194Q on purchases of goods: needed now?
 9. WMS team: they own nothing of purchasing in Books' design (ADR-B015) and send goods receipts with their GRN id; please confirm they agree before they build receiving.
 10. Lead: documents inbox (OCR) — which OCR provider or library, and where files are stored (platform).
+11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-13
+
+- B5 banking backend for `satyam-books-b5-be` (`18-b5-banking.md`, ADR-B016): bank accounts with opening balances, CSV statement import (HDFC, ICICI, generic) with duplicates refused, suggestions with Spec 3 confidence, rules that suggest, match / payment / categorise (split, GST) / transfer / EMI / exclude / unmatch, bulk, reconciliation to zero with lock and undo, transfers, loans with EMI schedules, settings.
+- Found and fixed on the way: an expense recorded from a bank amount with paise (₹23.60) could not be split into amount and GST because the total was rounded to the rupee (expenses can now skip round-off); a B3 receivables test failed on dates after 10 Dec (made date-proof).
+- Verified: 211 unit and 106 integration tests, root lint, typecheck, tests and build, upgrade with data (down and up), the walk-through steps against the built service.
 
 ### 2026-12-12
 

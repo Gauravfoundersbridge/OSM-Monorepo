@@ -108,143 +108,209 @@ export class ExpensesService {
 
   create(organisationId: string, dto: CreateExpenseDto, actor: string): Promise<ExpenseView> {
     return this.run(organisationId, async (manager) => {
-      const problems: string[] = [];
-      problems.push(
-        ...(
-          await this.purchases.checkCostAccounts(manager, dto.entityId, organisationId, [
-            { lineNo: 1, accountId: dto.expenseAccountId },
-          ])
-        ).map((p) => p.replace('Line 1: ', 'Expense account: ')),
-      );
-      const paid = await this.paidThrough(
-        manager,
-        organisationId,
-        dto.entityId,
-        dto.paidThroughAccountId,
-      );
-      if (typeof paid === 'string') problems.push(paid);
-      let vendor: Contact | null = null;
-      if (dto.vendorId) {
-        vendor = await manager.findOne(Contact, { where: { id: dto.vendorId, organisationId } });
-        if (!vendor || vendor.entityId !== dto.entityId)
-          problems.push('Vendor not found in this company');
-      }
-      if (problems.length) throw new BusinessRulesException('expense.invalid', problems);
+      const { expense, issues } = await this.createIn(manager, organisationId, dto, actor);
+      return this.view(manager, expense, issues);
+    });
+  }
 
-      let gst: GstComputation | null = null;
-      let treatment: GstTreatment | null = null;
-      let reverseCharge = dto.reverseCharge ?? false;
-      if (dto.taxCode) {
-        const fromVendor = vendor
-          ? purchaseTreatment(vendor.gstTreatment)
-          : { treatment: 'b2c' as const, reverseCharge: false };
-        treatment = fromVendor.treatment;
-        reverseCharge = dto.reverseCharge ?? fromVendor.reverseCharge;
-        const registration = dto.gstRegistrationId
-          ? { id: dto.gstRegistrationId }
-          : await this.gst.primary(manager, organisationId, dto.entityId);
-        gst = await this.gst.computeIn(manager, organisationId, {
-          entityId: dto.entityId,
-          gstRegistrationId: registration.id,
-          date: dto.expenseDate,
-          direction: 'purchase',
-          treatment,
-          counterpartyGstin: vendor?.gstin ?? undefined,
-          placeOfSupply: treatment === 'export_with_payment' ? OUTSIDE_INDIA : undefined,
-          reverseCharge,
-          lines: [
-            {
-              description: dto.description,
-              hsnSac: dto.hsnSac,
-              isService: dto.isService ?? true,
-              quantity: 1,
-              taxableValuePaise: dto.amountPaise,
-              taxCode: dto.taxCode.toUpperCase(),
-              itcBlocked: dto.itcBlocked ?? false,
-            },
-          ],
-        });
-        const errors = gst.issues.filter((i) => i.level === 'error');
-        if (errors.length)
-          throw new BusinessRulesException(
-            'expense.gst',
-            errors.map((e) => e.message),
-          );
-      }
-      const t = gst?.totals;
-      const totalPaise = t ? t.totalPaise : dto.amountPaise;
-      const id = (await manager.query(`SELECT gen_random_uuid() AS id`))[0].id as string;
-      const taxAccount = new Map((gst?.accounts ?? []).map((a) => [a.systemKey, a.accountId]));
-      const journal = await this.journals.postNew(
-        manager,
-        organisationId,
-        {
-          entityId: dto.entityId,
-          journalDate: dto.expenseDate,
-          narration:
-            `Expense${vendor ? ` — ${vendor.displayName}` : ''}${dto.description ? `: ${dto.description}` : ''}`.slice(
-              0,
-              500,
-            ),
-          referenceNo: dto.referenceNo ?? null,
-          type: JournalType.Payment,
-          sourceKind: JournalSource.Expense,
-          sourceId: id,
-          lines: expenseJournalLines({
-            vendorId: vendor?.id ?? null,
-            gstRegistrationId: gst?.registration.id ?? null,
-            expenseAccountId: dto.expenseAccountId,
-            paidThroughAccountId: dto.paidThroughAccountId,
-            amountPaise: dto.amountPaise,
-            totalPaise,
-            taxCode: dto.taxCode?.toUpperCase() ?? null,
-            tax: (gst?.postingLines ?? []).map((p) => ({
-              accountId: taxAccount.get(p.systemKey)!,
-              debitPaise: p.debitPaise,
-              creditPaise: p.creditPaise,
-              head: p.head,
-            })),
-          }),
-        },
-        actor,
-        {},
-      );
-      const expense = await manager.save(
-        manager.create(Expense, {
-          id,
-          organisationId,
-          entityId: dto.entityId,
-          expenseDate: dto.expenseDate,
-          status: 'posted',
-          expenseAccountId: dto.expenseAccountId,
-          paidThroughAccountId: dto.paidThroughAccountId,
+  /** Records an expense inside the caller's transaction (banking categorisation uses this). */
+  async createIn(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreateExpenseDto,
+    actor: string,
+  ): Promise<{ expense: Expense; issues: GstComputation['issues'] }> {
+    const problems: string[] = [];
+    problems.push(
+      ...(
+        await this.purchases.checkCostAccounts(manager, dto.entityId, organisationId, [
+          { lineNo: 1, accountId: dto.expenseAccountId },
+        ])
+      ).map((p) => p.replace('Line 1: ', 'Expense account: ')),
+    );
+    const paid = await this.paidThrough(
+      manager,
+      organisationId,
+      dto.entityId,
+      dto.paidThroughAccountId,
+    );
+    if (typeof paid === 'string') problems.push(paid);
+    let vendor: Contact | null = null;
+    if (dto.vendorId) {
+      vendor = await manager.findOne(Contact, { where: { id: dto.vendorId, organisationId } });
+      if (!vendor || vendor.entityId !== dto.entityId)
+        problems.push('Vendor not found in this company');
+    }
+    if (problems.length) throw new BusinessRulesException('expense.invalid', problems);
+
+    const { gst, treatment, reverseCharge } = await this.gstFor(
+      manager,
+      organisationId,
+      dto,
+      vendor,
+    );
+    const t = gst?.totals;
+    const totalPaise = t ? t.totalPaise : dto.amountPaise;
+    const id = (await manager.query(`SELECT gen_random_uuid() AS id`))[0].id as string;
+    const taxAccount = new Map((gst?.accounts ?? []).map((a) => [a.systemKey, a.accountId]));
+    const journal = await this.journals.postNew(
+      manager,
+      organisationId,
+      {
+        entityId: dto.entityId,
+        journalDate: dto.expenseDate,
+        narration:
+          `Expense${vendor ? ` — ${vendor.displayName}` : ''}${dto.description ? `: ${dto.description}` : ''}`.slice(
+            0,
+            500,
+          ),
+        referenceNo: dto.referenceNo ?? null,
+        type: JournalType.Payment,
+        sourceKind: JournalSource.Expense,
+        sourceId: id,
+        lines: expenseJournalLines({
           vendorId: vendor?.id ?? null,
           gstRegistrationId: gst?.registration.id ?? null,
-          referenceNo: dto.referenceNo ?? null,
-          description: dto.description ?? null,
-          isService: dto.isService ?? true,
-          hsnSac: dto.hsnSac ?? null,
-          taxCode: dto.taxCode?.toUpperCase() ?? null,
-          itcBlocked: dto.itcBlocked ?? false,
-          gstTreatment: treatment,
-          placeOfSupply: gst?.placeOfSupply ?? null,
-          vendorGstin: vendor?.gstin ?? null,
-          reverseCharge,
+          expenseAccountId: dto.expenseAccountId,
+          paidThroughAccountId: dto.paidThroughAccountId,
           amountPaise: dto.amountPaise,
-          cgstPaise: t?.cgstPaise ?? 0,
-          sgstPaise: t?.sgstPaise ?? 0,
-          igstPaise: t?.igstPaise ?? 0,
-          cessPaise: t?.cessPaise ?? 0,
-          itcPaise: t?.itcPaise ?? 0,
           totalPaise,
-          externalRefs: dto.externalRefs ?? {},
-          notes: dto.notes ?? null,
-          journalId: journal.id,
-          createdBy: actor,
+          taxCode: dto.taxCode?.toUpperCase() ?? null,
+          tax: (gst?.postingLines ?? []).map((p) => ({
+            accountId: taxAccount.get(p.systemKey)!,
+            debitPaise: p.debitPaise,
+            creditPaise: p.creditPaise,
+            head: p.head,
+          })),
         }),
+      },
+      actor,
+      {},
+    );
+    const expense = await manager.save(
+      manager.create(Expense, {
+        id,
+        organisationId,
+        entityId: dto.entityId,
+        expenseDate: dto.expenseDate,
+        status: 'posted',
+        expenseAccountId: dto.expenseAccountId,
+        paidThroughAccountId: dto.paidThroughAccountId,
+        vendorId: vendor?.id ?? null,
+        gstRegistrationId: gst?.registration.id ?? null,
+        referenceNo: dto.referenceNo ?? null,
+        description: dto.description ?? null,
+        isService: dto.isService ?? true,
+        hsnSac: dto.hsnSac ?? null,
+        taxCode: dto.taxCode?.toUpperCase() ?? null,
+        itcBlocked: dto.itcBlocked ?? false,
+        gstTreatment: treatment,
+        placeOfSupply: gst?.placeOfSupply ?? null,
+        vendorGstin: vendor?.gstin ?? null,
+        reverseCharge,
+        amountPaise: dto.amountPaise,
+        cgstPaise: t?.cgstPaise ?? 0,
+        sgstPaise: t?.sgstPaise ?? 0,
+        igstPaise: t?.igstPaise ?? 0,
+        cessPaise: t?.cessPaise ?? 0,
+        itcPaise: t?.itcPaise ?? 0,
+        totalPaise,
+        externalRefs: dto.externalRefs ?? {},
+        notes: dto.notes ?? null,
+        journalId: journal.id,
+        createdBy: actor,
+      }),
+    );
+    return { expense, issues: gst?.issues ?? [] };
+  }
+
+  /**
+   * The amount before GST for a total that includes it (a bank line pays the total). Works up
+   * from an estimate until the expense total equals `totalPaise` exactly, paisa for paisa.
+   */
+  async amountBeforeTax(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreateExpenseDto,
+    totalPaise: number,
+  ): Promise<number> {
+    if (!dto.taxCode) return totalPaise;
+    const vendor = dto.vendorId
+      ? await manager.findOne(Contact, { where: { id: dto.vendorId, organisationId } })
+      : null;
+    let amount = totalPaise;
+    for (let i = 0; i < 8; i++) {
+      const { gst } = await this.gstFor(
+        manager,
+        organisationId,
+        { ...dto, amountPaise: amount },
+        vendor,
       );
-      return this.view(manager, expense, gst?.issues ?? []);
-    });
+      const total = gst ? gst.totals.totalPaise : amount;
+      if (total === totalPaise) return amount;
+      const next =
+        i === 0 ? Math.round((amount * totalPaise) / total) : amount + (totalPaise - total);
+      if (next < 1) break;
+      amount = next;
+    }
+    throw new BusinessRuleException(
+      'expense.gross',
+      'This total cannot be split exactly into an amount and its GST; enter the amount before GST',
+    );
+  }
+
+  private async gstFor(
+    manager: EntityManager,
+    organisationId: string,
+    dto: CreateExpenseDto,
+    vendor: Contact | null,
+  ): Promise<{
+    gst: GstComputation | null;
+    treatment: GstTreatment | null;
+    reverseCharge: boolean;
+  }> {
+    let gst: GstComputation | null = null;
+    let treatment: GstTreatment | null = null;
+    let reverseCharge = dto.reverseCharge ?? false;
+    if (dto.taxCode) {
+      const fromVendor = vendor
+        ? purchaseTreatment(vendor.gstTreatment)
+        : { treatment: 'b2c' as const, reverseCharge: false };
+      treatment = fromVendor.treatment;
+      reverseCharge = dto.reverseCharge ?? fromVendor.reverseCharge;
+      const registration = dto.gstRegistrationId
+        ? { id: dto.gstRegistrationId }
+        : await this.gst.primary(manager, organisationId, dto.entityId);
+      gst = await this.gst.computeIn(manager, organisationId, {
+        entityId: dto.entityId,
+        gstRegistrationId: registration.id,
+        date: dto.expenseDate,
+        direction: 'purchase',
+        treatment,
+        counterpartyGstin: vendor?.gstin ?? undefined,
+        placeOfSupply: treatment === 'export_with_payment' ? OUTSIDE_INDIA : undefined,
+        reverseCharge,
+        roundOff: dto.roundOff,
+        lines: [
+          {
+            description: dto.description,
+            hsnSac: dto.hsnSac,
+            isService: dto.isService ?? true,
+            quantity: 1,
+            taxableValuePaise: dto.amountPaise,
+            taxCode: dto.taxCode.toUpperCase(),
+            itcBlocked: dto.itcBlocked ?? false,
+          },
+        ],
+      });
+      const errors = gst.issues.filter((i) => i.level === 'error');
+      if (errors.length)
+        throw new BusinessRulesException(
+          'expense.gst',
+          errors.map((e) => e.message),
+        );
+    }
+    return { gst, treatment, reverseCharge };
   }
 
   void(organisationId: string, id: string, reason: string, actor: string): Promise<ExpenseView> {
