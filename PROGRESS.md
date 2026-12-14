@@ -157,8 +157,26 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 
 ### Next session — start here (14 Dec)
 
-1. Validate Phases 5 + 6 on http://localhost:3000 (order record → Allocate; Rules → Simulate; SLA breaches; NDR workbench → case → actions; NDR settings). Then commit on `gaurav-feat` (backend / frontend / docs separately), PR into `development`.
+1. ✅ Phases 5 + 6 validated 14 Dec (see session below). Push `gaurav-feat` and raise the PRs into `development`.
 2. New DB order: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`; with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`.
 3. Leftovers: P5 C1 label-failure fallback + allocation service specs; P6 `NdrService` specs; courier NDR desk emails per courier (client).
 4. Next phase: Phase 7 — returns, RTO, refunds, customers (§7.2–7.5). Waiting for go-ahead.
 5. Client: WhatsApp BSP + SES, Delhivery staging token, production secrets, first pilot brand.
+
+### 2026-12-14 (afternoon) — Phases 5 + 6 validated on localhost (Gaurav)
+
+- Live end-to-end run against local Postgres + Redis, all 10 apps up: 24/24 checks pass. P5: create → confirm → allocation options → allocate → decision log → deallocate/re-allocate → rules simulate (109 orders, 59 change, saves ₹1,554) → scorecard → cancel releases stock → SLA stamps / recompute / breaches / definitions. P6: shipment + label → NDR scan opens case → WhatsApp reply → call log / assign / note → re-attempt → mark fake → courier-ack guard → RTO → automation → workbench counts → NDR settings. Web screens load.
+- Client-facing feature map (every section, page, dashboard card, setting, automation, integration, known gaps, pending): https://claude.ai/artifact/2KbEuH1nybgqM7XL94h3LL.
+- Known gaps found while mapping screens (not fixed): orders list Courier·AWB column + label/manifest bulk buttons still disabled "Phase 3"; SLA breaches by-group table never sends `groupBy`; exceptions only raise invalid address; C1 label fallback not wired; SLA settings save to sample data when sample mode is on and no definitions exist.
+- Local run note: root `npm run dev` calls each backend's `dev` script, which skips the `prestart:dev` cleanup, so a stale `.tsbuildinfo` gives `Cannot find module dist/main`. Workaround: delete `dist` + `.tsbuildinfo` in each backend. Proposed fix: add `predev` with the same cleanup (not applied).
+- Switching to `nisha-feat` and running `npm install` there removes the `node_modules/@oms/oms-domain` link; back on `gaurav-feat` run `npm install` (or re-link) before `npm run dev`.
+
+### 2026-12-14 (evening) — client UI design applied to the OMS web app (Gaurav)
+
+- Client shared a target design (orders list). Applied to `platform-web`: new palette (warm paper ground, deep-green ink) in the `app.css` tokens, so every page follows; new app shell (`layout/AppShell.tsx`, `layout/shellIcons.tsx`, `styles/shell.css`): top bar with brand chip, breadcrumbs, ⌘K search, help, notifications, + New; card sidebar with collapsible groups and live counts (All / To confirm / Risky COD / Exceptions / Cancelled, NDR badge); floating module dock (Warehouse, Books, Recon, AI shown disabled until built).
+- Orders list rebuilt to the design: work-queue tabs (All, To confirm, Risky COD, Exceptions, Ready to ship, Shipped) on `statusIn`, filter chips, dark bulk bar on selection (Esc clears), columns Order · Customer·pincode · Channel · Items · Amount · Payment · RTO risk · Status · Courier; status pill shows the shipment state once shipped (In transit, NDR, RTO); courier from the shipments list; live footer and density toggle.
+- Layout: 248 px sticky sidebar, auto icon rail below 1360 px (person's choice wins), drawer below 960 px; content capped at 1680 px; every page fills the viewport and its last panel stretches to the bottom (no floating empty space); centred empty states; motion (page enter, staggered tiles/rows, animated submenus, bulk bar, hover lift), off under reduced motion.
+- Not real yet (shown honestly): RTO risk column is "—" until risk scoring (P9); Risky COD = COD orders awaiting confirmation; Confirm on WhatsApp disabled (BSP + P9). Courier column fetches up to 500 shipments; the orders API should return the courier itself (follow-up).
+- Checks: web typecheck, lint, 69/69 tests; screenshots of 32 pages at 1440 px, 1280 px and phone width.
+- Pushed `gaurav-feat` (Phases 5 + 6, validation, UI). PR into `development` still to raise.
+

@@ -2,7 +2,7 @@
 
 Personal work log for Gaurav Shukla. Task IDs match the live tracker (https://claude.ai/artifact/4YnzG8Fbf2KzbbWazCCLb8). Team-wide status stays in `PROGRESS.md`.
 
-Last updated: 2026-12-14 · **Status: Phases 1–6 built and committed on `gaurav-feat` (not pushed); Phases 5 + 6 awaiting Gaurav's localhost validation · next Phase 7 (returns, RTO, refunds)** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
+Last updated: 2026-12-14 · **Status: Phases 1–6 built and committed on `gaurav-feat` (not pushed); Phases 5 + 6 validated on localhost 14 Dec (24/24 live checks pass); client UI redesign (shell + orders list) done 14 Dec; all pushed to `origin/gaurav-feat` 14 Dec · next Phase 7 (returns, RTO, refunds)** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
 
 ## ClickPost parity — core modules vs. what we have (checked 14 Dec 2026)
 
@@ -307,7 +307,7 @@ Also fixed the Phase 1 gap: orders list now returns `lineCount` / `unitCount` (I
 ### Start here next session
 
 1. Start: `brew services start postgresql@18 redis`, `npm run start:dev -w order-management-service`, `npm run dev -w platform-web`. Web http://localhost:3000.
-2. Validate Phases 5 + 6 on localhost (Allocate on a confirmed order, Rules → Simulate, SLA breaches, NDR workbench → open a case → actions, NDR settings). Then commit on `gaurav-feat` (backend / frontend / docs separately) and raise the PR into `development`.
+2. ✅ Phases 5 + 6 validated on localhost 14 Dec (live run: allocate / deallocate / simulate / cancel-releases-stock / SLA, shipment → NDR → WhatsApp reply → desk actions → RTO → automation; results in the OMS Feature Map sheet https://claude.ai/artifact/2KbEuH1nybgqM7XL94h3LL, tab "P5-P6 Test"). Next: push `gaurav-feat` and raise the PRs into `development` (backend / frontend separately).
 3. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`.
 4. Next: Phase 7 — returns, RTO, refunds, customers (§7.2–7.5). Waiting for go-ahead.
 5. Still needed from the client: WhatsApp BSP + SES, Delhivery staging token, courier NDR desk emails per courier, production secrets, first pilot brand.
