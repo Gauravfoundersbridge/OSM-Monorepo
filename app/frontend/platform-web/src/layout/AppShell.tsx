@@ -1,111 +1,147 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { listNdrCases } from '../ndr/api';
 import { SCREENS } from '../oms/screens';
+import { listOrderExceptions, listOrders } from '../orders/api';
 import { BrandSwitcher } from './BrandSwitcher';
 import {
   AlertIcon,
+  BellIcon,
+  BookIcon,
+  BoxIcon,
+  CartIcon,
   ChartIcon,
-  DashboardIcon,
-  GearIcon,
-  ListIcon,
+  ChevronLeft,
+  ChevronRight,
+  GridIcon,
+  HelpIcon,
+  HomeIcon,
   MenuIcon,
   PlugIcon,
   PlusIcon,
-  PulseIcon,
   ReturnIcon,
-  RouteIcon,
-  RupeeIcon,
+  ScaleIcon,
+  SearchIcon,
+  SettingsIcon,
+  SparkIcon,
   TruckIcon,
-  UploadIcon,
   UsersIcon,
-} from './icons';
+  WarehouseIcon,
+} from './shellIcons';
 
-type NavItem = { to: string; label: string; icon: () => JSX.Element; end: boolean };
+type Counts = Record<string, number | undefined>;
+type Tone = 'critical' | 'warn' | undefined;
+interface NavLeaf {
+  to: string;
+  label: string;
+  countKey?: string;
+  tone?: Tone;
+}
+interface NavGroup {
+  key: string;
+  label: string;
+  icon: (p: { size?: number }) => JSX.Element;
+  to?: string;
+  badgeKey?: string;
+  items?: NavLeaf[];
+}
 
-/** Full OMS module map (Build Spec 1 §3). Screens fill with data phase by phase. */
-const NAV: { label: string; items: NavItem[] }[] = [
+/** Order Management map, grouped the way an ops team works through the day. */
+const NAV: NavGroup[] = [
+  { key: 'dashboard', label: 'Dashboard', icon: GridIcon, to: '/orders' },
   {
+    key: 'orders',
     label: 'Orders',
+    icon: CartIcon,
     items: [
-      { to: '/orders', label: 'Dashboard', icon: DashboardIcon, end: true },
-      { to: '/orders/all', label: 'All orders', icon: ListIcon, end: false },
-      { to: '/orders/new', label: 'Create order', icon: PlusIcon, end: true },
-      { to: '/orders/import', label: 'Bulk import', icon: UploadIcon, end: true },
-      { to: '/orders/exceptions', label: 'Exceptions', icon: AlertIcon, end: true },
-      { to: '/orders/sla', label: 'SLA breaches', icon: AlertIcon, end: true },
-    ],
-  },
-  {
-    label: 'Shipping',
-    items: [
-      { to: '/orders/shipments', label: 'Shipments', icon: TruckIcon, end: true },
-      { to: '/orders/shipments/manifests', label: 'Manifests', icon: ListIcon, end: true },
-      { to: '/orders/shipments/pickups', label: 'Pickups', icon: TruckIcon, end: true },
-      { to: '/orders/tracking', label: 'Tracking', icon: RouteIcon, end: true },
-      { to: '/orders/tracking/notifications', label: 'Notifications', icon: PulseIcon, end: true },
-      { to: '/orders/tracking/settings', label: 'Tracking page', icon: GearIcon, end: true },
-    ],
-  },
-  {
-    label: 'After delivery',
-    items: [
-      { to: '/orders/ndr', label: 'NDR', icon: AlertIcon, end: true },
-      { to: '/orders/returns', label: 'Returns', icon: ReturnIcon, end: true },
-      { to: '/orders/returns/rto', label: 'RTO', icon: ReturnIcon, end: true },
-      { to: '/orders/refunds', label: 'Refunds', icon: RupeeIcon, end: true },
-      { to: '/orders/customers', label: 'Customers', icon: UsersIcon, end: true },
-    ],
-  },
-  {
-    label: 'Couriers',
-    items: [
-      { to: '/orders/couriers', label: 'Courier accounts', icon: TruckIcon, end: true },
+      { to: '/orders/all', label: 'All orders', countKey: 'all' },
+      { to: '/orders/all?tab=to_confirm', label: 'To confirm', countKey: 'to_confirm' },
       {
-        to: '/orders/couriers/pickup-locations',
-        label: 'Pickup locations',
-        icon: RouteIcon,
-        end: true,
-      },
-      { to: '/orders/couriers/rate-cards', label: 'Rate cards', icon: RupeeIcon, end: true },
-      {
-        to: '/orders/couriers/rate-calculator',
-        label: 'Rate calculator',
-        icon: RupeeIcon,
-        end: true,
+        to: '/orders/all?tab=risky_cod',
+        label: 'Risky COD',
+        countKey: 'risky_cod',
+        tone: 'critical',
       },
       {
-        to: '/orders/couriers/serviceability',
-        label: 'Serviceability',
-        icon: RouteIcon,
-        end: true,
+        to: '/orders/all?tab=exceptions',
+        label: 'Exceptions',
+        countKey: 'exceptions',
+        tone: 'critical',
       },
-      { to: '/orders/couriers/rules', label: 'Allocation rules', icon: RouteIcon, end: true },
-      { to: '/orders/couriers/performance', label: 'Performance', icon: ChartIcon, end: true },
+      { to: '/orders/all?tab=cancelled', label: 'Cancelled', countKey: 'cancelled' },
+      { to: '/orders/sla', label: 'SLA breaches' },
     ],
   },
   {
+    key: 'shipments',
+    label: 'Shipments',
+    icon: TruckIcon,
+    items: [
+      { to: '/orders/shipments', label: 'All shipments' },
+      { to: '/orders/shipments/manifests', label: 'Manifests' },
+      { to: '/orders/shipments/pickups', label: 'Pickups' },
+      { to: '/orders/tracking', label: 'Tracking' },
+      { to: '/orders/tracking/notifications', label: 'Notifications' },
+      { to: '/orders/tracking/settings', label: 'Tracking page' },
+    ],
+  },
+  {
+    key: 'ndr',
+    label: 'NDR',
+    icon: AlertIcon,
+    badgeKey: 'ndr',
+    items: [
+      { to: '/orders/ndr', label: 'Workbench', countKey: 'ndr' },
+      { to: '/orders/settings/ndr', label: 'NDR rules' },
+    ],
+  },
+  {
+    key: 'returns',
+    label: 'Returns & refunds',
+    icon: ReturnIcon,
+    items: [
+      { to: '/orders/returns', label: 'Returns' },
+      { to: '/orders/returns/rto', label: 'RTO' },
+      { to: '/orders/refunds', label: 'Refunds' },
+    ],
+  },
+  { key: 'customers', label: 'Customers', icon: UsersIcon, to: '/orders/customers' },
+  {
+    key: 'channels',
     label: 'Channels',
+    icon: PlugIcon,
     items: [
-      { to: '/orders/channels', label: 'Connections', icon: PlugIcon, end: true },
-      { to: '/orders/channels/listings', label: 'Listings', icon: ListIcon, end: true },
-      { to: '/orders/channels/inventory', label: 'Inventory sync', icon: RouteIcon, end: true },
+      { to: '/orders/channels', label: 'Connections' },
+      { to: '/orders/channels/listings', label: 'Listings' },
+      { to: '/orders/channels/inventory', label: 'Inventory sync' },
     ],
   },
   {
-    label: 'Admin',
+    key: 'couriers',
+    label: 'Couriers',
+    icon: BoxIcon,
     items: [
-      { to: '/orders/reports', label: 'Reports', icon: ChartIcon, end: true },
-      { to: '/orders/settings', label: 'Order settings', icon: GearIcon, end: true },
-      {
-        to: '/orders/settings/allocation',
-        label: 'Allocation settings',
-        icon: GearIcon,
-        end: true,
-      },
-      { to: '/orders/settings/sla', label: 'SLA settings', icon: GearIcon, end: true },
-      { to: '/orders/settings/ndr', label: 'NDR settings', icon: GearIcon, end: true },
-      { to: '/orders/stock-stub', label: 'Stock (until WMS)', icon: ListIcon, end: true },
-      { to: '/system-health', label: 'System health', icon: PulseIcon, end: true },
+      { to: '/orders/couriers', label: 'Courier accounts' },
+      { to: '/orders/couriers/pickup-locations', label: 'Pickup locations' },
+      { to: '/orders/couriers/rate-cards', label: 'Rate cards' },
+      { to: '/orders/couriers/rate-calculator', label: 'Rate calculator' },
+      { to: '/orders/couriers/serviceability', label: 'Serviceability' },
+      { to: '/orders/couriers/rules', label: 'Allocation rules' },
+      { to: '/orders/couriers/performance', label: 'Performance' },
+    ],
+  },
+  { key: 'reports', label: 'Reports', icon: ChartIcon, to: '/orders/reports' },
+  {
+    key: 'settings',
+    label: 'Settings',
+    icon: SettingsIcon,
+    items: [
+      { to: '/orders/settings', label: 'Order settings' },
+      { to: '/orders/settings/allocation', label: 'Allocation' },
+      { to: '/orders/settings/sla', label: 'SLA' },
+      { to: '/orders/settings/ndr', label: 'NDR' },
+      { to: '/orders/stock-stub', label: 'Stock (until WMS)' },
+      { to: '/system-health', label: 'System health' },
     ],
   },
 ];
@@ -123,6 +159,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/orders\/settings\/sla/, 'SLA settings'],
   [/^\/orders\/settings\/ndr/, 'NDR settings'],
   [/^\/orders\/ndr\/[^/]+/, 'NDR record'],
+  [/^\/orders\/ndr\/?$/, 'NDR workbench'],
   [/^\/orders\/sla\/?$/, 'SLA breaches'],
   [/^\/orders\/stock-stub/, 'Stock (WMS stand-in)'],
   [/^\/orders\/couriers\/pickup-locations/, 'Pickup locations'],
@@ -137,67 +174,386 @@ const TITLES: [RegExp, string][] = [
   [/^\/system-health/, 'System health'],
 ];
 
+/** Modules of the platform; only Order Management is built (Step 1). */
+const DOCK: {
+  key: string;
+  label: string;
+  icon: (p: { size?: number }) => JSX.Element;
+  to?: string;
+}[] = [
+  { key: 'home', label: 'Home', icon: HomeIcon, to: '/orders' },
+  { key: 'orders', label: 'Orders', icon: CartIcon, to: '/orders/all' },
+  { key: 'warehouse', label: 'Warehouse', icon: WarehouseIcon },
+  { key: 'books', label: 'Books', icon: BookIcon },
+  { key: 'recon', label: 'Recon', icon: ScaleIcon },
+  { key: 'ai', label: 'AI', icon: SparkIcon },
+  { key: 'settings', label: 'Settings', icon: SettingsIcon, to: '/orders/settings' },
+];
+
+const COLLAPSE_KEY = 'oms.shell.sidebar';
+/** The person's own choice ('rail' | 'full'); unset means "follow the screen width". */
+const readSidebarPref = (): string | null => {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY);
+  } catch {
+    return null;
+  }
+};
+/** Below this width the full sidebar costs the orders table its last columns. */
+const NARROW_QUERY = '(max-width: 1359px)';
+const matchNarrow = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(NARROW_QUERY).matches
+    : false;
+
+const ALL_TARGETS = NAV.flatMap((g) => (g.to ? [g.to] : (g.items ?? []).map((i) => i.to)));
+
+/**
+ * The one nav target for the current page: list views match on their `tab`, other pages on the
+ * longest path prefix (so a rate card highlights "Rate cards", not "Courier accounts").
+ */
+function activeTarget(pathname: string, search: string): string | undefined {
+  const path = pathname.replace(/\/$/, '') || '/';
+  if (path === '/orders') return '/orders';
+  if (path === '/orders/all') {
+    const tab = new URLSearchParams(search).get('tab') ?? '';
+    return (
+      ALL_TARGETS.find((t) => t === (tab ? `/orders/all?tab=${tab}` : '/orders/all')) ??
+      '/orders/all'
+    );
+  }
+  if (/^\/orders\/[0-9a-f-]{36}$/i.test(path)) return '/orders/all';
+  return ALL_TARGETS.filter((t) => !t.includes('?') && t !== '/orders')
+    .filter((t) => path === t || path.startsWith(`${t}/`))
+    .sort((a, b) => b.length - a.length)[0];
+}
+
+function groupOf(target: string | undefined): NavGroup | undefined {
+  if (!target) return undefined;
+  return NAV.find((g) => g.to === target || (g.items ?? []).some((i) => i.to === target));
+}
+
+const fmt = (n: number | undefined) =>
+  n === undefined ? '' : n >= 1000 ? n.toLocaleString('en-IN') : String(n);
+
 export function AppShell(): JSX.Element {
-  const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const [drawer, setDrawer] = useState(false);
+  const [pref, setPref] = useState<string | null>(readSidebarPref);
+  const [narrow, setNarrow] = useState(matchNarrow);
+  const collapsed = pref ? pref === 'rail' : narrow;
+  const [counts, setCounts] = useState<Counts>({});
+  const searchRef = useRef<HTMLInputElement>(null);
+  const target = activeTarget(pathname, search);
+  const activeGroup = groupOf(target);
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set(['orders', ...(activeGroup ? [activeGroup.key] : [])]),
+  );
+
+  useEffect(() => setDrawer(false), [pathname, search]);
+  useEffect(() => {
+    if (activeGroup)
+      setOpen((prev) => (prev.has(activeGroup.key) ? prev : new Set(prev).add(activeGroup.key)));
+  }, [activeGroup]);
+
+  // Sidebar counts: refreshed on navigation so they follow the work being done.
+  useEffect(() => {
+    let live = true;
+    const set = (patch: Counts) => live && setCounts((c) => ({ ...c, ...patch }));
+    listOrders({ limit: 1 })
+      .then((p) => {
+        const s = p.facets.status ?? {};
+        set({
+          all: Object.values(s).reduce((a, b) => a + b, 0),
+          to_confirm: (s.received ?? 0) + (s.pending_confirmation ?? 0),
+          cancelled: s.cancelled ?? 0,
+        });
+      })
+      .catch(() => undefined);
+    listOrders({ limit: 1, statusIn: 'received,pending_confirmation', paymentMode: 'cod' })
+      .then((p) => set({ risky_cod: p.total }))
+      .catch(() => undefined);
+    listOrderExceptions({ limit: 1 })
+      .then((p) => set({ exceptions: p.total }))
+      .catch(() => undefined);
+    listNdrCases({ limit: 1 })
+      .then((p) => {
+        const t = p.facets?.tab ?? {};
+        set({
+          ndr:
+            (t.open ?? 0) +
+            (t.awaiting_customer ?? 0) +
+            (t.customer_responded ?? 0) +
+            (t.action_sent ?? 0) +
+            (t.reattempt_scheduled ?? 0),
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [pathname]);
+
+  // ⌘K / Ctrl+K focuses the command search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const title = TITLES.find(([pattern]) => pattern.test(pathname))?.[1] ?? '';
-  const section = pathname.startsWith('/system-health') ? 'Platform' : 'Order Management';
+  const crumbs = useMemo(() => {
+    const list = ['Orders'];
+    if (activeGroup && activeGroup.label !== title && activeGroup.key !== 'dashboard')
+      list.push(activeGroup.label);
+    if (title) list.push(title);
+    return list;
+  }, [activeGroup, title]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(NARROW_QUERY);
+    const onChange = () => setNarrow(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  function toggleCollapsed() {
+    const next = collapsed ? 'full' : 'rail';
+    setPref(next);
+    try {
+      localStorage.setItem(COLLAPSE_KEY, next);
+    } catch {
+      // Storage blocked: the choice lasts for this visit.
+    }
+  }
+
+  const dockActive =
+    pathname === '/orders'
+      ? 'home'
+      : pathname.startsWith('/orders/settings')
+        ? 'settings'
+        : 'orders';
 
   return (
-    <div className={`shell${open ? ' open' : ''}`}>
-      <aside className="sidebar" aria-label="Main navigation">
-        <div className="brand">
-          <span className="brand-mark">OS</span>
-          <span>
-            OSM Platform
-            <small>Commerce operations</small>
-          </span>
+    <div className={`app${collapsed ? ' rail' : ''}${drawer ? ' drawer-open' : ''}`}>
+      <header className="app-top">
+        <button
+          type="button"
+          className="icon-btn menu-only"
+          aria-label="Open menu"
+          onClick={() => setDrawer((d) => !d)}
+        >
+          <MenuIcon />
+        </button>
+        <Link to="/orders" className="logo-mark" aria-label="Home">
+          <span />
+        </Link>
+        <div className="brand-chip">
+          <BrandSwitcher />
         </div>
-        {NAV.map((group) => (
-          <nav key={group.label} className="nav-group" aria-label={group.label}>
-            <div className="nav-label">{group.label}</div>
-            {group.items.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                <Icon />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        ))}
-        <div className="sidebar-foot">Step 1 · Order Management</div>
-      </aside>
-      <div className="main">
-        <header className="topbar">
-          <div className="actions">
+        <nav className="crumbs" aria-label="Breadcrumb">
+          {crumbs.map((c, i) => (
+            <span key={`${c}-${i}`} className={i === crumbs.length - 1 ? 'current' : undefined}>
+              {i > 0 && <ChevronRight size={14} />}
+              {c}
+            </span>
+          ))}
+        </nav>
+        <form
+          className="top-search"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = searchRef.current?.value.trim() ?? '';
+            navigate(q ? `/orders/all?q=${encodeURIComponent(q)}` : '/orders/all');
+            searchRef.current?.blur();
+          }}
+        >
+          <SearchIcon size={18} />
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label="Search orders"
+            placeholder="Search order, AWB, customer or phone…"
+          />
+          <kbd>⌘K</kbd>
+        </form>
+        <Link
+          className="icon-btn"
+          to="/system-health"
+          aria-label="Help and system health"
+          title="Help and system health"
+        >
+          <HelpIcon />
+        </Link>
+        <Link
+          className="icon-btn"
+          to="/orders/tracking/notifications"
+          aria-label="Notifications"
+          title="Customer notifications"
+        >
+          <BellIcon />
+          {(counts.exceptions ?? 0) > 0 && <i className="dot" aria-hidden="true" />}
+        </Link>
+        <Link className="new-btn" to="/orders/new">
+          <PlusIcon size={18} />
+          <span>New</span>
+        </Link>
+      </header>
+
+      <div className="app-body">
+        <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
+        <aside className="side" aria-label="Order management navigation">
+          <div className="side-head">
+            <span className="side-mod">
+              <span className="side-mod-icon">
+                <CartIcon size={18} />
+              </span>
+              <span className="side-label">Orders</span>
+            </span>
             <button
               type="button"
-              className="ghost menu-btn"
-              aria-label="Open menu"
-              onClick={() => setOpen((value) => !value)}
+              className="icon-btn sm collapse-btn"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={toggleCollapsed}
             >
-              <MenuIcon />
+              {collapsed ? <ChevronRight /> : <ChevronLeft />}
             </button>
-            <span className="crumbs">
-              {section} / <strong>{title}</strong>
-            </span>
           </div>
-          <div className="actions">
-            <BrandSwitcher />
-            <span className="env-pill">
-              <b>●</b> Development
-            </span>
+          <nav className="side-nav">
+            {NAV.map((g) => {
+              const Icon = g.icon;
+              const isActive = activeGroup?.key === g.key;
+              const badge = g.badgeKey ? counts[g.badgeKey] : undefined;
+              if (g.to) {
+                return (
+                  <Link
+                    key={g.key}
+                    to={g.to}
+                    title={g.label}
+                    className={`side-item${isActive ? ' active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <Icon size={18} />
+                    <span className="side-label">{g.label}</span>
+                  </Link>
+                );
+              }
+              const expanded = open.has(g.key) && !collapsed;
+              return (
+                <div key={g.key} className={`side-group${isActive ? ' has-active' : ''}`}>
+                  <button
+                    type="button"
+                    title={g.label}
+                    className={`side-item${isActive && !expanded ? ' active' : ''}`}
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      if (collapsed) {
+                        navigate(g.items![0].to);
+                        return;
+                      }
+                      setOpen((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(g.key)) next.delete(g.key);
+                        else next.add(g.key);
+                        return next;
+                      });
+                    }}
+                  >
+                    <Icon size={18} />
+                    <span className="side-label">{g.label}</span>
+                    {badge ? <span className="side-badge">{fmt(badge)}</span> : null}
+                    <span className={`side-chev${expanded ? ' open' : ''}`}>
+                      <ChevronRight size={16} />
+                    </span>
+                  </button>
+                  {/* Always rendered so it can animate open and closed; hidden links leave the tab order. */}
+                  <div
+                    className={`side-sub-wrap${expanded ? ' open' : ''}`}
+                    aria-hidden={!expanded}
+                  >
+                    <div className="side-sub">
+                      {g.items!.map((leaf) => {
+                        const active = leaf.to === target;
+                        const n = leaf.countKey ? counts[leaf.countKey] : undefined;
+                        return (
+                          <Link
+                            key={leaf.to}
+                            to={leaf.to}
+                            tabIndex={expanded ? undefined : -1}
+                            className={`side-leaf${active ? ' active' : ''}`}
+                            aria-current={active ? 'page' : undefined}
+                          >
+                            <span>{leaf.label}</span>
+                            {n !== undefined && n > 0 && (
+                              <span className={`side-count${leaf.tone ? ` ${leaf.tone}` : ''}`}>
+                                {fmt(n)}
+                              </span>
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+        </aside>
+        <main className="page">
+          {/* Keyed by path: each page enters with the same short motion; tab changes do not. */}
+          <div className="page-inner" key={pathname}>
+            <Outlet />
           </div>
-        </header>
-        <div className="content">
-          <Outlet />
-        </div>
+        </main>
       </div>
+
+      <nav className="dock" aria-label="Modules">
+        {DOCK.map((d) => {
+          const Icon = d.icon;
+          const content = (
+            <>
+              <Icon size={20} />
+              <span>{d.label}</span>
+            </>
+          );
+          return d.to ? (
+            <Link
+              key={d.key}
+              to={d.to}
+              className={`dock-item${dockActive === d.key ? ' active' : ''}`}
+              aria-current={dockActive === d.key ? 'page' : undefined}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              key={d.key}
+              type="button"
+              className="dock-item"
+              disabled
+              title={`${d.label} module is not built yet (Order Management is Step 1)`}
+            >
+              {content}
+            </button>
+          );
+        })}
+        <span className="dock-sep" aria-hidden="true" />
+        <button type="button" className="dock-item" onClick={() => searchRef.current?.focus()}>
+          <SearchIcon size={20} />
+          <span>Search</span>
+        </button>
+        <span className="dock-avatar" title="Signed-in user (login arrives with B-14)">
+          OS
+        </span>
+      </nav>
     </div>
   );
 }

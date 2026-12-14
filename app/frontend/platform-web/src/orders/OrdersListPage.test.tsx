@@ -21,6 +21,18 @@ vi.mock('./api', async (importOriginal) => ({
   ),
 }));
 
+vi.mock('../shipments/api', () => ({
+  listShipments: vi.fn(() =>
+    Promise.resolve({
+      items: [
+        { orderId: 'o-2', courierLabel: 'Delhivery Surface', status: 'in_transit', attempts: 0 },
+      ],
+      total: 1,
+      nextCursor: null,
+    }),
+  ),
+}));
+
 const make = (n: number, status: Order['status'] = 'received'): Order =>
   ({
     id: `o-${n}`,
@@ -96,28 +108,47 @@ describe('OrdersListPage', () => {
     await waitFor(() =>
       expect(within(tabs).getByRole('tab', { name: /^All/ })).toHaveTextContent('All 14'),
     );
-    expect(within(tabs).getByRole('tab', { name: /^On hold/ })).toHaveTextContent('2');
-    expect(within(tabs).getByRole('tab', { name: /^Ready to allocate/ })).toHaveTextContent('0');
+    expect(within(tabs).getByRole('tab', { name: /^To confirm/ })).toHaveTextContent('7');
+    expect(within(tabs).getByRole('tab', { name: /^Ready to ship/ })).toHaveTextContent('0');
     expect(within(tabs).getByRole('tab', { name: /^Exceptions/ })).toHaveTextContent('3');
 
-    fireEvent.click(within(tabs).getByRole('tab', { name: /^On hold/ }));
+    fireEvent.click(within(tabs).getByRole('tab', { name: /^To confirm/ }));
     await waitFor(() =>
-      expect(api.listOrders).toHaveBeenLastCalledWith(
-        expect.objectContaining({ status: 'on_hold', limit: 50, sort: '-order_date' }),
+      expect(api.listOrders).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusIn: 'received,pending_confirmation',
+          limit: 50,
+          sort: '-order_date',
+        }),
+      ),
+    );
+    expect(location).toBe('?tab=to_confirm');
+
+    // Every other status is one pick away in the Status filter.
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'on_hold' } });
+    await waitFor(() =>
+      expect(api.listOrders).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'on_hold', limit: 50 }),
       ),
     );
     expect(location).toBe('?tab=on_hold');
   });
 
-  it('renders the spec columns with masked phone, ship-from and flags', async () => {
-    vi.mocked(api.listOrders).mockResolvedValue(page([make(1)]));
+  it('renders the client columns with pincode, payment, status pill and courier', async () => {
+    vi.mocked(api.listOrders).mockResolvedValue(page([make(1), make(2, 'shipped')]));
     renderPage();
     const row = (await screen.findByRole('link', { name: 'ORD-1' })).closest('tr')!;
-    expect(within(row).getByText('SH-1')).toBeInTheDocument();
-    expect(within(row).getByText(/Pune · 98\*{6}10/)).toBeInTheDocument();
+    expect(within(row).getByText('Pune 411001')).toBeInTheDocument();
+    expect(within(row).getByText('Shopify')).toBeInTheDocument();
     expect(within(row).getByText('COD')).toBeInTheDocument();
     expect(within(row).getByText('Priority')).toBeInTheDocument();
-    expect(await within(row).findByText('Bhiwandi WH')).toBeInTheDocument();
+    expect(within(row).getByText('To confirm')).toBeInTheDocument();
+    const shipped = screen.getByRole('link', { name: 'ORD-2' }).closest('tr')!;
+    expect(await within(shipped).findByText('Delhivery')).toHaveAttribute(
+      'title',
+      'Delhivery Surface',
+    );
+    expect(within(shipped).getByText('In transit')).toBeInTheDocument();
   });
 
   it('passes filters from the URL to the API', async () => {
@@ -158,7 +189,7 @@ describe('OrdersListPage', () => {
     renderPage();
     fireEvent.click(await screen.findByLabelText('Select all'));
     expect(screen.getByText('2 selected')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hold with reason' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
     const dialog = await screen.findByRole('dialog', { name: 'Hold 2 order(s)' });
     fireEvent.change(within(dialog).getByLabelText('Reason'), {
       target: { value: 'address_verification' },
@@ -180,7 +211,7 @@ describe('OrdersListPage', () => {
     vi.mocked(api.listOrders).mockResolvedValue(page([make(1)]));
     renderPage('/orders/all?tab=received&payment=cod');
     await screen.findByRole('link', { name: 'ORD-1' });
-    fireEvent.click(screen.getByRole('button', { name: '+ Save current view' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Save view' }));
     fireEvent.change(screen.getByLabelText('View name'), { target: { value: 'COD to confirm' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('button', { name: 'COD to confirm' })).toBeInTheDocument();

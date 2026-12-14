@@ -5,25 +5,18 @@ import {
   BulkAssignCourierDialog,
 } from '../allocation/BulkAllocationDialogs';
 import { ErrorList } from '../components/ErrorList';
-import { StatusBadge } from '../components/StatusBadge';
+import { listShipments } from '../shipments/api';
+import { ShipmentListItem } from '../shipments/types';
 import {
   ListOrdersParams,
   bulkOrderAction,
   errorMessages,
-  listLocations,
   listOrderExceptions,
   listOrders,
 } from './api';
 import { DebouncedInput } from './DebouncedInput';
-import { ago, formatDateTime, maskPhone, slaText } from './format';
 import { useReasons } from './reasons';
-import {
-  SAMPLE_LOCATIONS,
-  isSampleId,
-  sampleBulkAction,
-  sampleDataEnabled,
-  sampleOrderList,
-} from './sampleOrders';
+import { isSampleId, sampleBulkAction, sampleDataEnabled, sampleOrderList } from './sampleOrders';
 import { ReasonDialog, SampleBanner } from './shared';
 import { formatPaise } from './totals';
 import {
@@ -39,6 +32,8 @@ import {
 
 const LIMIT = 50;
 const VIEWS_KEY = 'oms.orders.savedViews';
+const HINT_KEY = 'oms.orders.hintHidden';
+const DENSITY_KEY = 'oms.orders.density';
 /** Filter keys kept in the URL (everything except the tab). */
 const FILTER_KEYS = [
   'q',
@@ -66,48 +61,96 @@ const SORTS: [string, string][] = [
   ['total_paise', 'Amount: low to high'],
 ];
 
-/** Bulk actions from §5.1 that arrive in later phases; shown disabled with the phase. */
-const LATER_BULK: [string, number][] = [
-  ['Generate labels', 3],
-  ['Print invoices and labels', 3],
-  ['Add to manifest', 3],
-  ['Push status to channel', 10],
+/**
+ * The work queues an ops team clears through the day. Each maps onto the list API; the Status
+ * filter reaches every other status (§5.1 tabs).
+ */
+const QUICK_TABS: {
+  key: string;
+  label: string;
+  statusIn?: string;
+  cod?: boolean;
+  hint?: string;
+}[] = [
+  { key: '', label: 'All' },
+  {
+    key: 'to_confirm',
+    label: 'To confirm',
+    statusIn: 'received,pending_confirmation',
+    hint: 'Received or waiting for the customer to confirm',
+  },
+  {
+    key: 'risky_cod',
+    label: 'Risky COD',
+    statusIn: 'received,pending_confirmation',
+    cod: true,
+    hint: 'Cash-on-delivery orders not yet confirmed. Ranked by RTO risk once risk scoring is on (Phase 9).',
+  },
+  { key: 'exceptions', label: 'Exceptions', hint: 'Orders that need a fix before they can move' },
+  {
+    key: 'ready_to_ship',
+    label: 'Ready to ship',
+    statusIn: 'allocated,packed',
+    hint: 'Allocated to a warehouse and courier, or packed',
+  },
+  { key: 'shipped', label: 'Shipped' },
 ];
+const QUICK = new Map(QUICK_TABS.map((t) => [t.key, t]));
+const STATUS_OPTIONS = ORDER_TABS.filter((t) => t.key && t.key !== 'exceptions');
 
 interface SavedView {
   name: string;
   query: string;
 }
 
+function readStore(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStore(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked (private mode): the choice lasts for this visit only.
+  }
+}
 function readViews(): SavedView[] {
   try {
-    const raw = localStorage.getItem(VIEWS_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const parsed: unknown = JSON.parse(readStore(VIEWS_KEY) ?? '[]');
     return Array.isArray(parsed) ? (parsed as SavedView[]) : [];
   } catch {
     return [];
   }
 }
 
-function writeViews(views: SavedView[]) {
-  try {
-    localStorage.setItem(VIEWS_KEY, JSON.stringify(views));
-  } catch {
-    // Storage blocked (private mode): views last for this visit only.
-  }
-}
-
 const rupeesToPaise = (value: string | null) =>
   value && Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) : undefined;
 const bool = (value: string | null) => (value === '1' ? true : value === '0' ? false : undefined);
+const isoDay = (offsetDays = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() - offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const DATE_PRESETS: [string, string, number][] = [
+  ['today', 'Date: today', 0],
+  ['7d', 'Last 7 days', 6],
+  ['30d', 'Last 30 days', 29],
+];
 
 /** URL → API query (contract: GET /v1/orders filters). */
 function toListParams(params: URLSearchParams): ListOrdersParams {
   const tab = params.get('tab') ?? '';
+  const quick = QUICK.get(tab);
   return {
-    status: tab && tab !== 'exceptions' ? (tab as OrderStatus) : undefined,
+    status: !quick && tab ? (tab as OrderStatus) : tab === 'shipped' ? 'shipped' : undefined,
+    statusIn: quick?.statusIn,
     search: params.get('q') || undefined,
-    paymentMode: (params.get('payment') || undefined) as ListOrdersParams['paymentMode'],
+    paymentMode: quick?.cod
+      ? 'cod'
+      : ((params.get('payment') || undefined) as ListOrdersParams['paymentMode']),
     channel: params.get('channel') || undefined,
     source: params.get('source') || undefined,
     priority: bool(params.get('priority')),
@@ -125,14 +168,16 @@ function toListParams(params: URLSearchParams): ListOrdersParams {
   };
 }
 
-const PAYMENT_BADGE: Record<string, string> = {
+const PAYMENT_LABEL: Record<string, string> = {
   cod: 'COD',
   prepaid: 'Prepaid',
   credit: 'Credit',
   partial: 'Partial',
 };
+const channelName = (c: string) =>
+  c === 'csv' ? 'CSV' : c === 'api' ? 'API' : c[0].toUpperCase() + c.slice(1);
 
-/** Orders list v2 (§5.1): status tabs with live counts, filters, bulk actions, saved views. */
+/** Orders list (§5.1) in the client's design: work-queue tabs, filter chips, bulk bar. */
 export function OrdersListPage(): JSX.Element {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -143,11 +188,12 @@ export function OrdersListPage(): JSX.Element {
 
   const [data, setData] = useState<OrderPage | null>(null);
   const [exceptionCount, setExceptionCount] = useState<number | null>(null);
+  const [riskyCount, setRiskyCount] = useState<number | null>(null);
+  const [shipments, setShipments] = useState<Record<string, ShipmentListItem>>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [newOrders, setNewOrders] = useState(0);
-  const [locations, setLocations] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState(-1);
   const [dialog, setDialog] = useState<BulkAction | null>(null);
@@ -157,7 +203,11 @@ export function OrdersListPage(): JSX.Element {
   const [naming, setNaming] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [notice, setNotice] = useState('');
-  const [showFilters, setShowFilters] = useState(hasFilters);
+  const [showMore, setShowMore] = useState(
+    ['source', 'priority', 'b2b', 'min', 'max', 'tag'].some((k) => params.get(k)),
+  );
+  const [hint, setHint] = useState(readStore(HINT_KEY) !== '1');
+  const [compact, setCompact] = useState(readStore(DENSITY_KEY) === 'compact');
   const reasons = useReasons();
   const sample = data?.sample === true;
 
@@ -175,7 +225,8 @@ export function OrdersListPage(): JSX.Element {
       try {
         const page = await (exceptionsTab ? listOrderExceptions(query) : listOrders(query));
         const all = Object.values(page.facets.status ?? {}).reduce((a, b) => a + b, 0);
-        const empty = page.items.length === 0 && (all === 0 || exceptionsTab) && !hasFilters;
+        const empty =
+          page.items.length === 0 && (all === 0 || exceptionsTab) && !hasFilters && !tab;
         if (empty && !cursor && sampleDataEnabled()) return sampleOrderList(query, exceptionsTab);
         return page;
       } catch (error) {
@@ -195,7 +246,7 @@ export function OrdersListPage(): JSX.Element {
     fetchPage()
       .then((page) => active && setData(page))
       .catch((error: unknown) => active && setErrors(errorMessages(error)));
-    const rest = { ...listParams, status: undefined };
+    const rest = { ...listParams, status: undefined, statusIn: undefined };
     listOrderExceptions({ ...rest, limit: 1 })
       .then((page) => {
         if (!active) return;
@@ -208,25 +259,36 @@ export function OrdersListPage(): JSX.Element {
           active &&
           setExceptionCount(sampleDataEnabled() ? sampleOrderList(rest, true).total : null),
       );
+    listOrders({
+      ...rest,
+      statusIn: QUICK.get('risky_cod')!.statusIn,
+      paymentMode: 'cod',
+      limit: 1,
+    })
+      .then((page) => active && setRiskyCount(page.total))
+      .catch(() => active && setRiskyCount(null));
     return () => {
       active = false;
     };
   }, [fetchPage, listParams, reloadKey]);
 
+  // Courier and shipment progress per order (one call; orders hold no courier of their own).
   useEffect(() => {
     let active = true;
-    listLocations()
-      .then((items) => (items.length || !sampleDataEnabled() ? items : SAMPLE_LOCATIONS))
-      .catch(() => (sampleDataEnabled() ? SAMPLE_LOCATIONS : []))
-      .then(
-        (items) => active && setLocations(Object.fromEntries(items.map((l) => [l.id, l.name]))),
-      );
+    listShipments({ limit: 500, sort: '-createdAt' })
+      .then((page) => {
+        if (!active) return;
+        const byOrder: Record<string, ShipmentListItem> = {};
+        for (const s of page.items) if (!byOrder[s.orderId]) byOrder[s.orderId] = s;
+        setShipments(byOrder);
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
-  // Live updates (§5.1): refresh counts every 30 s; a banner offers new orders.
+  // Live updates (§5.1): refresh counts every 30 s; the footer offers new orders.
   useEffect(() => {
     if (!data || sample || tab === 'exceptions') return;
     const loadedTotal = data.total;
@@ -266,8 +328,16 @@ export function OrdersListPage(): JSX.Element {
   const items = useMemo(() => data?.items ?? [], [data]);
   const statusFacets = data?.facets.status ?? {};
   const allCount = Object.values(statusFacets).reduce((a, b) => a + b, 0);
-  const countFor = (key: string) =>
-    key === '' ? allCount : key === 'exceptions' ? exceptionCount : (statusFacets[key] ?? 0);
+  const sumOf = (list?: string) =>
+    (list ?? '').split(',').reduce((n, s) => n + (statusFacets[s] ?? 0), 0);
+  const countFor = (key: string): number | null => {
+    if (key === '') return allCount;
+    if (key === 'exceptions') return exceptionCount;
+    if (key === 'risky_cod') return riskyCount;
+    const quick = QUICK.get(key);
+    if (quick?.statusIn) return sumOf(quick.statusIn);
+    return statusFacets[key] ?? 0;
+  };
   const allSelected = items.length > 0 && items.every((o) => selected.has(o.id));
   const orderNo = (id: string) => items.find((o) => o.id === id)?.orderNo ?? id;
 
@@ -331,6 +401,7 @@ export function OrdersListPage(): JSX.Element {
       'Pincode',
       'Payment',
       'Status',
+      'Courier',
       'Total (₹)',
     ];
     const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
@@ -345,6 +416,7 @@ export function OrdersListPage(): JSX.Element {
         o.shippingAddress.pincode,
         o.paymentMode,
         o.status,
+        shipments[o.id]?.courierLabel ?? '',
         (o.totalPaise / 100).toFixed(2),
       ]
         .map(String)
@@ -365,7 +437,7 @@ export function OrdersListPage(): JSX.Element {
     }
   }
 
-  // Keyboard shortcuts (§5.1): j k move, x select, c confirm, h hold, a allocate, p print, ? help.
+  // Keyboard shortcuts (§5.1): j k move, x select, c confirm, h hold, a allocate, Esc clear, ? help.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyHandler.current = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
@@ -378,10 +450,11 @@ export function OrdersListPage(): JSX.Element {
     else if (key === 'o' || key === 'Enter') {
       if (items[focus]) navigate(`/orders/${items[focus].id}`);
       else return;
-    } else if (key === 'c') startBulk('confirm');
+    } else if (key === 'Escape' && selected.size) setSelected(new Set());
+    else if (key === 'c') startBulk('confirm');
     else if (key === 'h') startBulk('hold');
     else if (key === 'a') startBulk('allocate');
-    else if (key === 'p') setNotice('Printing invoices and labels arrives in Phase 3.');
+    else if (key === 'p') setNotice('Labels print from Shipments: select shipments, then Labels.');
     else if (key === '?') setShowHelp((s) => !s);
     else return;
     e.preventDefault();
@@ -403,36 +476,85 @@ export function OrdersListPage(): JSX.Element {
     if (!trimmed) return;
     const next = [...views.filter((v) => v.name !== trimmed), { name: trimmed, query: queryKey }];
     setViews(next);
-    writeViews(next);
+    writeStore(VIEWS_KEY, JSON.stringify(next));
     setNaming(null);
   }
 
   function deleteView(name: string) {
     const next = views.filter((v) => v.name !== name);
     setViews(next);
-    writeViews(next);
+    writeStore(VIEWS_KEY, JSON.stringify(next));
   }
 
-  const activeFilterCount = FILTER_KEYS.filter((k) => k !== 'q' && params.get(k)).length;
+  const datePreset =
+    DATE_PRESETS.find(
+      ([, , days]) => params.get('from') === isoDay(days) && !params.get('to'),
+    )?.[0] ?? (params.get('from') || params.get('to') ? 'custom' : '');
+  const moreCount = ['source', 'priority', 'b2b', 'min', 'max', 'tag'].filter((k) =>
+    params.get(k),
+  ).length;
+  const statusTab = QUICK.has(tab) || tab === '' ? '' : tab;
+  const sel = selected.size;
+  const first = items.length ? 1 : 0;
 
   return (
-    <>
-      <div className="page-head">
+    <div className={compact ? 'compact' : undefined}>
+      <div className="op-head">
         <div>
-          <h1>Orders</h1>
+          <div className="op-title">
+            <h1>Orders</h1>
+            <button
+              type="button"
+              className="op-help"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              onClick={() => setShowHelp(true)}
+            >
+              ?
+            </button>
+          </div>
           <p>
-            Every order in this organisation. Press <kbd>?</kbd> for keyboard shortcuts.
+            Every order from every channel, in one list. Confirm risky COD, fix exceptions, then
+            ship — the rest moves on its own.
           </p>
         </div>
-        <div className="actions">
+        <div className="op-actions">
           <Link className="button" to="/orders/import">
-            Import orders
+            Import
           </Link>
+          <button type="button" disabled={!items.length} onClick={exportCsv}>
+            Export
+          </button>
           <Link className="button primary" to="/orders/new">
-            Create order
+            + New order
           </Link>
         </div>
       </div>
+
+      {hint && (
+        <div className="op-hint" role="note">
+          <span className="op-hint-icon" aria-hidden="true">
+            ?
+          </span>
+          <div className="grow">
+            <strong>New here?</strong> Amber rows need a person: confirm COD orders, fix exceptions.
+            Everything allocated moves on by itself. Press <kbd>?</kbd> for shortcuts.
+          </div>
+          <button type="button" onClick={() => setHint(false)}>
+            Got it
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              writeStore(HINT_KEY, '1');
+              setHint(false);
+            }}
+          >
+            Don&apos;t show again
+          </button>
+        </div>
+      )}
 
       {sample && <SampleBanner />}
       {errors.length > 0 && <ErrorList errors={errors} />}
@@ -441,381 +563,370 @@ export function OrdersListPage(): JSX.Element {
           {notice}
         </div>
       )}
-      {newOrders > 0 && (
-        <div className="notice live-banner" role="status">
-          {newOrders} new {newOrders === 1 ? 'order has' : 'orders have'} arrived.{' '}
-          <button type="button" className="ghost" onClick={() => setReloadKey((k) => k + 1)}>
-            Show them
-          </button>
-        </div>
-      )}
 
-      <section className="card">
-        <div className="status-tabs" role="tablist" aria-label="Order status">
-          {ORDER_TABS.map((t) => {
+      <div className="op-tabs">
+        <div className="op-tabs" role="tablist" aria-label="Order status" style={{ margin: 0 }}>
+          {QUICK_TABS.map((t) => {
             const count = countFor(t.key);
+            const active = tab === t.key;
             return (
               <button
                 key={t.key || 'all'}
                 type="button"
                 role="tab"
-                aria-selected={tab === t.key}
-                className={tab === t.key ? 'active' : undefined}
+                title={t.hint}
+                aria-selected={active}
+                className={`op-tab${active ? ' active' : ''}`}
                 onClick={() => update({ tab: t.key })}
               >
-                {t.label} <span className="count">{count ?? '–'}</span>
+                {t.label}{' '}
+                <span className="n">{count === null ? '–' : count.toLocaleString('en-IN')}</span>
               </button>
             );
           })}
         </div>
-
-        <div className="views-row" aria-label="Saved views">
-          <span className="faint">Views</span>
-          {views.length === 0 && <span className="faint">none saved yet</span>}
-          {views.map((view) => (
-            <span
-              key={view.name}
-              className={`view-chip${view.query === queryKey ? ' active' : ''}`}
-            >
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => setParams(new URLSearchParams(view.query), { replace: true })}
-              >
-                {view.name}
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                aria-label={`Delete view ${view.name}`}
-                onClick={() => deleteView(view.name)}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          {naming === null ? (
-            <button type="button" className="ghost" onClick={() => setNaming('')}>
-              + Save current view
-            </button>
-          ) : (
-            <form
-              className="inline-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                saveView(naming);
-              }}
-            >
-              <input
-                autoFocus
-                aria-label="View name"
-                placeholder="View name"
-                value={naming}
-                maxLength={40}
-                onChange={(e) => setNaming(e.target.value)}
-              />
-              <button type="submit" disabled={!naming.trim()}>
-                Save
-              </button>
-              <button type="button" className="ghost" onClick={() => setNaming(null)}>
-                Cancel
-              </button>
-            </form>
-          )}
-        </div>
-
-        <div className="toolbar">
-          <div className="filters">
-            <DebouncedInput
-              type="search"
-              aria-label="Search orders"
-              placeholder="Search order no, channel order id, customer name or phone"
-              value={params.get('q') ?? ''}
-              onCommit={(value) => update({ q: value })}
-            />
+        {views.map((view) => (
+          <span key={view.name} className="op-save-form">
             <button
               type="button"
-              className={`filter-chip${activeFilterCount ? ' on' : ''}`}
-              aria-expanded={showFilters}
-              onClick={() => setShowFilters((s) => !s)}
+              className={`op-tab view${view.query === queryKey ? ' active' : ''}`}
+              onClick={() => setParams(new URLSearchParams(view.query), { replace: true })}
             >
-              Filters{activeFilterCount ? ` · ${activeFilterCount}` : ''}
+              {view.name}
             </button>
-            <select
-              aria-label="Sort"
-              value={params.get('sort') ?? '-order_date'}
-              onChange={(e) =>
-                update({ sort: e.target.value === '-order_date' ? '' : e.target.value })
-              }
+            <button
+              type="button"
+              className="ghost"
+              aria-label={`Delete view ${view.name}`}
+              onClick={() => deleteView(view.name)}
             >
-              {SORTS.map(([value, label]) => (
+              ×
+            </button>
+          </span>
+        ))}
+        {naming === null ? (
+          <button type="button" className="ghost op-save" onClick={() => setNaming('')}>
+            + Save view
+          </button>
+        ) : (
+          <form
+            className="op-save-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveView(naming);
+            }}
+          >
+            <input
+              autoFocus
+              aria-label="View name"
+              placeholder="View name"
+              value={naming}
+              maxLength={40}
+              onChange={(e) => setNaming(e.target.value)}
+            />
+            <button type="submit" disabled={!naming.trim()}>
+              Save
+            </button>
+            <button type="button" className="ghost" onClick={() => setNaming(null)}>
+              Cancel
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className="op-filters" aria-label="Filters">
+        {params.get('q') && (
+          <span className="chip-search">
+            Search: {params.get('q')}
+            <button type="button" aria-label="Clear search" onClick={() => update({ q: '' })}>
+              ×
+            </button>
+          </span>
+        )}
+        <select
+          aria-label="Order date"
+          className={`chip-select${datePreset ? ' on' : ''}`}
+          value={datePreset === 'custom' ? 'custom' : datePreset}
+          onChange={(e) => {
+            const preset = DATE_PRESETS.find(([k]) => k === e.target.value);
+            if (preset) update({ from: isoDay(preset[2]), to: '' });
+            else if (e.target.value === 'custom') setShowMore(true);
+            else update({ from: '', to: '' });
+          }}
+        >
+          <option value="">Date: any</option>
+          {DATE_PRESETS.map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+          <option value="custom">Custom range…</option>
+        </select>
+        <select
+          aria-label="Channel"
+          className={`chip-select${params.get('channel') ? ' on' : ''}`}
+          value={params.get('channel') ?? ''}
+          onChange={(e) => update({ channel: e.target.value })}
+        >
+          <option value="">Channel</option>
+          {CHANNEL_OPTIONS.map((c) => (
+            <option key={c} value={c}>
+              {c === 'csv' ? 'CSV import' : channelName(c)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Payment mode"
+          className={`chip-select${params.get('payment') ? ' on' : ''}`}
+          value={params.get('payment') ?? ''}
+          disabled={tab === 'risky_cod'}
+          onChange={(e) => update({ payment: e.target.value })}
+        >
+          <option value="">Payment</option>
+          <option value="prepaid">Prepaid</option>
+          <option value="cod">Cash on delivery</option>
+          <option value="credit">Credit (B2B)</option>
+          <option value="partial">Partial</option>
+        </select>
+        <select
+          aria-label="Status"
+          className={`chip-select${statusTab ? ' on' : ''}`}
+          value={statusTab}
+          onChange={(e) => update({ tab: e.target.value })}
+        >
+          <option value="">Status</option>
+          {STATUS_OPTIONS.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label} ({(statusFacets[t.key] ?? 0).toLocaleString('en-IN')})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="SLA breached"
+          className={`chip-select${params.get('sla') ? ' on' : ''}`}
+          value={params.get('sla') ?? ''}
+          onChange={(e) => update({ sla: e.target.value })}
+        >
+          <option value="">SLA</option>
+          <option value="breached">SLA breached</option>
+          <option value="risk">At risk (due within 2 h)</option>
+          <option value="ok">Within SLA</option>
+        </select>
+        <DebouncedInput
+          aria-label="Pincode"
+          className={`chip-input${params.get('pincode') ? ' on' : ''}`}
+          inputMode="numeric"
+          maxLength={6}
+          placeholder="Pincode"
+          value={params.get('pincode') ?? ''}
+          onCommit={(v) => update({ pincode: v })}
+        />
+        <select
+          aria-label="Sort"
+          className="chip-select"
+          value={params.get('sort') ?? '-order_date'}
+          onChange={(e) => update({ sort: e.target.value === '-order_date' ? '' : e.target.value })}
+        >
+          {SORTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={`chip-btn${moreCount ? ' on' : ''}`}
+          aria-expanded={showMore}
+          onClick={() => setShowMore((s) => !s)}
+        >
+          More filters{moreCount ? ` · ${moreCount}` : ''}
+        </button>
+        {hasFilters && (
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              const next = new URLSearchParams();
+              if (tab) next.set('tab', tab);
+              setParams(next, { replace: true });
+            }}
+          >
+            Clear all
+          </button>
+        )}
+        <span className="note">Filters are saved with the view</span>
+      </div>
+
+      {showMore && (
+        <div className="op-panel" aria-label="More filters">
+          <label>
+            Order date from
+            <input
+              type="date"
+              value={params.get('from') ?? ''}
+              onChange={(e) => update({ from: e.target.value })}
+            />
+          </label>
+          <label>
+            Order date to
+            <input
+              type="date"
+              value={params.get('to') ?? ''}
+              onChange={(e) => update({ to: e.target.value })}
+            />
+          </label>
+          <label>
+            Source
+            <select
+              aria-label="Source"
+              value={params.get('source') ?? ''}
+              onChange={(e) => update({ source: e.target.value })}
+            >
+              <option value="">Any</option>
+              {Object.entries(SOURCE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
             </select>
-            {hasFilters && (
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  const next = new URLSearchParams();
-                  if (tab) next.set('tab', tab);
-                  setParams(next, { replace: true });
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-          <span className="faint">
-            {data ? `${items.length} of ${data.total.toLocaleString('en-IN')} shown` : 'Loading…'}
-          </span>
+          </label>
+          <label>
+            Priority
+            <select
+              aria-label="Priority"
+              value={params.get('priority') ?? ''}
+              onChange={(e) => update({ priority: e.target.value })}
+            >
+              <option value="">Any</option>
+              <option value="1">Priority only</option>
+              <option value="0">Not priority</option>
+            </select>
+          </label>
+          <label>
+            B2B
+            <select
+              aria-label="B2B"
+              value={params.get('b2b') ?? ''}
+              onChange={(e) => update({ b2b: e.target.value })}
+            >
+              <option value="">Any</option>
+              <option value="1">B2B only</option>
+              <option value="0">B2C only</option>
+            </select>
+          </label>
+          <label>
+            Amount from (₹)
+            <DebouncedInput
+              type="number"
+              min={0}
+              value={params.get('min') ?? ''}
+              onCommit={(v) => update({ min: v })}
+            />
+          </label>
+          <label>
+            Amount to (₹)
+            <DebouncedInput
+              type="number"
+              min={0}
+              value={params.get('max') ?? ''}
+              onCommit={(v) => update({ max: v })}
+            />
+          </label>
+          <label>
+            Tag
+            <DebouncedInput value={params.get('tag') ?? ''} onCommit={(v) => update({ tag: v })} />
+          </label>
         </div>
+      )}
 
-        {showFilters && (
-          <div className="filter-panel" aria-label="Filters">
-            <label>
-              Payment
-              <select
-                aria-label="Payment mode"
-                value={params.get('payment') ?? ''}
-                onChange={(e) => update({ payment: e.target.value })}
-              >
-                <option value="">Any</option>
-                <option value="prepaid">Prepaid</option>
-                <option value="cod">Cash on delivery</option>
-                <option value="credit">Credit (B2B)</option>
-                <option value="partial">Partial</option>
-              </select>
-            </label>
-            <label>
-              Channel
-              <select
-                aria-label="Channel"
-                value={params.get('channel') ?? ''}
-                onChange={(e) => update({ channel: e.target.value })}
-              >
-                <option value="">Any</option>
-                {CHANNEL_OPTIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c === 'csv' ? 'CSV import' : c[0].toUpperCase() + c.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Source
-              <select
-                aria-label="Source"
-                value={params.get('source') ?? ''}
-                onChange={(e) => update({ source: e.target.value })}
-              >
-                <option value="">Any</option>
-                {Object.entries(SOURCE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Priority
-              <select
-                aria-label="Priority"
-                value={params.get('priority') ?? ''}
-                onChange={(e) => update({ priority: e.target.value })}
-              >
-                <option value="">Any</option>
-                <option value="1">Priority only</option>
-                <option value="0">Not priority</option>
-              </select>
-            </label>
-            <label>
-              B2B
-              <select
-                aria-label="B2B"
-                value={params.get('b2b') ?? ''}
-                onChange={(e) => update({ b2b: e.target.value })}
-              >
-                <option value="">Any</option>
-                <option value="1">B2B only</option>
-                <option value="0">B2C only</option>
-              </select>
-            </label>
-            <label>
-              Order date from
-              <input
-                type="date"
-                value={params.get('from') ?? ''}
-                onChange={(e) => update({ from: e.target.value })}
-              />
-            </label>
-            <label>
-              Order date to
-              <input
-                type="date"
-                value={params.get('to') ?? ''}
-                onChange={(e) => update({ to: e.target.value })}
-              />
-            </label>
-            <label>
-              Amount from (₹)
-              <DebouncedInput
-                type="number"
-                min={0}
-                value={params.get('min') ?? ''}
-                onCommit={(v) => update({ min: v })}
-              />
-            </label>
-            <label>
-              Amount to (₹)
-              <DebouncedInput
-                type="number"
-                min={0}
-                value={params.get('max') ?? ''}
-                onCommit={(v) => update({ max: v })}
-              />
-            </label>
-            <label>
-              Pincode
-              <DebouncedInput
-                inputMode="numeric"
-                maxLength={6}
-                value={params.get('pincode') ?? ''}
-                onCommit={(v) => update({ pincode: v })}
-              />
-            </label>
-            <label>
-              SLA
-              <select
-                aria-label="SLA breached"
-                value={params.get('sla') ?? ''}
-                onChange={(e) => update({ sla: e.target.value })}
-              >
-                <option value="">Any</option>
-                <option value="breached">SLA breached</option>
-                <option value="risk">At risk (due within 2 h)</option>
-                <option value="ok">Within SLA</option>
-              </select>
-            </label>
-            <label>
-              Tag
-              <DebouncedInput
-                value={params.get('tag') ?? ''}
-                onCommit={(v) => update({ tag: v })}
-              />
-            </label>
-          </div>
-        )}
-
-        <div className="bulk-bar" aria-label="Bulk actions">
-          <span className="faint">
-            {selected.size > 0 ? `${selected.size} selected` : 'Bulk actions'}
-          </span>
+      {sel > 0 && (
+        <div className="op-bulk" aria-label="Bulk actions">
+          <span className="count">{sel} selected</span>
+          <span className="sep">·</span>
           <button
             type="button"
-            className="ghost"
-            disabled={!selected.size || busy}
-            onClick={() => startBulk('confirm')}
+            disabled
+            title="Needs the WhatsApp BSP account and the confirmation flow (Phase 9)"
           >
+            Confirm on WhatsApp
+          </button>
+          <button type="button" disabled={busy} onClick={() => startBulk('confirm')}>
             Confirm
           </button>
           <button
             type="button"
-            className="ghost"
-            disabled={!selected.size || busy}
-            onClick={() => startBulk('hold')}
+            disabled={busy}
+            title="Allocates each confirmed order to its recommended location and courier"
+            onClick={() => startBulk('allocate')}
           >
-            Hold with reason
+            Allocate courier
           </button>
-          <button
-            type="button"
-            className="ghost"
-            disabled={!selected.size || busy}
-            onClick={() => startBulk('release')}
-          >
+          <button type="button" disabled={busy} onClick={() => startBulk('assign_courier')}>
+            Assign courier
+          </button>
+          <button type="button" disabled={busy} onClick={() => startBulk('hold')}>
+            Hold
+          </button>
+          <button type="button" disabled={busy} onClick={() => startBulk('release')}>
             Release
           </button>
           <button
             type="button"
-            className="ghost danger"
-            disabled={!selected.size || busy}
-            onClick={() => startBulk('cancel')}
-          >
-            Cancel with reason
-          </button>
-          <button
-            type="button"
-            className="ghost"
-            disabled={!selected.size || busy}
-            title="Allocates each confirmed order to its recommended location and courier"
-            onClick={() => startBulk('allocate')}
-          >
-            Allocate (auto)
-          </button>
-          <button
-            type="button"
-            className="ghost"
-            disabled={!selected.size || busy}
+            className="quiet"
+            disabled={busy}
             onClick={() => startBulk('allocate_to_location')}
           >
-            Allocate to location
+            To location…
+          </button>
+          <button type="button" className="quiet" disabled={busy} onClick={exportCsv}>
+            Export
           </button>
           <button
             type="button"
-            className="ghost"
-            disabled={!selected.size || busy}
-            onClick={() => startBulk('assign_courier')}
+            className="quiet"
+            disabled={busy}
+            onClick={() => startBulk('cancel')}
           >
-            Assign courier
+            Cancel orders
           </button>
-          <button type="button" className="ghost" disabled={!items.length} onClick={exportCsv}>
-            Export
+          <button type="button" className="quiet" onClick={() => setSelected(new Set())}>
+            Clear
           </button>
-          {LATER_BULK.map(([label, phase]) => (
-            <button
-              key={label}
-              type="button"
-              className="ghost"
-              disabled
-              title={`Available in Phase ${phase}`}
-            >
-              {label}
-            </button>
-          ))}
+          <span className="esc">Esc to clear</span>
         </div>
+      )}
 
-        {bulkResult && (
-          <div className="bulk-result" role="region" aria-label="Bulk action results">
-            <div className="card-head">
-              <strong>
-                {bulkResult.action[0].toUpperCase() + bulkResult.action.slice(1).replace(/_/g, ' ')}
-                : {bulkResult.succeeded} done, {bulkResult.failed} not changed
-              </strong>
-              <button type="button" className="ghost" onClick={() => setBulkResult(null)}>
-                Dismiss
-              </button>
-            </div>
-            {bulkResult.failed > 0 && (
-              <ul>
-                {bulkResult.results
-                  .filter((r) => !r.ok)
-                  .map((r) => (
-                    <li key={r.id}>
-                      <span className="mono">{orderNo(r.id)}</span>: {r.error ?? 'Not changed'}
-                    </li>
-                  ))}
-              </ul>
-            )}
+      {bulkResult && (
+        <div className="bulk-result card" role="region" aria-label="Bulk action results">
+          <div className="card-head">
+            <strong>
+              {bulkResult.action[0].toUpperCase() + bulkResult.action.slice(1).replace(/_/g, ' ')}:{' '}
+              {bulkResult.succeeded} done, {bulkResult.failed} not changed
+            </strong>
+            <button type="button" className="ghost" onClick={() => setBulkResult(null)}>
+              Dismiss
+            </button>
           </div>
-        )}
+          {bulkResult.failed > 0 && (
+            <ul>
+              {bulkResult.results
+                .filter((r) => !r.ok)
+                .map((r) => (
+                  <li key={r.id}>
+                    <span className="mono">{orderNo(r.id)}</span>: {r.error ?? 'Not changed'}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
 
+      <section className="op-table">
         {data && items.length === 0 ? (
-          <div className="empty">
+          <div className="op-empty">
             <strong>No orders here</strong>
-            {hasFilters
-              ? 'Try a different search or clear the filters.'
+            {hasFilters || tab
+              ? 'Nothing matches this queue and these filters.'
               : 'Create an order or import a file to get started.'}
           </div>
         ) : (
@@ -834,25 +945,22 @@ export function OrdersListPage(): JSX.Element {
                       }
                     />
                   </th>
-                  <th>Order no</th>
+                  <th>Order</th>
+                  <th>Customer · pincode</th>
                   <th>Channel</th>
-                  <th>Order date</th>
-                  <th>Customer</th>
                   <th className="num">Items</th>
                   <th className="num">Amount</th>
+                  <th>Payment</th>
+                  <th>RTO risk</th>
                   <th>Status</th>
-                  <th>Ship-from</th>
-                  <th>Courier · AWB</th>
-                  <th>SLA</th>
-                  <th>Flags</th>
-                  <th>Updated</th>
+                  <th>Courier</th>
                 </tr>
               </thead>
               <tbody>
                 {!data &&
-                  Array.from({ length: 6 }, (_, i) => (
+                  Array.from({ length: 8 }, (_, i) => (
                     <tr key={i}>
-                      <td colSpan={13}>
+                      <td colSpan={10}>
                         <div className="skeleton" style={{ height: 18 }} />
                       </td>
                     </tr>
@@ -861,28 +969,64 @@ export function OrdersListPage(): JSX.Element {
                   <OrderRow
                     key={order.id}
                     order={order}
+                    shipment={shipments[order.id]}
                     focused={index === focus}
                     selected={selected.has(order.id)}
-                    location={
-                      order.shipFromLocationId ? locations[order.shipFromLocationId] : undefined
-                    }
                     onToggle={() => toggle(order.id)}
+                    onOpen={() => navigate(`/orders/${order.id}`)}
                   />
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        {data?.nextCursor && (
-          <div className="pager">
-            <span className="faint">
-              Showing {items.length} of {data.total.toLocaleString('en-IN')}
+        <div className="op-foot">
+          <span>
+            {data ? (
+              <>
+                {first}–{items.length} of {data.total.toLocaleString('en-IN')} ·{' '}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    writeStore(DENSITY_KEY, compact ? 'comfortable' : 'compact');
+                    setCompact((c) => !c);
+                  }}
+                >
+                  density: {compact ? 'compact' : 'comfortable'}
+                </button>
+                {data.nextCursor && (
+                  <>
+                    {' · '}
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={loadMore}
+                      disabled={loadingMore}
+                    >
+                      {loadingMore ? 'Loading…' : 'Load more'}
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              'Loading…'
+            )}
+          </span>
+          {!sample && (
+            <span className="live">
+              <i aria-hidden="true" />
+              {newOrders > 0 ? (
+                <button type="button" className="link" onClick={() => setReloadKey((k) => k + 1)}>
+                  Live: {newOrders} new {newOrders === 1 ? 'order' : 'orders'} since you opened this
+                  (click to load)
+                </button>
+              ) : (
+                'Live: counts refresh every 30 s'
+              )}
             </span>
-            <button type="button" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? 'Loading…' : 'Load more'}
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       {dialog === 'allocate_to_location' && (
@@ -935,13 +1079,14 @@ export function OrdersListPage(): JSX.Element {
             <h2>Keyboard shortcuts</h2>
             <dl className="shortcuts">
               {[
+                ['⌘K', 'Search orders'],
                 ['j / k', 'Move down / up'],
                 ['x', 'Select the highlighted order'],
                 ['o or Enter', 'Open the highlighted order'],
                 ['c', 'Confirm selected orders'],
                 ['h', 'Hold selected orders'],
                 ['a', 'Allocate selected orders (recommended location and courier)'],
-                ['p', 'Print (Phase 3)'],
+                ['Esc', 'Clear the selection'],
                 ['?', 'Show or hide this help'],
               ].map(([k, label]) => (
                 <div key={k}>
@@ -961,54 +1106,114 @@ export function OrdersListPage(): JSX.Element {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
+}
+
+type Tone = 'amber' | 'green' | 'purple' | 'red' | 'grey';
+
+/** One pill per row: the order's state, or its shipment's once it has left the warehouse. */
+function statusPill(order: Order, shipment?: ShipmentListItem): [string, Tone] {
+  const exception = order.exceptions?.[0];
+  if (exception)
+    return [
+      `Exception · ${(EXCEPTION_LABELS[exception] ?? exception).toLowerCase().replace('invalid ', '')}`,
+      'red',
+    ];
+  if (shipment && ['shipped', 'delivered', 'rto'].includes(order.status)) {
+    switch (shipment.status) {
+      case 'ndr':
+        return [shipment.attempts > 1 ? `NDR · attempt ${shipment.attempts}` : 'NDR', 'red'];
+      case 'out_for_delivery':
+        return ['Out for delivery', 'purple'];
+      case 'picked_up':
+      case 'in_transit':
+        return ['In transit', 'purple'];
+      case 'rto_initiated':
+      case 'rto_in_transit':
+        return ['RTO in transit', 'red'];
+      case 'rto_delivered':
+        return ['RTO delivered', 'red'];
+      case 'lost':
+      case 'damaged':
+        return [shipment.status === 'lost' ? 'Lost' : 'Damaged', 'red'];
+      default:
+        break;
+    }
+  }
+  switch (order.status) {
+    case 'received':
+    case 'pending_confirmation':
+      return ['To confirm', 'amber'];
+    case 'on_hold':
+      return [
+        order.holdReasonCode ? `On hold · ${order.holdReasonCode.replace(/_/g, ' ')}` : 'On hold',
+        'amber',
+      ];
+    case 'confirmed':
+      return ['Confirmed', 'green'];
+    case 'allocated':
+      return ['Ready to ship', 'green'];
+    case 'packed':
+      return ['Packed', 'green'];
+    case 'shipped':
+      return ['Shipped', 'purple'];
+    case 'delivered':
+      return ['Delivered', 'green'];
+    case 'rto':
+      return ['RTO', 'red'];
+    case 'returned':
+      return ['Returned', 'grey'];
+    case 'completed':
+      return ['Completed', 'grey'];
+    case 'cancelled':
+      return ['Cancelled', 'grey'];
+    default:
+      return [order.status, 'grey'];
+  }
 }
 
 function OrderRow({
   order,
+  shipment,
   focused,
   selected,
-  location,
   onToggle,
+  onOpen,
 }: {
   order: Order;
+  shipment?: ShipmentListItem;
   focused: boolean;
   selected: boolean;
-  location?: string;
   onToggle: () => void;
+  onOpen: () => void;
 }) {
-  const open = [
-    'received',
-    'pending_confirmation',
-    'confirmed',
-    'on_hold',
-    'allocated',
-    'packed',
-  ].includes(order.status);
-  const sla = open
-    ? slaText(
-        ['received', 'pending_confirmation'].includes(order.status)
-          ? (order.processBy ?? order.shipBy)
-          : order.shipBy,
-      )
-    : null;
-  const breached = !!order.slaBreached || !!sla?.late;
-  const lineCount = order.lineCount ?? order.lines?.length;
+  const units = order.unitCount ?? order.lineCount ?? order.lines?.length;
   const linesTitle = order.lines
     ?.map((l) => `${l.qtyOrdered} × ${l.sku} ${l.titleSnapshot}`)
     .join('\n');
-  const flags: [string, string][] = [];
-  if (order.priority) flags.push(['Priority', 'warn']);
-  if (order.isB2b) flags.push(['B2B', 'info']);
-  if (order.isGift) flags.push(['Gift', 'info']);
-  if (order.holdReasonCode)
-    flags.push([`Hold: ${order.holdReasonCode.replace(/_/g, ' ')}`, 'warn']);
-  if (order.riskBand === 'high') flags.push(['High risk', 'critical']);
-  if (order.slaBreached) flags.push(['SLA breached', 'critical']);
-  for (const e of order.exceptions ?? []) flags.push([EXCEPTION_LABELS[e] ?? e, 'critical']);
+  const [label, tone] = statusPill(order, shipment);
+  const score = order.riskScore;
+  const band =
+    score === null || score === undefined
+      ? 'none'
+      : (order.riskBand ?? (score >= 60 ? 'high' : score >= 30 ? 'mid' : 'low')).replace(
+          'medium',
+          'mid',
+        );
+  const firstName = order.customerName.split(' ');
+  const shortName =
+    firstName.length > 1
+      ? `${firstName[0]} ${firstName[firstName.length - 1][0]}.`
+      : order.customerName;
   return (
-    <tr className={`${focused ? 'focused' : ''}${selected ? ' selected' : ''}`.trim() || undefined}>
+    <tr
+      className={`${focused ? 'focused' : ''}${selected ? ' selected' : ''}`.trim() || undefined}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a, input, button, label')) return;
+        onOpen();
+      }}
+    >
       <td className="check">
         <input
           type="checkbox"
@@ -1018,58 +1223,70 @@ function OrderRow({
         />
       </td>
       <td>
-        <Link className="mono" to={`/orders/${order.id}`}>
+        <Link className="op-order" to={`/orders/${order.id}`}>
           {order.orderNo}
         </Link>
+        {order.priority && (
+          <span className="spill amber" style={{ marginLeft: 8, height: 20, fontSize: 11.5 }}>
+            Priority
+          </span>
+        )}
       </td>
-      <td>
-        <div className="cell-main">
-          <span className="channel-mark" aria-hidden="true">
-            {order.channel.slice(0, 2).toUpperCase()}
-          </span>{' '}
-          {order.channel === 'csv'
-            ? 'CSV'
-            : order.channel[0].toUpperCase() + order.channel.slice(1)}
-        </div>
-        {order.channelOrderId && <div className="cell-sub mono">{order.channelOrderId}</div>}
-      </td>
-      <td className="muted nowrap">{formatDateTime(order.orderDate)}</td>
-      <td>
-        <div className="cell-main">{order.customerName}</div>
-        <div className="cell-sub">
-          {order.shippingAddress.city} · {maskPhone(order.customerPhone)}
-        </div>
-      </td>
-      <td className="num" title={linesTitle}>
-        {lineCount ?? '—'}
-      </td>
-      <td className="num">
-        <div className="cell-main strong">{formatPaise(order.totalPaise)}</div>
-        <span className={`badge pay-${order.paymentMode}`}>
-          {PAYMENT_BADGE[order.paymentMode] ?? order.paymentMode}
+      <td
+        className="op-cust"
+        title={`${order.customerName} · ${order.shippingAddress.city} ${order.shippingAddress.pincode}`}
+      >
+        {shortName} ·{' '}
+        <span className="pin">
+          {order.isB2b ? 'B2B' : `${order.shippingAddress.city} ${order.shippingAddress.pincode}`}
         </span>
       </td>
       <td>
-        <StatusBadge status={order.status} />
+        <span className={`chan ${order.channel}`}>
+          <i aria-hidden="true" />
+          {channelName(order.channel)}
+        </span>
       </td>
-      <td className="muted">{location ?? '—'}</td>
-      <td className="faint" title="Courier and AWB arrive in Phase 3">
-        —
+      <td className="num" title={linesTitle}>
+        {units ?? '—'}
       </td>
-      <td className={breached ? 'danger nowrap' : 'muted nowrap'}>
-        {sla?.text ?? (order.slaBreached ? 'Breached' : '—')}
+      <td className="num amount">
+        {order.totalPaise % 100 === 0
+          ? `₹${(order.totalPaise / 100).toLocaleString('en-IN')}`
+          : formatPaise(order.totalPaise)}
       </td>
       <td>
-        <div className="flags">
-          {flags.length === 0 && <span className="faint">—</span>}
-          {flags.map(([label, tone]) => (
-            <span key={label} className={`flag ${tone}`}>
-              {label}
-            </span>
-          ))}
-        </div>
+        <span className={`pay ${order.paymentMode}`}>
+          {PAYMENT_LABEL[order.paymentMode] ?? order.paymentMode}
+        </span>
       </td>
-      <td className="muted nowrap">{ago(order.updatedAt ?? order.orderDate)}</td>
+      <td>
+        {band === 'none' ? (
+          <span className="risk none" title="Risk scoring arrives in Phase 9">
+            —
+          </span>
+        ) : (
+          <span className={`risk ${band}`} title={order.riskReasons?.join(', ')}>
+            <span className="bar">
+              <i style={{ width: `${Math.min(100, Math.max(4, score ?? 0))}%` }} />
+            </span>
+            {score}
+          </span>
+        )}
+      </td>
+      <td>
+        <span className={`spill ${tone}`}>{label}</span>
+        {order.slaBreached && !['delivered', 'cancelled', 'completed'].includes(order.status) && (
+          <span className="spill red" style={{ marginLeft: 6, height: 20, fontSize: 11.5 }}>
+            SLA
+          </span>
+        )}
+      </td>
+      <td className="op-courier" title={shipment?.courierLabel}>
+        {shipment
+          ? shipment.courierLabel.replace(/\s+(surface|air|express|standard|economy)$/i, '')
+          : '—'}
+      </td>
     </tr>
   );
 }

@@ -180,6 +180,7 @@ export interface Order {
   parentOrderId?: string | null;
   riskScore?: number | null;
   riskBand?: string | null;
+  riskReasons?: string[] | null;
   holdReasonCode?: string | null;
   customerNote?: string | null;
   expectedMarginPaise?: number | null;
@@ -188,6 +189,8 @@ export interface Order {
   updatedAt?: string;
   /** Number of lines when the list does not embed them. */
   lineCount?: number;
+  /** Total units across lines (list endpoint). */
+  unitCount?: number;
   /** Set on rows made up by the sample-data fallback (never sent by the API). */
   sample?: boolean;
 }
