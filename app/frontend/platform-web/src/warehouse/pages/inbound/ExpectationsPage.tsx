@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useCreateExpectationMutation,
   useExpectationsQuery,
@@ -54,7 +54,9 @@ export function ExpectationsPage(): JSX.Element {
   const list = useListParams({ sort: 'expected_on:asc' });
   const canReceive = usePermission('wms.inbound.receive');
   const view = (list.get('view') || 'open') as View;
-  const [creating, setCreating] = useState(false);
+  // `?new=1` (from the top-bar + New menu) opens the form straight away.
+  const [openParams] = useSearchParams();
+  const [creating, setCreating] = useState(openParams.get('new') === '1');
   const [importing, setImporting] = useState(false);
   const { data, isFetching, error, refetch } = useExpectationsQuery({
     ...list.query(['kind', 'q']),

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCreateGrnMutation, useGrnsQuery } from '../../api/warehouseApi';
 import type { GrnRow, GrnStatus } from '../../api/types';
 import {
@@ -38,7 +38,9 @@ export function GrnsPage(): JSX.Element {
   const list = useListParams({ sort: 'started_at:desc' });
   const canReceive = usePermission('wms.inbound.receive');
   const view = (list.get('view') || 'open') as View;
-  const [blind, setBlind] = useState(false);
+  // `?blind=1` (from the top-bar + New menu) opens the form straight away.
+  const [openParams] = useSearchParams();
+  const [blind, setBlind] = useState(openParams.get('blind') === '1');
   const { data, isFetching, error, refetch } = useGrnsQuery({
     ...list.query(['q']),
     location_id: locationId || undefined,

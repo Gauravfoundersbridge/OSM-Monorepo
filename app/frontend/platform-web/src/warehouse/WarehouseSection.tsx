@@ -108,6 +108,7 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="adjustments" element={<AdjustmentsPage />} />
           <Route path="adjustments/new" element={<AdjustmentNewPage />} />
           <Route path="adjustments/:id" element={<AdjustmentDetailPage />} />
+          <Route path="adjustments/:id/edit" element={<AdjustmentNewPage />} />
           <Route path="moves" element={<MovesPage />} />
           <Route path="replenishment" element={<ReplenishmentPage />} />
           <Route path="opening-stock" element={<OpeningStockPage />} />

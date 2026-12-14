@@ -30,7 +30,7 @@ function warehouseOptions(warehouses: Warehouse[], role: string) {
   ];
 }
 
-const errorText = (result: { error: unknown }): string =>
+const errorText = (result: { error?: unknown }): string =>
   (result.error as { message?: string }).message ?? 'Something went wrong';
 
 /**

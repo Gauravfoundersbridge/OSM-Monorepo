@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAdjustmentActionMutation, useAdjustmentQuery } from '../../api/warehouseApi';
 import type { AdjustmentDetail } from '../../api/types';
 import {
@@ -35,6 +35,7 @@ export function AdjustmentDetailPage(): JSX.Element {
   const report = useResultToast();
   const [noteFor, setNoteFor] = useState<'approve' | 'reject' | 'cancel' | null>(null);
   const [note, setNote] = useState('');
+  const navigate = useNavigate();
 
   if (error) return <ErrorState message={error.message ?? 'Request failed'} onRetry={refetch} />;
   if (isLoading || !a) return <Skeleton lines={6} />;
@@ -71,14 +72,24 @@ export function AdjustmentDetailPage(): JSX.Element {
         actions={
           <span className="wms-row-actions">
             {canAdjust && a.status === 'draft' && (
-              <button
-                type="button"
-                className="wms-btn primary"
-                disabled={busy}
-                onClick={() => run('submit')}
-              >
-                Submit
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="wms-btn"
+                  disabled={busy}
+                  onClick={() => navigate(`/warehouse/inventory/adjustments/${a.id}/edit`)}
+                >
+                  Edit draft
+                </button>
+                <button
+                  type="button"
+                  className="wms-btn primary"
+                  disabled={busy}
+                  onClick={() => run('submit')}
+                >
+                  Submit
+                </button>
+              </>
             )}
             {canApprovePerm && pending && a.canApprove && (
               <>

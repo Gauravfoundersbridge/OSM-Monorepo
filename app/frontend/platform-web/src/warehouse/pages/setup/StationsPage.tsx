@@ -37,7 +37,7 @@ import {
 
 type Tab = 'devices' | 'stations' | 'printers' | 'scales';
 
-const errorText = (result: { error: unknown }): string =>
+const errorText = (result: { error?: unknown }): string =>
   (result.error as { message?: string }).message ?? 'Something went wrong';
 
 /**
@@ -85,7 +85,7 @@ function Loading({
   empty,
   children,
 }: {
-  error: unknown;
+  error?: unknown;
   isLoading: boolean;
   refetch: () => void;
   empty: boolean;

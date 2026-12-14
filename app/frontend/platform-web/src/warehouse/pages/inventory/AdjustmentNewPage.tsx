@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  useAdjustmentQuery,
   useBatchesQuery,
   useCreateAdjustmentMutation,
   usePositionsQuery,
+  useUpdateAdjustmentMutation,
 } from '../../api/warehouseApi';
-import type { AdjustmentKind, AdjustmentLineInput, ReasonKind } from '../../api/types';
+import type {
+  AdjustmentDetail,
+  AdjustmentKind,
+  AdjustmentLineInput,
+  ReasonKind,
+} from '../../api/types';
 import {
   EmptyState,
+  ErrorState,
   NumberInput,
   PageHeader,
   Select,
+  Skeleton,
   TextInput,
   humanise,
   usePermission,
@@ -39,6 +48,22 @@ const KIND_HELP: Record<AdjustmentKind, string> = {
 
 export interface DraftLine extends AdjustmentLineInput {
   label: string;
+}
+
+/** A saved line as the editor holds it (draft editing; the service replaces all lines on save). */
+function toDraftLine(kind: AdjustmentKind, l: AdjustmentDetail['lines'][number]): DraftLine {
+  return {
+    skuId: l.skuId,
+    binId: l.binId ?? undefined,
+    batchId: l.batchId ?? undefined,
+    state: kind === 'found' ? undefined : l.state,
+    toBinId: l.toBinId ?? undefined,
+    qtyDelta: l.qtyDelta,
+    note: l.note ?? undefined,
+    label: `${l.skuCode} · ${l.binCode ?? 'new stock'}${l.batchNo ? ` · ${l.batchNo}` : ''}${
+      kind === 'found' ? '' : ` · ${humanise(l.state)}`
+    }${l.toBinCode ? ` → ${l.toBinCode}` : ''}`,
+  };
 }
 
 function LineEditor({
@@ -173,25 +198,62 @@ function LineEditor({
   );
 }
 
-/** New adjustment (P4-FE-05): build lines, save as draft, then submit from the detail page. */
+/**
+ * New adjustment (P4-FE-05): build lines, save as draft, then submit from the detail page.
+ * At `adjustments/:id/edit` the same form edits a draft (reason, note, lines; kind and
+ * warehouse are fixed once saved), with the draft's version as the optimistic check.
+ */
 export function AdjustmentNewPage(): JSX.Element {
+  const { id: editId } = useParams();
+  const editing = Boolean(editId);
+  const draft = useAdjustmentQuery(editId ?? '', { skip: !editing });
   const [params] = useSearchParams();
   const { locationId: selected } = useWmsLocation();
-  const locationId = params.get('location_id') || selected;
+  const locationId = draft.data?.locationId ?? (params.get('location_id') || selected);
   const canAdjust = usePermission('wms.stock.adjust');
   const navigate = useNavigate();
   const [kind, setKind] = useState<AdjustmentKind>('count');
   const [reasonCode, setReasonCode] = useState('');
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([]);
+  const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
   const reasons = useReasonOptions(REASON_KINDS[kind]);
-  const [create, { isLoading }] = useCreateAdjustmentMutation();
+  const [create, { isLoading: creating }] = useCreateAdjustmentMutation();
+  const [update, { isLoading: updating }] = useUpdateAdjustmentMutation();
+  const isLoading = creating || updating;
   const report = useResultToast();
+
+  // Load the draft into the form once (later refetches must not wipe the person's edits).
+  useEffect(() => {
+    const a = draft.data;
+    if (!a || loadedVersion !== null) return;
+    setKind(a.kind);
+    setReasonCode(a.reasonCode);
+    setNote(a.note ?? '');
+    setLines(a.lines.map((l) => toDraftLine(a.kind, l)));
+    setLoadedVersion(a.version);
+  }, [draft.data, loadedVersion]);
 
   if (!canAdjust)
     return (
       <EmptyState title="You cannot raise adjustments">Ask a supervisor or manager.</EmptyState>
     );
+  if (editing) {
+    if (draft.error)
+      return (
+        <ErrorState
+          message={(draft.error as { message?: string }).message ?? 'Request failed'}
+          onRetry={draft.refetch}
+        />
+      );
+    if (!draft.data || loadedVersion === null) return <Skeleton lines={6} />;
+    if (draft.data.status !== 'draft')
+      return (
+        <EmptyState title={`Adjustment ${draft.data.adjustmentNo} can no longer be edited`}>
+          Only drafts can be edited; this one is {humanise(draft.data.status)}.
+        </EmptyState>
+      );
+  }
   if (!locationId) return <EmptyState title="Choose a warehouse first" />;
 
   const changeKind = (next: AdjustmentKind): void => {
@@ -199,7 +261,24 @@ export function AdjustmentNewPage(): JSX.Element {
     setReasonCode('');
     setLines([]);
   };
+  const strip = (all: DraftLine[]): AdjustmentLineInput[] =>
+    all.map(({ label: _l, ...line }) => {
+      void _l;
+      return line;
+    });
   const save = async (): Promise<void> => {
+    if (editing && draft.data && loadedVersion !== null) {
+      const result = await update({
+        id: draft.data.id,
+        version: loadedVersion,
+        reasonCode,
+        note,
+        lines: strip(lines),
+      });
+      if (report(result, 'Draft updated'))
+        navigate(`/warehouse/inventory/adjustments/${draft.data.id}`);
+      return;
+    }
     const result = await create({
       locationId,
       kind,
@@ -217,12 +296,20 @@ export function AdjustmentNewPage(): JSX.Element {
   return (
     <>
       <PageHeader
-        title="New adjustment"
+        title={editing ? `Edit draft ${draft.data?.adjustmentNo ?? ''}` : 'New adjustment'}
         subtitle={KIND_HELP[kind]}
         crumbs={[
           { label: 'Inventory' },
           { label: 'Adjustments', to: '/warehouse/inventory/adjustments' },
-          { label: 'New' },
+          ...(editing && draft.data
+            ? [
+                {
+                  label: draft.data.adjustmentNo,
+                  to: `/warehouse/inventory/adjustments/${draft.data.id}`,
+                },
+                { label: 'Edit' },
+              ]
+            : [{ label: 'New' }]),
         ]}
       />
       <InventoryNav />
@@ -233,6 +320,8 @@ export function AdjustmentNewPage(): JSX.Element {
             label="Kind"
             value={kind}
             options={options(ADJUSTMENT_KINDS)}
+            disabled={editing}
+            hint={editing ? 'The kind is fixed once a draft is saved.' : undefined}
             onChange={(e) => changeKind(e.target.value as AdjustmentKind)}
           />
           <Select
@@ -292,7 +381,7 @@ export function AdjustmentNewPage(): JSX.Element {
             disabled={!reasonCode || lines.length === 0 || isLoading}
             onClick={save}
           >
-            Save draft
+            {editing ? 'Save changes' : 'Save draft'}
           </button>
         </div>
       </div>

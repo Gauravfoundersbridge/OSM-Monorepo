@@ -4,6 +4,8 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import './theme.css';
+// Client design (14 Dec): loaded after module CSS so it re-skins every module.
+import './shell/client-design.css';
 import { store } from './store';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

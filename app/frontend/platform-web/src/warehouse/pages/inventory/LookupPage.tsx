@@ -1,4 +1,5 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { useLazyLookupQuery } from '../../api/warehouseApi';
 import type { LookupResult } from '../../api/types';
@@ -36,8 +37,14 @@ export function LookupPage(): JSX.Element {
 }
 
 function Lookup({ locationId }: { locationId: string }): JSX.Element {
-  const [code, setCode] = useState('');
+  // `?code=` (from the top-bar search) looks the code up straight away.
+  const [params] = useSearchParams();
+  const initial = params.get('code')?.trim() ?? '';
+  const [code, setCode] = useState(initial);
   const [run, result] = useLazyLookupQuery();
+  useEffect(() => {
+    if (initial) void run({ locationId, code: initial });
+  }, [initial, locationId, run]);
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (code.trim()) void run({ locationId, code: code.trim() });
