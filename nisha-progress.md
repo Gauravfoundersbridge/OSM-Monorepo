@@ -15,6 +15,8 @@
 
 ## Start here (next session)
 
+> **2026-12-14 (evening):** client UI design applied to the warehouse module and platform shell, draft-edit for adjustments, typecheck fix — see Session 9. Run locally: API `:3104` (this checkout's `.env`), web with `VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104 npm run dev -w platform-web`.
+
 > **2026-12-14 update:** P6 BE-03…06, FE-01, QA-01 done and pushed to `nisha-feat`. Next: approval of P6-DEC-01 (D-07) to start the floor PWA (P6-FL-01…06), and P6-D5 sign-off. Details in Session 8 below; the table that follows is from 2026-12-13.
 
 | Item                              | Value                                                                                                                                                                                                                                                                     |
@@ -41,6 +43,18 @@
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 9 — 2026-12-14 — Client UI design for the warehouse module
+
+- **Why:** the client shared a target design (orders list screenshot); Order Management moved to it the same day; applied here so both modules look the same. Existing structure, components and routes kept.
+- **Look:** new `src/shell/client-design.css` (loaded last in `main.tsx`) maps `--cos-*` and `--wms-*` to the client palette (warm paper ground, deep-green ink) and restyles top bar, buttons (pills), tabs and sub-nav (pill row, active in ink), cards, KPI tiles, tables, empty states. Warehouse/theme CSS files are not edited.
+- **Shell:** `PlatformShell.tsx` — light top bar (module chip, breadcrumbs, search, help, alerts, **+ New** create menu: product, expected receipt, blind GRN, stock adjustment, warehouse, bins bulk, order) and a floating module dock (Home, Orders, Warehouse, Books, Recon, AI, Settings; `nav[aria-label=Modules]` kept). Search in the warehouse opens Lookup with the code.
+- **Warehouse layout:** `WarehouseLayout.tsx` — card sidebar with collapsible sections from `layout/nav.ts` (built from `sections.ts`; Inbound, Inventory, Setup expand into their screens; planned sections keep their phase badge), auto icon rail below 1360 px, location + acting-user bar kept; pages fill the screen (last panel stretches) with motion (off under reduced motion). Icons in `src/shell/icons.tsx`.
+- **Dashboard redesigned** (`pages/DashboardPage.tsx`, same data and permissions): headline stock strip with **Show all metrics**, inbound flow as a 4-step pipeline (due → receiving → QC → put-away), units by stock state beside a **Needs attention** list (negative risk, near-expiry, approvals, blocked batches, overdue receipts, expiring reservations; each links to its filtered list), then expiry / movements / coming next; system and foundation checks folded into a collapsible **System status**. All ledger reason codes now have readable labels.
+- **Pending work done:** P4 "draft-edit UI" — `adjustments/:id/edit` reuses the new-adjustment form (reason, note, lines; kind and warehouse fixed), saves via `PUT /wms/adjustments/:id` with the version check; **Edit draft** button on the draft's record. `Select` gained an optional `hint`. Lookup accepts `?code=`; Expected receipts `?new=1` and GRNs `?blind=1` open their create forms (used by + New).
+- **Fixed:** `nisha-feat` HEAD failed `tsc -b` (13 errors in `StationsPage.tsx` / `UsersPage.tsx`: `errorText` / `Loading` required `error` but RTK results make it optional). Type-only fix.
+- **Tests:** web typecheck, lint, 132/132 (one assertion in `setup.test.tsx` scoped to the page, since the sidebar now links the same setup screens). Screenshots of 16 warehouse pages at 1440 px against the local API.
+- **Not changed:** backend, API calls, routes other than the new edit route, data.
 
 ### Session 8 — 2026-12-14 — Product setup, users, go-live, platform UI, P6 floor backend + web screens
 

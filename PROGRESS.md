@@ -165,3 +165,11 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
 - Also: SKU create/edit, product CSV import, Users & roles, opening stock upload with dry run, one platform shell + Home.
 - Tests: backend unit 138, e2e 49, web 132; lint, typecheck, build green. Pushed to `nisha-feat`.
 - WMS progress: 92 of 142 tasks (≈65%). Blocked: floor PWA on D-07; P6-D5 durations need founder approval.
+
+### 2026-12-14 (evening) — Nisha: client UI design for the warehouse module
+
+- Client design (same look as Order Management): `src/shell/client-design.css`, new `PlatformShell` top bar + **+ New** menu + module dock, warehouse card sidebar (`warehouse/layout/nav.ts`), full-height panels, motion.
+- Warehouse dashboard redesigned: stock strip + show all metrics, inbound pipeline, needs-attention list, folded system status.
+- Pending warehouse UI done: adjustment draft-edit (`/warehouse/inventory/adjustments/:id/edit`). Fixed the branch's `tsc -b` errors in Stations/Users pages.
+- Checks: typecheck, lint, 132/132 web tests; local run against the warehouse API on :3104. Details: `nisha-progress.md` Session 9.
+
