@@ -5,6 +5,7 @@
   "scripts": {
     "prebuild": "rimraf dist .tsbuildinfo",
     "build": "nest build",
+    "predev": "rimraf .tsbuildinfo",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "prestart:dev": "rimraf dist .tsbuildinfo",

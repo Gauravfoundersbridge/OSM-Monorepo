@@ -43,7 +43,7 @@ export function HomePage(): JSX.Element {
         <h1>Commerce operations, in one place</h1>
         <p>
           Orders, warehouse, accounting, reconciliation and analytics share this one address. Pick a
-          module above or start from a common task below.
+          module or start from a common task below.
         </p>
       </section>
 

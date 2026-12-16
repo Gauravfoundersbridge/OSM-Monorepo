@@ -34,10 +34,10 @@ describe('Platform shell (one address for every module)', () => {
   });
 
   it('keeps the top bar on module pages and marks the current module', () => {
-    renderAt('/accounting');
-    expect(screen.getByRole('heading', { name: 'Accounting' })).toBeInTheDocument();
+    renderAt('/reconciliation');
+    expect(screen.getByRole('heading', { name: 'Reconciliation' })).toBeInTheDocument();
     const bar = screen.getByRole('navigation', { name: 'Modules' });
-    expect(within(bar).getByRole('link', { name: /Accounting/ })).toHaveClass('active');
+    expect(within(bar).getByRole('link', { name: /Reconciliation/ })).toHaveClass('active');
   });
 
   it('moves sign-in to /login', () => {
