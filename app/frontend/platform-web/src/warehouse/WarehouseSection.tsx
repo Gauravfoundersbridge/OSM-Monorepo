@@ -1,8 +1,29 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { WarehouseLayout } from './layout/WarehouseLayout';
 import { SkuDetailPage } from './pages/catalogue/SkuDetailPage';
+import { SkuFormPage } from './pages/catalogue/SkuFormPage';
+import { SkuImportPage } from './pages/catalogue/SkuImportPage';
 import { SkusPage } from './pages/catalogue/SkusPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ExpectationDetailPage } from './pages/inbound/ExpectationDetailPage';
+import { ExpectationsPage } from './pages/inbound/ExpectationsPage';
+import { GrnDetailPage } from './pages/inbound/GrnDetailPage';
+import { GrnsPage } from './pages/inbound/GrnsPage';
+import { PutawayPage } from './pages/inbound/PutawayPage';
+import { QcQueuePage } from './pages/inbound/QcQueuePage';
+import { AdjustmentDetailPage } from './pages/inventory/AdjustmentDetailPage';
+import { AdjustmentNewPage } from './pages/inventory/AdjustmentNewPage';
+import { AdjustmentsPage } from './pages/inventory/AdjustmentsPage';
+import { BatchesPage } from './pages/inventory/BatchesPage';
+import { HoldsPage } from './pages/inventory/HoldsPage';
+import { LedgerPage } from './pages/inventory/LedgerPage';
+import { MovesPage } from './pages/inventory/MovesPage';
+import { LookupPage } from './pages/inventory/LookupPage';
+import { OpeningStockPage } from './pages/inventory/OpeningStockPage';
+import { ReplenishmentPage } from './pages/inventory/ReplenishmentPage';
+import { ReservationsPage } from './pages/inventory/ReservationsPage';
+import { StockByBinPage } from './pages/inventory/StockByBinPage';
+import { StockBySkuPage } from './pages/inventory/StockBySkuPage';
 import { KitPage } from './pages/KitPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { BinBulkCreatePage } from './pages/setup/BinBulkCreatePage';
@@ -10,6 +31,9 @@ import { BinDetailPage } from './pages/setup/BinDetailPage';
 import { BinImportPage } from './pages/setup/BinImportPage';
 import { BinsPage } from './pages/setup/BinsPage';
 import { BinTypesPage } from './pages/setup/BinTypesPage';
+import { PutawayRulesPage } from './pages/setup/PutawayRulesPage';
+import { StationsPage } from './pages/setup/StationsPage';
+import { UsersPage } from './pages/setup/UsersPage';
 import { ReasonsPage } from './pages/setup/ReasonsPage';
 import { SetupHomePage } from './pages/setup/SetupHomePage';
 import { ThresholdsPage } from './pages/setup/ThresholdsPage';
@@ -21,9 +45,9 @@ import { WAREHOUSE_SECTIONS } from './sections';
 import './warehouse.css';
 
 /** Sections with real screens; the rest show their planned-phase placeholder. */
-const BUILT = new Set(['dashboard', 'setup', 'catalogue']);
+const BUILT = new Set(['dashboard', 'setup', 'catalogue', 'inventory', 'inbound']);
 
-/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06). */
+/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06, P4-FE-01..05, P5-FE-01). */
 export function WarehouseSectionRoutes(): JSX.Element {
   return (
     <Routes>
@@ -46,14 +70,50 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="bin-types" element={<BinTypesPage />} />
           <Route path="reasons" element={<ReasonsPage />} />
           <Route path="thresholds" element={<ThresholdsPage />} />
+          <Route path="putaway-rules" element={<PutawayRulesPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="stations" element={<StationsPage />} />
           <Route path="*" element={<Navigate to="/warehouse/setup" replace />} />
         </Route>
 
         <Route path="catalogue">
           <Route index element={<Navigate to="skus" replace />} />
           <Route path="skus" element={<SkusPage />} />
+          <Route path="skus/new" element={<SkuFormPage />} />
+          <Route path="skus/import" element={<SkuImportPage />} />
           <Route path="skus/:id" element={<SkuDetailPage />} />
+          <Route path="skus/:id/edit" element={<SkuFormPage />} />
           <Route path="*" element={<Navigate to="/warehouse/catalogue/skus" replace />} />
+        </Route>
+
+        <Route path="inbound">
+          <Route index element={<Navigate to="expected" replace />} />
+          <Route path="expected" element={<ExpectationsPage />} />
+          <Route path="expected/:id" element={<ExpectationDetailPage />} />
+          <Route path="grns" element={<GrnsPage />} />
+          <Route path="grns/:id" element={<GrnDetailPage />} />
+          <Route path="qc" element={<QcQueuePage />} />
+          <Route path="putaway" element={<PutawayPage />} />
+          <Route path="*" element={<Navigate to="/warehouse/inbound/expected" replace />} />
+        </Route>
+
+        <Route path="inventory">
+          <Route index element={<Navigate to="stock" replace />} />
+          <Route path="stock" element={<StockBySkuPage />} />
+          <Route path="bins" element={<StockByBinPage />} />
+          <Route path="batches" element={<BatchesPage />} />
+          <Route path="ledger" element={<LedgerPage />} />
+          <Route path="reservations" element={<ReservationsPage />} />
+          <Route path="holds" element={<HoldsPage />} />
+          <Route path="adjustments" element={<AdjustmentsPage />} />
+          <Route path="adjustments/new" element={<AdjustmentNewPage />} />
+          <Route path="adjustments/:id" element={<AdjustmentDetailPage />} />
+          <Route path="adjustments/:id/edit" element={<AdjustmentNewPage />} />
+          <Route path="moves" element={<MovesPage />} />
+          <Route path="replenishment" element={<ReplenishmentPage />} />
+          <Route path="opening-stock" element={<OpeningStockPage />} />
+          <Route path="lookup" element={<LookupPage />} />
+          <Route path="*" element={<Navigate to="/warehouse/inventory/stock" replace />} />
         </Route>
 
         {WAREHOUSE_SECTIONS.filter((s) => !BUILT.has(s.path)).map((section) => (

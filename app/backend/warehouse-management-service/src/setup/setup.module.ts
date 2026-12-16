@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BundleComponent } from '../catalogue/entities/bundle-component.entity';
 import { SkuBarcode } from '../catalogue/entities/sku-barcode.entity';
 import { Sku } from '../catalogue/entities/sku.entity';
+import { SkuImportController, SkuImportService } from '../catalogue/skus/sku-import';
 import { SkusController, SkusService } from '../catalogue/skus/skus';
 import { BinTypesController, BinTypesService } from './bin-types/bin-types';
 import { BinsController } from './bins/bins.controller';
@@ -43,6 +44,7 @@ import { ZonesController, ZonesService } from './zones/zones';
     BinTypesController,
     BinsController,
     ReferenceDataController,
+    SkuImportController, // before SkusController: "skus/import-template" must not hit "skus/:id"
     SkusController,
   ],
   providers: [
@@ -52,6 +54,7 @@ import { ZonesController, ZonesService } from './zones/zones';
     BinsService,
     ReferenceDataService,
     SkusService,
+    SkuImportService,
   ],
   exports: [
     WarehousesService,

@@ -134,13 +134,11 @@ suite('stock engine (PostgreSQL)', () => {
       `INSERT INTO wms.tenants (id, code, name) VALUES ($1, 'IT', 'Integration tenant')`,
       [ORG],
     );
-    await app
-      .get(ReferenceDataService)
-      .create(ctx, ReasonCode, 'reason_code', {
-        kind: 'block',
-        code: 'maintenance',
-        label: 'Maintenance',
-      });
+    await app.get(ReferenceDataService).create(ctx, ReasonCode, 'reason_code', {
+      kind: 'block',
+      code: 'maintenance',
+      label: 'Maintenance',
+    });
     const wh = app.get(WarehousesService);
     ids.loc = (
       await wh.create(ctx, { code: 'IT-WH1', name: 'IT warehouse', kind: 'warehouse' })

@@ -79,6 +79,10 @@ export interface WarehouseProfile {
   countVariancePct: string;
   reservationExpiryHours: number;
   strictFefo: boolean;
+  /** P5: excess above expected that a Manager must approve, in percent. */
+  receiptExcessTolerancePct?: string;
+  /** P5: put-away tasks older than this raise the dashboard alert. */
+  putawayAgeingHours?: number;
   version: number;
 }
 
@@ -370,6 +374,37 @@ export interface SkuDetail {
   components: { id: string; code: string; name: string; qty: number }[];
   stock: SkuStockRow[];
   batches: SkuBatch[];
+  version: number;
+}
+
+export type SkuBarcodeKind = 'unit' | 'inner' | 'case' | 'gtin';
+
+/** Body of `POST /wms/catalogue/skus` and `PATCH /wms/catalogue/skus/:id` (Products screen). */
+export interface SkuInput {
+  code?: string;
+  name?: string;
+  category?: string;
+  subCategory?: string;
+  brand?: string;
+  itemClass?: string;
+  uom?: string;
+  weightG?: number;
+  lengthMm?: number;
+  widthMm?: number;
+  heightMm?: number;
+  mrpPaise?: string;
+  standardCostPaise?: string;
+  hsnCode?: string;
+  imageUrl?: string;
+  isBatchTracked?: boolean;
+  isExpiryTracked?: boolean;
+  isSerialCaptured?: boolean;
+  minShelfLifeDays?: number;
+  abcClass?: 'A' | 'B' | 'C';
+  status?: 'active' | 'inactive';
+  barcodes?: { barcode: string; kind: SkuBarcodeKind; qtyPer: number }[];
+  components?: { componentCode: string; qty: number }[];
+  version?: number;
 }
 
 export type QueryParams = Record<string, string | number | boolean | undefined>;
@@ -417,5 +452,928 @@ export interface DashboardSummary {
     locationCode: string;
     sellableAvailable: number;
     reservedUnpinned: number;
+  }[];
+  /** P4: open work and stock controls. */
+  operations?: {
+    activeHolds: number;
+    heldQty: number;
+    pendingApprovals: number;
+    openAdjustments: number;
+    openMoves: number;
+    openReplenishment: number;
+    blockedBatches: number;
+  };
+  /** P5: inbound vs received today, open receiving work and the put-away ageing alert. */
+  inbound?: {
+    expectedToday: number;
+    expectedTodayQty: number;
+    receivedTodayQty: number;
+    overdue: number;
+    openGrns: number;
+    excessPending: number;
+    qcPending: number;
+    putawayOpen: number;
+    putawayAgeing: { tasks: number; units: number; oldest: string | null };
+  };
+}
+
+// ---------------------------------------------------------------- P4: inventory screens
+
+export type StockState =
+  | 'received'
+  | 'qc_hold'
+  | 'available'
+  | 'reserved'
+  | 'picked'
+  | 'packed'
+  | 'dispatched'
+  | 'returned'
+  | 'damaged'
+  | 'scrapped';
+
+/** GET /wms/inventory: stock by SKU × location (§5.6 columns). */
+export interface StockRow {
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  category: string | null;
+  imageUrl: string | null;
+  abcClass: string | null;
+  isBatchTracked: boolean;
+  isExpiryTracked: boolean;
+  locationId: string;
+  locationCode: string;
+  onHand: number;
+  available: number;
+  sellableAvailable: number;
+  reservedUnpinned: number;
+  reservedPinned: number;
+  received: number;
+  qcHold: number;
+  picked: number;
+  packed: number;
+  damaged: number;
+  returned: number;
+  inTransit: number;
+  heldQty: number;
+  availableToPromise: number;
+  negativeRisk: boolean;
+  binCount: number;
+  nearestExpiry: string | null;
+  lastMovementAt: string | null;
+  /** Stripped by the server without wms.valuation.read. */
+  valuePaise?: string;
+}
+
+/** GET /wms/inventory/positions */
+export interface PositionRow {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  locationKind: LocationKind;
+  binId: string | null;
+  binCode: string | null;
+  zoneCode: string | null;
+  zoneKind: ZoneKind | null;
+  binStatus: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  batchStatus: string | null;
+  state: StockState;
+  qty: number;
+  held: boolean;
+  lastMovementAt: string;
+}
+
+export interface BinStockContent {
+  id: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  state: StockState;
+  qty: number;
+  held: boolean;
+}
+
+/** GET /wms/inventory/bins: stock by bin (§5.7). */
+export interface StockBinRow {
+  id: string;
+  code: string;
+  locationId: string;
+  locationCode: string;
+  zoneCode: string;
+  zoneKind: ZoneKind;
+  binTypeCode: string;
+  capacityMeasure: 'units' | 'volume' | 'weight';
+  status: 'active' | 'blocked' | 'full';
+  blockReason: string | null;
+  overCapacity: boolean;
+  isPickable: boolean;
+  lastCountedAt: string | null;
+  utilisationPct: number | null;
+  usedUnits: number;
+  binHeld: boolean;
+  contents: BinStockContent[];
+}
+
+export type BatchStatus = 'active' | 'expired' | 'recalled' | 'blocked';
+
+/** GET /wms/batches (P3 + P4 columns). */
+export interface BatchRow {
+  id: string;
+  batchNo: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  manufacturedOn: string | null;
+  expiresOn: string | null;
+  receivedOn: string | null;
+  status: BatchStatus;
+  expiryBucket: string;
+  daysToExpiry: number | null;
+  unitCostPaise?: string | null;
+  onHand: number;
+  binCount: number;
+  locationCount: number;
+  qtyByState: Partial<Record<StockState, number>>;
+  statusReason: string | null;
+  statusNote: string | null;
+  statusChangedAt: string | null;
+}
+
+export interface BatchList extends ListResponse<BatchRow> {
+  buckets: { bucket: string; batches: number; qty: number }[];
+}
+
+export interface BatchActionResult {
+  id: string;
+  batchNo: string;
+  status: BatchStatus;
+  locations: number;
+  sweep: { expired: number; drafts: number; moveTasks: number; skipped: string[] } | null;
+}
+
+/** GET /wms/ledger (keyset paging). */
+export interface LedgerRow {
+  id: string;
+  postingId: string;
+  recordedAt: string;
+  occurredAt: string;
+  locationCode: string;
+  skuCode: string;
+  skuName: string;
+  batchNo: string | null;
+  fromBin: string | null;
+  toBin: string | null;
+  fromState: StockState | null;
+  toState: StockState | null;
+  qty: number;
+  reasonCode: string;
+  documentKind: string;
+  documentId: string;
+  unitCostPaise?: string | null;
+  actorUserId: string | null;
+  actorName: string | null;
+  note: string | null;
+}
+
+export interface LedgerPage {
+  data: LedgerRow[];
+  meta: { limit: number; next_cursor: string | null };
+}
+
+export type ReservationStatus = 'active' | 'picked' | 'released' | 'expired' | 'consumed';
+
+export interface ReservationRow {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  binId: string | null;
+  binCode: string | null;
+  batchId: string | null;
+  batchNo: string | null;
+  qty: number;
+  pickedQty: number;
+  ownerKind: 'order_line' | 'transfer_line' | 'kitting';
+  ownerId: string;
+  status: ReservationStatus;
+  expiresAt: string | null;
+  createdAt: string;
+  releasedAt: string | null;
+  releaseReason: string | null;
+}
+
+export type HoldScope = 'bin' | 'batch' | 'sku' | 'item';
+
+export interface HoldRow {
+  id: string;
+  locationId: string | null;
+  locationCode: string | null;
+  scopeKind: HoldScope;
+  scopeId: string;
+  scopeLabel: string;
+  reasonCode: string;
+  reasonLabel: string | null;
+  note: string | null;
+  placedByName: string | null;
+  placedAt: string;
+  releasedByName: string | null;
+  releasedAt: string | null;
+  releaseReason: string | null;
+  heldQty: number;
+  onHandQty: number;
+}
+
+export interface HoldInput {
+  locationId: string;
+  scopeKind: HoldScope;
+  scopeId: string;
+  reasonCode: string;
+  note?: string;
+}
+
+export type AdjustmentKind = 'count' | 'damage' | 'found' | 'scrap' | 'correction';
+export type AdjustmentStatus =
+  'draft' | 'pending_approval' | 'approved' | 'posted' | 'rejected' | 'cancelled';
+export type ApprovalLevel = 'none' | 'manager' | 'owner';
+
+export interface AdjustmentRow {
+  id: string;
+  adjustmentNo: string;
+  locationId: string;
+  locationCode: string;
+  kind: AdjustmentKind;
+  reasonCode: string;
+  reasonLabel: string | null;
+  note: string | null;
+  status: AdjustmentStatus;
+  requiredLevel: ApprovalLevel;
+  /** Stripped by the server without wms.valuation.read. */
+  totalValuePaise?: string;
+  sourceKind: 'manual' | 'batch_sweep';
+  createdAt: string;
+  createdByName: string | null;
+  submittedByName: string | null;
+  submittedAt: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  postedAt: string | null;
+  lineCount: number;
+  netQty: number;
+  version: number;
+}
+
+export interface AdjustmentLine {
+  id: string;
+  lineNo: number;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  binId: string | null;
+  binCode: string | null;
+  toBinId: string | null;
+  toBinCode: string | null;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  state: StockState;
+  qtyDelta: number;
+  unitCostPaise?: string;
+  valuePaise?: string;
+  note: string | null;
+  currentQty: number;
+}
+
+export interface AdjustmentDetail extends AdjustmentRow {
+  locationKind: LocationKind;
+  sourceId: string | null;
+  decisionNote: string | null;
+  postedByName: string | null;
+  postingId: string | null;
+  negativeValuePaise?: string;
+  positiveValuePaise?: string;
+  lines: AdjustmentLine[];
+  thresholds?: { managerPaise: string; ownerPaise: string };
+  canApprove: boolean;
+  approvalBlockedBy: 'NOT_PERMITTED' | 'OWNER_REQUIRED' | 'LIMIT_EXCEEDED' | 'SELF' | null;
+}
+
+export interface AdjustmentLineInput {
+  skuId: string;
+  binId?: string;
+  toBinId?: string;
+  batchId?: string;
+  state?: StockState;
+  qtyDelta: number;
+  note?: string;
+}
+
+export interface AdjustmentInput {
+  locationId: string;
+  kind: AdjustmentKind;
+  reasonCode: string;
+  note?: string;
+  lines: AdjustmentLineInput[];
+}
+
+export type MoveTaskStatus = 'open' | 'in_progress' | 'done' | 'cancelled';
+
+export interface MoveTaskRow {
+  id: string;
+  taskNo: string;
+  kind: 'move' | 'replenishment';
+  source: 'manual' | 'min_max' | 'wave_shortfall' | 'quarantine';
+  status: MoveTaskStatus;
+  locationId: string;
+  locationCode: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  fromBinId: string;
+  fromBinCode: string;
+  toBinId: string;
+  toBinCode: string;
+  toBinStatus: string;
+  state: StockState;
+  qty: number;
+  movedQty: number | null;
+  ruleId: string | null;
+  note: string | null;
+  cancelledReason: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  executedAt: string | null;
+  executedByName: string | null;
+  fromBinQty: number;
+  version: number;
+}
+
+export interface MoveInput {
+  locationId: string;
+  skuId: string;
+  batchId?: string;
+  fromBinId: string;
+  toBinId: string;
+  qty: number;
+  state?: StockState;
+  note?: string;
+  executeNow?: boolean;
+}
+
+export interface ReplenishmentRule {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  binId: string;
+  binCode: string;
+  binStatus: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  minQty: number;
+  maxQty: number;
+  isActive: boolean;
+  currentQty: number;
+  openTaskQty: number;
+  belowMin: boolean;
+  version: number;
+}
+
+export interface GenerateResult {
+  rulesChecked: number;
+  belowMin: number;
+  tasksCreated: number;
+  short: { skuCode: string; binCode: string; shortQty: number }[];
+}
+
+// ---------------------------------------------------------------- P5: inbound
+
+export type ExpectationKind = 'po' | 'asn' | 'transfer' | 'return';
+export type ExpectationStatus =
+  'expected' | 'overdue' | 'partially_received' | 'received' | 'closed' | 'cancelled';
+export type GrnStatus =
+  'open' | 'counting' | 'qc_pending' | 'qc_done' | 'putaway_pending' | 'posted' | 'cancelled';
+/** Result of one QC check (wms.qc_checks.outcome). */
+export type QcOutcome = 'pass' | 'fail' | 'partial';
+export type QcLineStatus = 'not_required' | 'pending' | 'passed' | 'failed' | 'partial';
+export type PutawayTarget =
+  'fixed_bin' | 'same_sku_bin' | 'zone' | 'nearest_empty' | 'bulk_or_pick';
+export type PutawayTaskStatus = 'open' | 'in_progress' | 'done' | 'cancelled' | 'exception';
+
+export interface ExpectationRow {
+  id: string;
+  expectationNo: string;
+  kind: ExpectationKind;
+  referenceNo: string;
+  sourceKind: 'manual' | 'csv' | 'books' | 'oms' | 'transfer';
+  vendorName: string | null;
+  expectedOn: string;
+  appointmentAt: string | null;
+  dock: string | null;
+  status: ExpectationStatus;
+  locationId: string;
+  locationCode: string;
+  closeReason: string | null;
+  lines: number;
+  expectedQty: number;
+  receivedQty: number;
+  grnCount: number;
+  createdAt: string;
+  version: number;
+}
+
+export interface ExpectationLine {
+  id: string;
+  lineNo: number;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  isBatchTracked: boolean;
+  isExpiryTracked: boolean;
+  expectedQty: number;
+  receivedQty: number;
+  openQty: number;
+  unitCostPaise: string | null;
+  batchRequired: boolean;
+  note: string | null;
+}
+
+export interface ExpectationDetail extends Omit<
+  ExpectationRow,
+  'lines' | 'expectedQty' | 'receivedQty' | 'grnCount'
+> {
+  sourceId: string | null;
+  notes: string | null;
+  closeNote: string | null;
+  closedAt: string | null;
+  closedByName: string | null;
+  createdByName: string | null;
+  lines: ExpectationLine[];
+  grns: {
+    id: string;
+    grnNo: string;
+    status: GrnStatus;
+    isBlind: boolean;
+    startedAt: string;
+    postedAt: string | null;
+    receivedQty: number;
+  }[];
+}
+
+export interface ExpectationInput {
+  locationId: string;
+  kind: ExpectationKind;
+  referenceNo: string;
+  vendorName?: string;
+  expectedOn: string;
+  appointmentAt?: string;
+  dock?: string;
+  notes?: string;
+  lines: { skuId: string; expectedQty: number; unitCostPaise?: string }[];
+}
+
+export interface ExpectationImportReport {
+  rows: number;
+  expectations: number;
+  lines: number;
+  problems: { row: number; message: string }[];
+  created: { id: string; expectationNo: string }[];
+}
+
+export interface GrnRow {
+  id: string;
+  grnNo: string;
+  kind: string;
+  status: GrnStatus;
+  isBlind: boolean;
+  blindReason: 'no_expectation' | 'closed_expectation' | null;
+  locationId: string;
+  locationCode: string;
+  expectationId: string | null;
+  expectationNo: string | null;
+  referenceNo: string | null;
+  vendorName: string | null;
+  docketNo: string | null;
+  qcRequired: boolean;
+  excessStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  lines: number;
+  expectedQty: number;
+  receivedQty: number;
+  acceptedQty: number;
+  rejectedQty: number;
+  startedAt: string;
+  receivedByName: string | null;
+  postedAt: string | null;
+  putawayCompletedAt: string | null;
+  version: number;
+}
+
+export interface GrnLine {
+  id: string;
+  lineNo: number;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  itemClass: string;
+  isBatchTracked: boolean;
+  isExpiryTracked: boolean;
+  skuWeightG: number | null;
+  weightNeedsReview: boolean;
+  expectationLineId: string | null;
+  expectedQty: number;
+  receivedQty: number;
+  acceptedQty: number;
+  rejectedQty: number;
+  batchNo: string | null;
+  batchId: string | null;
+  manufacturedOn: string | null;
+  expiresOn: string | null;
+  unitWeightG: number | null;
+  unitCostPaise: string | null;
+  damagePhotoIds: string[];
+  qcRequired: boolean;
+  qcStatus: QcLineStatus;
+  putawayStatus: string;
+  notes: string | null;
+  /** Units above expected beyond the tolerance (per SKU). */
+  excessQty: number;
+  /** Missing batch / expiry and similar: must be fixed before the count completes. */
+  problems: string[];
+}
+
+export interface GrnDetail extends Omit<
+  GrnRow,
+  'lines' | 'expectedQty' | 'receivedQty' | 'acceptedQty' | 'rejectedQty'
+> {
+  expectationStatus: ExpectationStatus | null;
+  vehicleNo: string | null;
+  receivingBinId: string;
+  receivingBinCode: string;
+  excessNote: string | null;
+  excessDecidedAt: string | null;
+  excessDecidedByName: string | null;
+  completedAt: string | null;
+  receivedBy: string | null;
+  postedByName: string | null;
+  cancelledReason: string | null;
+  notes: string | null;
+  tolerancePct: number | null;
+  needsExcessApproval: boolean;
+  lines: GrnLine[];
+  putawayTasks: {
+    id: string;
+    taskNo: string;
+    labelNo: string;
+    grnLineId: string;
+    status: PutawayTaskStatus;
+    qty: number;
+    qtyDone: number;
+    suggestedBinCode: string | null;
+    assignedToName: string | null;
+  }[];
+  qcChecks: {
+    id: string;
+    grnLineId: string;
+    outcome: QcOutcome;
+    acceptedQty: number;
+    rejectedQty: number;
+    reasonCode: string | null;
+    rejectedTo: string | null;
+    photoFileIds: string[];
+    batchHoldId: string | null;
+    checkedAt: string;
+    checkedByName: string | null;
+    note: string | null;
+  }[];
+}
+
+export interface GrnLineInput {
+  batchNo?: string;
+  expiresOn?: string;
+  manufacturedOn?: string;
+  unitWeightG?: number;
+  notes?: string;
+}
+
+export interface QcChecklistStep {
+  step: string;
+  type?: string;
+  photoRequired?: boolean;
+}
+
+export interface QcQueueRow {
+  grnLineId: string;
+  grnId: string;
+  grnNo: string;
+  locationId: string;
+  locationCode: string;
+  vendorName: string | null;
+  receivedAt: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  itemClass: string;
+  batchNo: string | null;
+  batchId: string | null;
+  expiresOn: string | null;
+  receivedQty: number;
+  qcStatus: QcLineStatus;
+  damagePhotoIds: string[];
+  checklist: { id: string; name: string; steps: QcChecklistStep[] } | null;
+  checkId: string | null;
+  outcome: QcOutcome | null;
+  acceptedQty: number | null;
+  rejectedQty: number | null;
+  reasonCode: string | null;
+  rejectedTo: string | null;
+  checkedAt: string | null;
+  checkedByName: string | null;
+  note: string | null;
+}
+
+export interface QcResultInput {
+  acceptedQty: number;
+  rejectedQty: number;
+  reasonCode?: string;
+  rejectedTo?: 'damaged' | 'vendor_return';
+  results?: { step: string; passed?: boolean; note?: string }[];
+  photoFileIds?: string[];
+  holdBatch?: boolean;
+  note?: string;
+}
+
+export interface PutawaySuggestion {
+  binId: string;
+  binCode: string;
+  ruleId: string | null;
+  ruleName: string;
+  freeUnits: number;
+  fits: boolean;
+}
+
+export interface PutawayTaskRow {
+  id: string;
+  taskNo: string;
+  labelNo: string;
+  status: PutawayTaskStatus;
+  locationId: string;
+  locationCode: string;
+  grnId: string;
+  grnNo: string;
+  grnLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  qty: number;
+  qtyDone: number;
+  remaining: number;
+  fromBinId: string;
+  fromBinCode: string;
+  suggestedBinId: string | null;
+  suggestedBinCode: string | null;
+  suggestions: PutawaySuggestion[];
+  ruleId: string | null;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  ageing: boolean;
+  version: number;
+}
+
+export interface PutawayTaskDetail extends PutawayTaskRow {
+  lines: {
+    id: string;
+    toBinId: string;
+    toBinCode: string;
+    qty: number;
+    overrideReason: string | null;
+    forcedCapacity: boolean;
+    executedAt: string;
+    executedByName: string | null;
+  }[];
+}
+
+export interface PutawayCompleteInput {
+  lines: { toBinId: string; qty: number; overrideReason?: string }[];
+  forceCapacity?: boolean;
+  clientEventId?: string;
+  note?: string;
+}
+
+export interface PutawayConditions {
+  itemClass?: string;
+  category?: string;
+  skuId?: string;
+  batchTracked?: boolean;
+  expiryWithinDays?: number;
+  minQty?: number;
+  vendorPartyId?: string;
+}
+
+export interface PutawayRule {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  priority: number;
+  name: string;
+  conditions: PutawayConditions;
+  targetKind: PutawayTarget;
+  targetZoneId: string | null;
+  targetZoneCode: string | null;
+  targetBinId: string | null;
+  targetBinCode: string | null;
+  isActive: boolean;
+  version: number;
+}
+
+export interface UploadedFile {
+  id: string;
+  kind: 'photo' | 'document';
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+}
+
+// ---------------- Users & roles, opening stock (additions beyond Spec 2, pending sign-off)
+export interface UserAssignment {
+  id: string;
+  roleCode: string;
+  locationId: string | null;
+  locationCode: string | null;
+  isActive: boolean;
+}
+export interface WmsUser {
+  userId: string;
+  employeeCode: string;
+  displayName: string;
+  isActive: boolean;
+  pinSet: boolean;
+  assignments: UserAssignment[];
+}
+export interface UserInput {
+  employeeCode: string;
+  displayName: string;
+  assignments: { roleCode: string; locationId: string | null }[];
+}
+export interface OpeningLine {
+  skuCode: string;
+  binCode?: string;
+  batchNo?: string;
+  expiresOn?: string;
+  manufacturedOn?: string;
+  state?: string;
+  qty: number;
+  unitCostPaise: string;
+}
+export interface OpeningInput {
+  locationId: string;
+  documentId: string;
+  dryRun: boolean;
+  forceCapacity?: boolean;
+  lines: OpeningLine[];
+}
+export interface OpeningResult {
+  postingId: string;
+  replayed: boolean;
+  lines: number;
+  batchesCreated: number;
+  dryRun?: boolean;
+}
+
+// ---------------------------------------------------------------- P6 hardware, devices, lookup
+export type DeviceStatus =
+  'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
+export interface FloorDevice {
+  id: string;
+  locationId: string;
+  label: string;
+  stationId: string | null;
+  stationCode: string | null;
+  status: DeviceStatus;
+  os: string | null;
+  model: string | null;
+  appVersion: string | null;
+  batteryPct: number | null;
+  pendingEvents: number;
+  lastSeenAt: string | null;
+  lastSyncAt: string | null;
+  lastUserName: string | null;
+  tokenExpiresAt: string | null;
+  registrationExpiresAt: string | null;
+  trusted: boolean;
+  isCertified: boolean;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  version: number;
+}
+export interface RegistrationTicket {
+  deviceId: string;
+  label: string;
+  registrationCode: string;
+  registrationExpiresAt: string;
+  qrPayload: string;
+}
+export interface Station {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'packing' | 'receiving';
+  zoneId: string | null;
+  printerId: string | null;
+  scaleId: string | null;
+  status: 'active' | 'inactive';
+  version: number;
+}
+export interface Printer {
+  id: string;
+  code: string | null;
+  name: string;
+  model: string | null;
+  kind: 'thermal_4x6_zpl' | 'laser_a4';
+  connection: string;
+  address: string | null;
+  status: 'active' | 'inactive' | 'faulty';
+  lastPrintAt: string | null;
+  version: number;
+}
+export interface Scale {
+  id: string;
+  code: string | null;
+  name: string;
+  model: string | null;
+  connection: string;
+  protocol: string;
+  unit: 'g' | 'kg';
+  toleranceG: number;
+  status: 'active' | 'inactive' | 'faulty';
+  version: number;
+}
+export interface LookupResult {
+  kind: 'sku' | 'bin' | 'putaway_label' | 'grn' | 'expectation' | 'unknown';
+  scan: {
+    raw: string;
+    symbology: string;
+    gs1?: { gtin?: string; batch?: string; expiry?: string; serial?: string };
+  };
+  sku?: {
+    id: string;
+    code: string;
+    name: string;
+    uom: string;
+    barcodeKind?: string;
+    qtyPer?: number;
+  };
+  positions?: {
+    bin: string | null;
+    state: string;
+    batchNo: string | null;
+    expiresOn: string | null;
+    qty: number;
+  }[];
+  bin?: {
+    id: string;
+    code: string;
+    zone: string;
+    status: string;
+    capacityUnits: number | null;
+    usedUnits: number;
+  };
+  contents?: { sku: string; name: string; state: string; batchNo: string | null; qty: number }[];
+  task?: {
+    id: string;
+    labelNo: string;
+    status: string;
+    sku: string;
+    qty: number;
+    qtyDone: number;
+    suggestedBin: string | null;
+  };
+  grn?: { id: string; grnNo: string; status: string; vendorName: string | null };
+  expectation?: { id: string; expectationNo: string; referenceNo: string; status: string };
+  recent?: {
+    occurredAt: string;
+    reason: string;
+    sku: string;
+    qty: number;
+    fromBin: string | null;
+    toBin: string | null;
   }[];
 }

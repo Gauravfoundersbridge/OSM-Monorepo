@@ -66,4 +66,8 @@ export class UpdateThresholdsDto {
   @IsOptional() @IsNumberString() countVariancePct?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(720) reservationExpiryHours?: number;
   @IsOptional() @IsBoolean() strictFefo?: boolean;
+  @IsOptional()
+  @Matches(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/, { message: 'Excess tolerance is 0–100 %' })
+  receiptExcessTolerancePct?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(720) putawayAgeingHours?: number;
 }

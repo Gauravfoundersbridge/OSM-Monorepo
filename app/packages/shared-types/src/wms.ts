@@ -258,6 +258,28 @@ export const WMS_ERROR_CODES = {
   BATCH_REQUIRED: 422,
   EXPIRY_REQUIRED: 422,
   BIN_BLOCKED: 422,
+  // P4: inventory operations
+  ITEM_CLASS_NOT_ALLOWED: 422,
+  INVALID_STATUS: 409,
+  APPROVAL_LIMIT_EXCEEDED: 403,
+  SELF_APPROVAL: 403,
+  HOLD_EXISTS: 409,
+  // P5: inbound
+  EXCESS_APPROVAL_REQUIRED: 422,
+  OVERRIDE_REASON_REQUIRED: 422,
+  QC_INCOMPLETE: 409,
+  // P6: devices and the floor app
+  DEVICE_UNKNOWN: 401,
+  DEVICE_REVOKED: 403,
+  DEVICE_TOKEN_EXPIRED: 401,
+  REGISTRATION_CODE_INVALID: 401,
+  PIN_INVALID: 401,
+  PIN_LOCKED: 423,
+  PIN_NOT_SET: 403,
+  SESSION_INVALID: 401,
+  SESSION_IDLE_LOCKED: 401,
+  TASK_CLAIMED: 409,
+  SYNC_REQUIRED: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -270,10 +292,20 @@ export type WmsEventType =
   | 'wms.stock.moved'
   | 'wms.batch.blocked'
   | 'wms.batch.recalled'
+  | 'wms.batch.unblocked'
+  | 'wms.batch.expired'
+  | 'wms.hold.placed'
+  | 'wms.hold.released'
   | 'wms.grn.created'
   | 'wms.grn.qc_completed'
   | 'wms.grn.posted'
+  | 'wms.grn.cancelled'
+  | 'wms.grn.debit_note_requested'
+  | 'wms.expectation.created'
+  | 'wms.expectation.closed'
   | 'wms.putaway.completed'
+  | 'wms.device.registered'
+  | 'wms.device.revoked'
   | 'wms.system.ping';
 
 export interface WmsEventEnvelope<TPayload = Record<string, unknown>> {
@@ -346,3 +378,265 @@ export interface WmsInventoryCommand {
   reserve(request: WmsReserveRequest): Promise<WmsReservation[]>;
   release(reservationId: string, reason: string): Promise<WmsReservation>;
 }
+
+// ---------------------------------------------------------------- P4: inventory operations
+
+/** Holds remove stock from available without changing its state (task.md §7.5). */
+export const WMS_HOLD_SCOPES = ['bin', 'batch', 'sku', 'item'] as const;
+export type WmsHoldScope = (typeof WMS_HOLD_SCOPES)[number];
+
+/** Adjustment kinds and lifecycle (task.md §6.4, §7.5). */
+export const WMS_ADJUSTMENT_KINDS = ['count', 'damage', 'found', 'scrap', 'correction'] as const;
+export type WmsAdjustmentKind = (typeof WMS_ADJUSTMENT_KINDS)[number];
+
+export const WMS_ADJUSTMENT_STATUSES = [
+  'draft',
+  'pending_approval',
+  'approved',
+  'posted',
+  'rejected',
+  'cancelled',
+] as const;
+export type WmsAdjustmentStatus = (typeof WMS_ADJUSTMENT_STATUSES)[number];
+
+/** Who must approve an adjustment, from its value against the warehouse thresholds. */
+export type WmsApprovalLevel = 'none' | 'manager' | 'owner';
+
+/** Move and replenishment tasks share one table (task.md §6.4 move_tasks). */
+export const WMS_MOVE_TASK_KINDS = ['move', 'replenishment'] as const;
+export type WmsMoveTaskKind = (typeof WMS_MOVE_TASK_KINDS)[number];
+export const WMS_MOVE_TASK_SOURCES = ['manual', 'min_max', 'wave_shortfall', 'quarantine'] as const;
+export type WmsMoveTaskSource = (typeof WMS_MOVE_TASK_SOURCES)[number];
+export const WMS_MOVE_TASK_STATUSES = ['open', 'in_progress', 'done', 'cancelled'] as const;
+export type WmsMoveTaskStatus = (typeof WMS_MOVE_TASK_STATUSES)[number];
+
+/** Batch control actions (PATCH /wms/batches/:id). */
+export const WMS_BATCH_ACTIONS = ['block', 'recall', 'unblock'] as const;
+export type WmsBatchAction = (typeof WMS_BATCH_ACTIONS)[number];
+
+/** `wms.stock.adjusted` payload (consumer: Books). */
+export interface WmsStockAdjustedPayload {
+  adjustmentId: string;
+  adjustmentNo: string;
+  locationId: string;
+  kind: WmsAdjustmentKind;
+  reasonCode: string;
+  postingId: string;
+  lines: {
+    skuId: string;
+    binId: string | null;
+    batchId: string | null;
+    state: WmsStockState;
+    qtyDelta: number;
+    unitCostPaise: string;
+  }[];
+}
+
+/** `wms.stock.moved` payload (consumer: Reports). */
+export interface WmsStockMovedPayload {
+  taskId: string;
+  taskNo: string;
+  kind: WmsMoveTaskKind;
+  locationId: string;
+  skuId: string;
+  batchId: string | null;
+  fromBinId: string;
+  toBinId: string;
+  qty: number;
+  postingId: string;
+}
+
+/** `wms.batch.*` payload (consumer: OMS listing hold). */
+export interface WmsBatchStatusPayload {
+  batchId: string;
+  batchNo: string;
+  skuId: string;
+  status: 'active' | 'expired' | 'recalled' | 'blocked';
+  previousStatus: string;
+  reasonCode: string | null;
+  locationIds: string[];
+}
+
+// ---------------------------------------------------------------- P5: inbound
+
+/** Inbound document kinds (task.md §6.4 inbound_expectations.kind / grns.kind). */
+export const WMS_INBOUND_KINDS = ['po', 'asn', 'transfer', 'return', 'blind'] as const;
+export type WmsInboundKind = (typeof WMS_INBOUND_KINDS)[number];
+
+export const WMS_EXPECTATION_STATUSES = [
+  'expected',
+  'overdue',
+  'partially_received',
+  'received',
+  'closed',
+  'cancelled',
+] as const;
+export type WmsExpectationStatus = (typeof WMS_EXPECTATION_STATUSES)[number];
+
+/**
+ * GRN lifecycle (task.md P5-BE-02). Stock is booked to the ledger when counting ends
+ * (`received` / `qc_hold`); `post` commits the receipt for Books and creates put-away tasks
+ * (`putaway_pending`); the GRN is `posted` once every task is put away.
+ */
+export const WMS_GRN_STATUSES = [
+  'open',
+  'counting',
+  'qc_pending',
+  'qc_done',
+  'putaway_pending',
+  'posted',
+  'cancelled',
+] as const;
+export type WmsGrnStatus = (typeof WMS_GRN_STATUSES)[number];
+
+export const WMS_QC_STATUSES = ['not_required', 'pending', 'passed', 'failed', 'partial'] as const;
+export type WmsQcStatus = (typeof WMS_QC_STATUSES)[number];
+
+export const WMS_PUTAWAY_TARGETS = [
+  'fixed_bin',
+  'same_sku_bin',
+  'zone',
+  'nearest_empty',
+  'bulk_or_pick',
+] as const;
+export type WmsPutawayTarget = (typeof WMS_PUTAWAY_TARGETS)[number];
+
+export const WMS_PUTAWAY_TASK_STATUSES = [
+  'open',
+  'in_progress',
+  'done',
+  'exception',
+  'cancelled',
+] as const;
+export type WmsPutawayTaskStatus = (typeof WMS_PUTAWAY_TASK_STATUSES)[number];
+
+/** Put-away rule conditions; every set condition must match (task.md §7.6). */
+export interface WmsPutawayConditions {
+  itemClass?: string;
+  category?: string;
+  skuId?: string;
+  batchTracked?: boolean;
+  /** Matches when the batch expires within this many days. */
+  expiryWithinDays?: number;
+  /** Matches when the received quantity is at least this many units. */
+  minQty?: number;
+  vendorPartyId?: string;
+}
+
+/** `wms.grn.posted` payload (consumer: Books — GRNI accrual, three-way match). */
+export interface WmsGrnPostedPayload {
+  grnId: string;
+  grnNo: string;
+  locationId: string;
+  kind: WmsInboundKind;
+  isBlind: boolean;
+  expectationId: string | null;
+  referenceNo: string | null;
+  vendorPartyId: string | null;
+  vendorName: string | null;
+  postedAt: string;
+  lines: {
+    lineId: string;
+    skuId: string;
+    expectedQty: number;
+    receivedQty: number;
+    acceptedQty: number;
+    rejectedQty: number;
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    unitCostPaise: string;
+  }[];
+}
+
+/** `wms.grn.debit_note_requested` payload (consumer: Books debit-note draft). */
+export interface WmsDebitNoteRequestedPayload {
+  grnId: string;
+  grnNo: string;
+  vendorPartyId: string | null;
+  vendorName: string | null;
+  lines: {
+    skuId: string;
+    rejectedQty: number;
+    shortQty: number;
+    unitCostPaise: string;
+    reasonCode: string | null;
+  }[];
+}
+
+/** `wms.putaway.completed` payload (consumer: Reports). */
+export interface WmsPutawayCompletedPayload {
+  taskId: string;
+  taskNo: string;
+  grnId: string;
+  grnLineId: string;
+  locationId: string;
+  skuId: string;
+  batchId: string | null;
+  bins: { binId: string; qty: number; overrideReason: string | null }[];
+  qty: number;
+  postingId: string;
+}
+
+// ---------------------------------------------------------------- P6: devices and the floor app
+
+/**
+ * Floor security policy (task.md §7.9). The server enforces these; the floor app reads the
+ * same values from `/floor/bootstrap` to drive its idle lock and offline block.
+ *
+ * PROPOSED (P6-D5), awaiting founder approval: lockout 30 min, supervisor override 5 min,
+ * rotation offered in the last 14 days, registration code 24 h, offline after 15 min. Shift
+ * 8 h, idle lock 10 min, 5 failures and 90-day tokens come from the spec. Rotation grace (60
+ * min, `floor-secrets.ts`) and rate limits (`floor-rate-limiter.ts`) are proposed too.
+ */
+export const WMS_FLOOR_POLICY = {
+  pinMinLength: 4,
+  pinMaxLength: 6,
+  pinMaxFailures: 5,
+  /** How long 5 PIN failures lock the user out (an admin PIN reset unlocks earlier). */
+  pinLockMinutes: 30,
+  shiftHours: 8,
+  idleLockMinutes: 10,
+  supervisorOverrideMinutes: 5,
+  deviceTokenDays: 90,
+  /** Rotation is offered this many days before the token expires. */
+  deviceTokenRotateWithinDays: 14,
+  registrationCodeHours: 24,
+  offlineBlockHours: 4,
+  maxSyncBatch: 200,
+  masterRefreshMinutes: 15,
+  /** A device not seen for this long is shown as offline on the Devices screen. */
+  deviceOfflineMinutes: 15,
+} as const;
+
+/** Header names the floor app sends (it holds no platform user token). */
+export const WMS_FLOOR_HEADERS = {
+  device: 'x-floor-device',
+  session: 'x-floor-session',
+  supervisor: 'x-floor-supervisor',
+} as const;
+
+export const WMS_PRINTER_KINDS = ['thermal_4x6_zpl', 'laser_a4'] as const;
+export type WmsPrinterKind = (typeof WMS_PRINTER_KINDS)[number];
+export const WMS_HARDWARE_CONNECTIONS = [
+  'browser',
+  'print_agent',
+  'web_serial',
+  'web_bluetooth',
+  'manual',
+] as const;
+export type WmsHardwareConnection = (typeof WMS_HARDWARE_CONNECTIONS)[number];
+export const WMS_HARDWARE_STATUSES = ['active', 'inactive', 'faulty'] as const;
+export type WmsHardwareStatus = (typeof WMS_HARDWARE_STATUSES)[number];
+export const WMS_SCALE_PROTOCOLS = ['essae', 'phoenix', 'mettler_basic', 'generic_ascii'] as const;
+export type WmsScaleProtocol = (typeof WMS_SCALE_PROTOCOLS)[number];
+export const WMS_STATION_KINDS = ['packing', 'receiving'] as const;
+export type WmsStationKind = (typeof WMS_STATION_KINDS)[number];
+
+/** Device health shown on the Devices screen, derived from the device row. */
+export type WmsDeviceStatus =
+  'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
+
+/** Floor task kinds the floor app can claim in P6 (pick / pack / count arrive later). */
+export const WMS_FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway'] as const;
+export type WmsFloorTaskKind = (typeof WMS_FLOOR_TASK_KINDS)[number];

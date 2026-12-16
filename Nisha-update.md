@@ -369,9 +369,10 @@ These are the high-impact ones. The full list is in `task.md` §7.
 
 ## 15. Current status and decision log
 
-**Status (2026-12-11, end of session 3):**
+**Status (2026-12-13, end of session 4):**
 
-- **P2 (warehouse setup) and P3 (stock ledger core) are code complete** and awaiting review (see `nisha-progress.md` session 3): migrations 0002–0003, setup + SKU APIs and screens, `LedgerService.post()`, reservations, inventory/ledger APIs, live dashboard, full §18 seed. Open items: cron-scheduler wiring, reservation consume (P7), OMS typed client (with Gaurav), load and contract tests. Labels are printable HTML (not PDF) until a PDF dependency is approved.
+- **P4 (inventory screens and operations) is done locally, not yet committed** (see `nisha-progress.md` session 4): migration 0004, holds, adjustments with Manager/Owner approvals, moves, replenishment, batch recall + expiry sweep, nine inventory screens, P4 seed. D-18 Owner role implemented as proposed (pending formal sign-off).
+- **P2 (warehouse setup) and P3 (stock ledger core) are done** and merged to `development` via PR #23 on 2026-12-11 (see `nisha-progress.md` session 3): migrations 0002–0003, setup + SKU APIs and screens, `LedgerService.post()`, reservations, inventory/ledger APIs, live dashboard, full §18 seed. Open items: cron-scheduler wiring, reservation consume (P7), OMS typed client (with Gaurav), load and contract tests. Labels are printable HTML (not PDF) until a PDF dependency is approved.
 - **P1 is complete** (see `nisha-progress.md` session 2): schema `wms`, migration 0001, guard/outbox/FileStore, `/warehouse` shell + UI kit. Note: sections 4, 6–8 above still describe the old `inventory-api-service`/`oms-ops-web` layout; the code lives in `warehouse-management-service` and `platform-web` (see `task.md` §2).
 - M0 approvals are outstanding.
 - The tracker is `nisha-progress.md`.
@@ -411,3 +412,46 @@ These are the high-impact ones. The full list is in `task.md` §7.
 3. After approval, follow the M1 commit plan (§14), starting with the repo-rule updates and TypeORM wiring (`task.md` M1-DB-01/02).
 4. After every task: tick it in `task.md` **only if implemented and tested**, move it in `nisha-progress.md`, add evidence (test command + result) and a change-log line.
 5. When in doubt, stop and ask (CLAUDE.md).
+
+---
+
+## 17. Update — 2026-12-13 (P1–P5 done, P6 backend in progress)
+
+- **State:** P1–P5 committed on `nisha-feat` (latest `5037b7f`). P6 backend (devices, PIN sign-in,
+  hardware setup) built and verified locally, **not committed**. Details: `nisha-progress.md`
+  Session 7 and Session 7 (continued).
+- **D-07 (floor app):** backend first. The `/floor` PWA and its new dependencies (Workbox, `idb`,
+  `@zxing/browser`, ULID) wait for approval; the §15 row stays Pending until then.
+- **P6 decisions (2026-12-13):** D1 handheld redeems a one-time QR code at
+  `POST /floor/devices/register`, plus admin alias `POST /wms/devices/register`; D2 standalone
+  `floor_devices`; D3 `/wms/floor-users` PIN admin API; D4 hardware codes optional; D6 extra
+  protections kept; D7 floor role = exactly one active warehouse, other roles elsewhere allowed;
+  D8 test print / read in P6-BE-06 / FL-05.
+- **P6-D5 (proposed, awaiting founder approval):** lockout 30 min after 5 failures (or admin reset),
+  shift 8 h, idle lock 10 min, supervisor override 5 min, device token 90 days (rotation offered in
+  the last 14), old token 60 min after rotation, registration code 24 h single use, offline after
+  15 min, rate limits (registration 10/15 min per address; PIN 10/5 min per device, 60/5 min per address).
+- **Rules for anyone continuing this work:**
+  1. `/floor/*` is never covered by AUTH_DISABLED: it always needs a device token + PIN session.
+  2. Run e2e with `POSTGRES_DATABASE=postgres` so the admin connection never touches `oms`.
+  3. Show the full command and its impact, and get approval, before anything that writes or deletes.
+  4. `nisha-progress.md` is append-only: add dated entries, never edit or remove history.
+  5. No commit or push without an explicit request; `nisha-feat` only.
+- **Next:** review and commit P6-BE-01/02; founder sign-off on P6-D5; then P6-BE-03
+  (bootstrap, tasks, claim, release, heartbeat).
+
+## 18. Update — 2026-12-14 (P6 floor backend and screens done; products, users, go-live, platform UI)
+
+- **Products:** SKU create/edit form; product CSV import with template and per-row report.
+- **Users & roles:** `/warehouse/setup/users`; who can grant which role follows owner > admin > ops_head > warehouse_manager.
+- **Go-live:** opening stock upload (CSV) with a dry run that checks everything and writes nothing.
+- **Platform UI:** one URL and one shell for every module (Home, Orders, Warehouse, Accounting, …), shared theme.
+- **P6 (stations, devices, floor app):** BE-03 bootstrap/tasks/claim/release/heartbeat; BE-04 offline sync
+  (idempotent, per-task order, per-event results, 200 per batch); BE-05 barcode/GS1 resolver + Lookup;
+  BE-06 ZPL/PDF labels + print, print-agent contract (`docs/print-agent.md`); FE-01 Devices & hardware screen;
+  QA-01 simulated handheld e2e. Web Lookup screen added.
+- **Tests:** backend unit 138, e2e 49, web 132; lint, typecheck and build green.
+- **Status:** 92 of 142 WMS tasks done (≈65%). Committed and pushed to `nisha-feat`.
+- **Needs a decision:** P6-DEC-01 / D-07 floor-app dependencies (blocks the `/floor` PWA, FL-01…06);
+  P6-D5 security durations (founder).
+- **Next:** floor PWA once D-07 is approved; otherwise start P7 (outbound I: waves, pick lists, picking) backend.

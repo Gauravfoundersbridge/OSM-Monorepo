@@ -96,6 +96,17 @@ const summary = {
   expiry: [{ bucket: 'expired', batches: 5, qty: 875 }],
   reservations: { active: 150, qty: 1712, expiringSoon: 5 },
   movements: [{ reasonCode: 'putaway', postings: 10, qty: 500 }],
+  inbound: {
+    expectedToday: 3,
+    expectedTodayQty: 588,
+    receivedTodayQty: 300,
+    overdue: 2,
+    openGrns: 2,
+    excessPending: 1,
+    qcPending: 2,
+    putawayOpen: 7,
+    putawayAgeing: { tasks: 2, units: 84, oldest: '2026-12-10T09:00:00Z' },
+  },
   negativeRisk: [
     {
       skuId: 's1',
@@ -135,7 +146,7 @@ describe('Warehouse shell', () => {
     renderAt('/warehouse/dashboard');
     expect(await screen.findByText('Demo D2C Brand (DEMO-D2C)')).toBeInTheDocument();
     expect(screen.getAllByText('Available from P7')).toHaveLength(2);
-    expect(screen.getAllByText(/Available from P/)).toHaveLength(7);
+    expect(screen.getAllByText(/Available from P/)).toHaveLength(5);
   });
 
   it('shows live stock KPIs from the dashboard summary', async () => {
@@ -145,6 +156,13 @@ describe('Warehouse shell', () => {
     expect(screen.getByText('HOM-003')).toBeInTheDocument();
     // value is stripped server-side for users without wms.valuation.read
     expect(screen.queryByText('Inventory value (FIFO)')).not.toBeInTheDocument();
+    // P5 inbound: received vs expected today, links into the queues, put-away ageing alert.
+    expect(screen.getByRole('link', { name: '300 / 588' })).toHaveAttribute(
+      'href',
+      '/warehouse/inbound/expected?view=today',
+    );
+    expect(screen.getByText('1 waiting for excess approval')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('2 put-away tasks (84 units)');
   });
 
   it('hides the test-event action from users without wms.setup.manage', async () => {

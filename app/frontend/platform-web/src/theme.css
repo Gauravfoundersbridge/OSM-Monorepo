@@ -1,0 +1,337 @@
+/*
+ * Platform theme: one look for every module (orders, warehouse, accounting, …).
+ * Deep navy chrome, bright blue actions, a warm orange accent, light grey canvas: the
+ * Unicommerce-style operations console. Modules read these tokens; module CSS (warehouse.css,
+ * orders.css) keeps its own layout rules.
+ */
+:root {
+  --cos-navy-900: #0b1630;
+  --cos-navy-800: #12214a;
+  --cos-navy-700: #1b2f63;
+  --cos-navy-600: #26407f;
+  --cos-blue-600: #2563eb;
+  --cos-blue-700: #1d4ed8;
+  --cos-blue-50: #eef4ff;
+  --cos-orange-500: #f97316;
+  --cos-orange-50: #fff4ec;
+  --cos-bg: #f3f5fa;
+  --cos-surface: #ffffff;
+  --cos-border: #e2e7f0;
+  --cos-text: #172036;
+  --cos-muted: #5d6880;
+  --cos-radius: 10px;
+  --cos-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --cos-shadow-lg: 0 6px 24px rgba(15, 23, 42, 0.1);
+  --cos-topbar-h: 56px;
+  --cos-font:
+    'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--cos-bg);
+  color: var(--cos-text);
+  font: 14px/1.5 var(--cos-font);
+  -webkit-font-smoothing: antialiased;
+}
+a {
+  color: var(--cos-blue-600);
+}
+
+/* ---------- Top bar (every page) ---------- */
+.cos-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--cos-topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 20px;
+  background: linear-gradient(90deg, var(--cos-navy-900), var(--cos-navy-800));
+  color: #dbe4ff;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 10px rgba(0, 0, 0, 0.18);
+}
+.cos-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.cos-logo .mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--cos-orange-500), #fb923c);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.45);
+}
+.cos-logo small {
+  font-weight: 500;
+  color: #9fb0d9;
+  font-size: 12px;
+}
+.cos-modules {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cos-modules a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  color: #b9c6e8;
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.cos-modules a:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.cos-modules a.active {
+  color: #fff;
+  border-bottom-color: var(--cos-orange-500);
+  background: rgba(255, 255, 255, 0.08);
+}
+.cos-modules .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.cos-modules .dot.soon {
+  background: #64748b;
+}
+.cos-topbar .spacer {
+  flex: 1;
+}
+.cos-env {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.16);
+  color: #fdba74;
+  white-space: nowrap;
+}
+.cos-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--cos-navy-600);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+/* ---------- Generic pages (home, admin, module placeholders) ---------- */
+.cos-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+}
+.cos-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(249, 115, 22, 0.35), transparent 40%),
+    linear-gradient(120deg, var(--cos-navy-800), var(--cos-navy-600) 60%, var(--cos-blue-600));
+  box-shadow: var(--cos-shadow-lg);
+}
+.cos-hero h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+}
+.cos-hero p {
+  margin: 0;
+  color: #d7e1ff;
+  max-width: 640px;
+}
+.cos-section-title {
+  margin: 28px 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cos-muted);
+}
+.cos-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.cos-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: var(--cos-radius);
+  background: var(--cos-surface);
+  border: 1px solid var(--cos-border);
+  box-shadow: var(--cos-shadow);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+a.cos-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--cos-shadow-lg);
+  border-color: #c7d4f2;
+}
+.cos-card h2,
+.cos-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.cos-card p {
+  margin: 0;
+  color: var(--cos-muted);
+}
+.cos-card .icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 20px;
+  background: var(--cos-blue-50);
+  color: var(--cos-blue-600);
+}
+.cos-card .meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 12px;
+  color: var(--cos-muted);
+}
+.cos-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cos-pill.live {
+  background: #e7f8ee;
+  color: #13794a;
+}
+.cos-pill.build {
+  background: var(--cos-orange-50);
+  color: #c2410c;
+}
+.cos-pill.planned {
+  background: #eef1f6;
+  color: #55607a;
+}
+.cos-quick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.cos-quick .icon {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  background: var(--cos-orange-50);
+  color: #c2410c;
+}
+.cos-quick strong {
+  display: block;
+}
+.cos-quick span {
+  font-size: 12px;
+  color: var(--cos-muted);
+}
+.cos-empty {
+  text-align: center;
+  padding: 48px 24px;
+}
+.cos-empty .icon {
+  margin: 0 auto 12px;
+  width: 56px;
+  height: 56px;
+  font-size: 26px;
+}
+.cos-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cos-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--cos-border);
+}
+.cos-list li:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Orders module, on the shared palette (its layout stays in orders.css) ---------- */
+.orders {
+  font-family: var(--cos-font);
+  color: var(--cos-text);
+  max-width: 1200px;
+  padding: 24px;
+}
+.orders .card {
+  border-color: var(--cos-border);
+  border-radius: var(--cos-radius);
+  box-shadow: var(--cos-shadow);
+}
+.orders .button.primary,
+.orders button.primary {
+  background: var(--cos-blue-600);
+  border-color: var(--cos-blue-600);
+  color: #fff;
+}
+.orders th {
+  background: #f7f9fd;
+  color: var(--cos-muted);
+}
+.cos-muted {
+  color: var(--cos-muted);
+}

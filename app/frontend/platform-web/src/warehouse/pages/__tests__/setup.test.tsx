@@ -28,7 +28,8 @@ describe('Setup home', () => {
       /^Thresholds/,
       /SKU catalogue/,
     ])
-      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+      // Scoped to the page: the sidebar's Setup menu links the same screens.
+      expect(within(screen.getByRole('main')).getByRole('link', { name })).toBeInTheDocument();
   });
 
   it('adds Catalogue to the sidebar', async () => {

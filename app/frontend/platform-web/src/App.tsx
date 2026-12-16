@@ -1,27 +1,51 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './layout/AppShell';
+import { platformModules } from './modules';
 import { OrdersSection } from './orders/OrdersSection';
+import { AdminPage } from './pages/AdminPage';
 import { HealthPage } from './pages/HealthPage';
-import { WarehouseSectionRoutes } from './warehouse/WarehouseSection';
+import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { ModulePage } from './pages/ModulePage';
+import { PlatformShell } from './shell/PlatformShell';
 import { PublicTrackingPage } from './shipments/PublicTrackingPage';
+import { WarehouseSectionRoutes } from './warehouse/WarehouseSection';
 
-/**
- * Only shipped features are routed. Other modules (warehouse, accounting, reconciliation,
- * analytics) and login are added here as they are built.
- */
+/** Modules that bring their own screens; the rest show the placeholder page. */
+const BUILT = new Set(['/orders', '/warehouse']);
+
+/** Every module under one address: Home lists the modules, each opens in its own shell. */
 export function App(): JSX.Element {
   return (
     <Routes>
       {/* Public customer tracking page: no shell, no login (§6.5). */}
       <Route path="/track/:slug" element={<PublicTrackingPage />} />
       <Route path="/track/:slug/:ref" element={<PublicTrackingPage />} />
-      <Route path="/warehouse/*" element={<WarehouseSectionRoutes />} />
+
+      {/* Order Management: ClickPost-style shell with its own sidebar. */}
       <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/orders" replace />} />
         <Route path="/orders/*" element={<OrdersSection />} />
         <Route path="/system-health" element={<HealthPage />} />
-        <Route path="*" element={<Navigate to="/orders" replace />} />
       </Route>
+
+      {/* Platform shell: Home, Warehouse and the modules still being built. */}
+      <Route element={<PlatformShell />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/warehouse/*" element={<WarehouseSectionRoutes />} />
+        {platformModules
+          .filter((module) => !BUILT.has(module.path))
+          .map((module) => (
+            <Route
+              key={module.path}
+              path={`${module.path}/*`}
+              element={<ModulePage module={module} />}
+            />
+          ))}
+        <Route path="/admin" element={<AdminPage />} />
+      </Route>
+      <Route path="/health" element={<Navigate to="/system-health" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

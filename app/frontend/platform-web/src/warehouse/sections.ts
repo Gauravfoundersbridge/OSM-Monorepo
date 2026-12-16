@@ -31,7 +31,14 @@ export const WAREHOUSE_SECTIONS: WarehouseSection[] = [
     spec: '§6',
     summary:
       'Receive against PO/ASN/transfer/return or blind, count on a GRN, QC, then put away into bins.',
-    screens: ['Expected receipts', 'Receipts (GRNs)', 'GRN record', 'QC queue', 'Put-away tasks'],
+    screens: [
+      'Expected receipts',
+      'Receipts (GRNs)',
+      'GRN record',
+      'QC queue',
+      'Put-away tasks',
+      'Put-away rules (setup)',
+    ],
   },
   {
     path: 'inventory',
@@ -137,6 +144,7 @@ export const WAREHOUSE_SECTIONS: WarehouseSection[] = [
       'Bin types',
       'Reason codes',
       'Thresholds',
+      'Put-away rules',
       'Users & scopes',
       'SKU catalogue',
     ],

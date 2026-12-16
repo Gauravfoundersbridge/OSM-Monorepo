@@ -9,6 +9,7 @@ import {
   ExpiryBadge,
   KpiCard,
   PageHeader,
+  PermissionGate,
   Skeleton,
   StatusBadge,
   Tabs,
@@ -110,6 +111,13 @@ export function SkuDetailPage(): JSX.Element {
           { label: 'SKUs', to: '/warehouse/catalogue/skus' },
           { label: sku.code },
         ]}
+        actions={
+          <PermissionGate permission="wms.setup.manage">
+            <Link className="wms-btn" to={`/warehouse/catalogue/skus/${sku.id}/edit`}>
+              Edit SKU
+            </Link>
+          </PermissionGate>
+        }
       />
       <div className="wms-grid">
         <KpiCard label="On hand" value={formatQty(totals.onHand)} />

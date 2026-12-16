@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useDashboardSummaryQuery,
@@ -10,7 +10,6 @@ import type { DashboardSummary } from '../api/types';
 import type { Tone } from '../components/kit-utils';
 import {
   ErrorState,
-  KpiCard,
   PageHeader,
   PermissionGate,
   Skeleton,
@@ -27,14 +26,14 @@ const inr = new Intl.NumberFormat('en-IN', {
 });
 
 /**
- * Warehouse dashboard (task.md §10 / spec §13). Stock, bin and expiry KPIs are live
- * aggregates from GET /wms/dashboard/summary (P3). KPIs whose data arrives in a later phase
- * show that phase instead of a fake number.
+ * Warehouse dashboard (task.md §10 / spec §13), client design (14 Dec): one headline strip with
+ * "show all metrics", the inbound flow as a pipeline, stock by state beside what needs attention,
+ * then expiry, movements and what comes next; system checks fold away at the bottom.
+ * Stock, bin and expiry KPIs are live aggregates from GET /wms/dashboard/summary (P3), inbound
+ * from P5. KPIs whose data arrives in a later phase show that phase instead of a fake number.
  */
 const LATER_KPIS: { label: string; from: string }[] = [
-  { label: 'Inbound expected vs received today', from: 'P5' },
   { label: 'Outbound by stage vs cut-off', from: 'P7' },
-  { label: 'Open tasks by type', from: 'P5' },
   { label: 'Short picks', from: 'P7' },
   { label: 'Count variances pending', from: 'P9' },
   { label: 'Returns pending grading', from: 'P9' },
@@ -60,6 +59,19 @@ const REASON_LABELS: Record<string, string> = {
   transfer_in: 'Transfer in',
   reserve: 'Reserve (pinned)',
   unreserve: 'Unreserve',
+  receipt: 'Receipt',
+  qc_accept: 'QC accepted',
+  qc_reject: 'QC rejected',
+  pick: 'Pick',
+  pack: 'Pack',
+  unpack: 'Unpack',
+  dispatch: 'Dispatch',
+  grade: 'Return grading',
+  adjust_count: 'Count adjustment',
+  adjust_found: 'Found stock',
+  kit_build: 'Kit build',
+  kit_break: 'Kit break',
+  scrap: 'Scrap',
 };
 
 /** Stock by state: one series of magnitudes, so one hue; values are printed as text. */
@@ -97,188 +109,436 @@ function StockByState({ stock }: { stock: DashboardSummary['stock'] }): JSX.Elem
   );
 }
 
-function LiveKpis(): JSX.Element {
-  const [scope, setScope] = useState('');
-  const warehouses = useWarehousesQuery({ page_size: 50 });
+/** One cell of a headline strip: label, figure, one line of context. */
+function Stat({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: 'warn' | 'bad';
+}): JSX.Element {
+  return (
+    <div className={`wd-stat${tone ? ` ${tone}` : ''}`}>
+      <div className="label">{label}</div>
+      <div className="value">{value}</div>
+      {hint && <div className="hint">{hint}</div>}
+    </div>
+  );
+}
+
+/** A "needs attention" row: what, how many, where to fix it. Zero rows read as all clear. */
+function Attention({
+  label,
+  count,
+  to,
+  detail,
+  tone,
+}: {
+  label: string;
+  count: number;
+  to: string;
+  detail: string;
+  tone: 'bad' | 'warn';
+}): JSX.Element {
+  const clear = count === 0;
+  return (
+    <li className={clear ? 'clear' : tone}>
+      <span className="dot" aria-hidden="true" />
+      <span className="what">
+        <span className="title">{label}</span>
+        <span className="detail">{clear ? 'All clear' : detail}</span>
+      </span>
+      <Link to={to} className="count" aria-label={`${label}: ${count}`}>
+        {fmt.format(count)}
+      </Link>
+    </li>
+  );
+}
+
+function LiveKpis({ scope }: { scope: string }): JSX.Element {
+  const [allMetrics, setAllMetrics] = useState(false);
   const summary = useDashboardSummaryQuery(scope, { pollingInterval: 30_000 });
   const d = summary.data;
   const expiry = (key: string) => d?.expiry.find((e) => e.bucket === key);
   const nearExpiry = (expiry('lt30')?.batches ?? 0) + (expiry('expired')?.batches ?? 0);
+
+  if (summary.isLoading)
+    return (
+      <div className="wms-card">
+        <Skeleton lines={4} />
+      </div>
+    );
+  if (summary.error && !d)
+    return (
+      <div className="wms-card">
+        <ErrorState
+          message={summary.error.message ?? 'Request failed'}
+          onRetry={() => summary.refetch()}
+        />
+      </div>
+    );
+  if (!d) return <></>;
+
+  const inbound = d.inbound;
+  const ops = d.operations;
   return (
     <>
-      <div className="wms-section-title wms-row-between">
-        <span>Stock (live)</span>
-        <label className="wms-inline-field">
-          Scope{' '}
-          <select
-            value={scope}
-            onChange={(e) => setScope(e.target.value)}
-            aria-label="Dashboard scope"
+      {/* Headline strip: the numbers a warehouse head checks first, in one row. */}
+      <section className="wd-panel" aria-label="Stock (live)">
+        <div className="wd-panel-head">
+          <h2>
+            Stock <span className="live">live · refreshes every 30 s</span>
+          </h2>
+          <button
+            type="button"
+            className="wms-btn"
+            aria-expanded={allMetrics}
+            onClick={() => setAllMetrics((v) => !v)}
           >
-            <option value="">All my locations</option>
-            {warehouses.data?.data.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.code}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {summary.isLoading && (
-        <div className="wms-card">
-          <Skeleton lines={4} />
+            {allMetrics ? 'Show fewer' : 'Show all metrics'}
+          </button>
         </div>
-      )}
-      {summary.error && !d && (
-        <div className="wms-card">
-          <ErrorState
-            message={summary.error.message ?? 'Request failed'}
-            onRetry={() => summary.refetch()}
+        <div className="wd-strip">
+          <Stat
+            label="Units on hand"
+            value={fmt.format(d.stock.onHand)}
+            hint={`${d.stock.skusInStock} SKUs in stock`}
           />
-        </div>
-      )}
-      {d && (
-        <>
-          <div className="wms-grid">
-            <KpiCard
-              label="Units on hand"
-              value={fmt.format(d.stock.onHand)}
-              hint={`${d.stock.skusInStock} SKUs in stock`}
+          <Stat
+            label="Available to promise"
+            value={fmt.format(d.stock.availableToPromise)}
+            hint={`Sellable ${fmt.format(d.stock.sellableAvailable)} − open reservations`}
+          />
+          {inbound && (
+            <Stat
+              label="Inbound today"
+              value={
+                <Link to="/warehouse/inbound/expected?view=today">
+                  {fmt.format(inbound.receivedTodayQty)} / {fmt.format(inbound.expectedTodayQty)}
+                </Link>
+              }
+              hint="Units received vs expected"
             />
-            <KpiCard
-              label="Available to promise"
-              value={fmt.format(d.stock.availableToPromise)}
-              hint={`Sellable ${fmt.format(d.stock.sellableAvailable)} − open reservations`}
+          )}
+          {d.inventoryValuePaise !== undefined ? (
+            <Stat
+              label="Inventory value (FIFO)"
+              value={inr.format(Number(d.inventoryValuePaise) / 100)}
+              hint="Σ remaining cost layers"
             />
-            <KpiCard
+          ) : (
+            <Stat
               label="Active reservations"
               value={fmt.format(d.reservations.active)}
-              hint={`${fmt.format(d.reservations.qty)} units · ${d.reservations.expiringSoon} expiring within 2 h`}
+              hint={`${fmt.format(d.reservations.qty)} units`}
             />
-            <KpiCard
+          )}
+          <Stat
+            label="Bin utilisation"
+            value={`${d.bins.avgUtilisationPct}%`}
+            hint={`${fmt.format(d.bins.occupied)} of ${fmt.format(d.bins.total)} bins occupied`}
+          />
+        </div>
+        {allMetrics && (
+          <div className="wd-strip more" aria-label="All metrics">
+            {d.inventoryValuePaise !== undefined && (
+              <Stat
+                label="Active reservations"
+                value={fmt.format(d.reservations.active)}
+                hint={`${fmt.format(d.reservations.qty)} units · ${d.reservations.expiringSoon} expiring within 2 h`}
+              />
+            )}
+            <Stat
               label="Negative-risk SKUs"
               value={d.stock.negativeRiskSkus}
               hint="Reservations exceed sellable stock"
+              tone={d.stock.negativeRiskSkus ? 'bad' : undefined}
             />
-            <KpiCard
-              label="Bin utilisation"
-              value={`${d.bins.avgUtilisationPct}%`}
-              hint={`${fmt.format(d.bins.occupied)} of ${fmt.format(d.bins.total)} bins occupied · ${d.bins.full} full · ${d.bins.overCapacity} over · ${d.bins.blocked} blocked`}
-            />
-            <KpiCard
+            <Stat
               label="Near-expiry batches"
               value={nearExpiry}
               hint={`${expiry('expired')?.batches ?? 0} expired · ${expiry('lt30')?.batches ?? 0} within 30 days`}
+              tone={nearExpiry ? 'warn' : undefined}
             />
-            {d.inventoryValuePaise !== undefined && (
-              <KpiCard
-                label="Inventory value (FIFO)"
-                value={inr.format(Number(d.inventoryValuePaise) / 100)}
-                hint="Σ remaining cost layers"
-              />
+            <Stat
+              label="Bins full / over / blocked"
+              value={`${d.bins.full} / ${d.bins.overCapacity} / ${d.bins.blocked}`}
+              hint="Capacity and availability"
+            />
+            {ops && (
+              <>
+                <Stat
+                  label="Active holds"
+                  value={<Link to="/warehouse/inventory/holds">{ops.activeHolds}</Link>}
+                  hint={`${fmt.format(ops.heldQty)} units held out of sellable`}
+                />
+                <Stat
+                  label="Open move tasks"
+                  value={<Link to="/warehouse/inventory/moves">{ops.openMoves}</Link>}
+                  hint={`${ops.openReplenishment} replenishment tasks open`}
+                />
+              </>
             )}
           </div>
-          <div className="wms-two-col">
-            <div className="wms-card">
-              <h2>Units by stock state</h2>
-              <StockByState stock={d.stock} />
-            </div>
-            <div className="wms-card">
-              <h2>Batches by expiry</h2>
-              <table className="wms-table">
-                <thead>
-                  <tr>
-                    <th>Bucket</th>
-                    <th className="num">Batches</th>
-                    <th className="num">Units</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {BUCKETS.map((b) => (
-                    <tr key={b.key}>
-                      <td>
-                        <StatusBadge status={b.key} tone={b.tone} label={b.label} />
-                      </td>
-                      <td className="num">{fmt.format(expiry(b.key)?.batches ?? 0)}</td>
-                      <td className="num">{fmt.format(expiry(b.key)?.qty ?? 0)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <h2 style={{ marginTop: 16 }}>Movements, last 7 days</h2>
-              {d.movements.length === 0 ? (
-                <p className="wms-muted">No stock movements in the last 7 days.</p>
-              ) : (
-                <table className="wms-table">
-                  <thead>
-                    <tr>
-                      <th>Reason</th>
-                      <th className="num">Postings</th>
-                      <th className="num">Units</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.movements.map((m) => (
-                      <tr key={m.reasonCode}>
-                        <td>{REASON_LABELS[m.reasonCode] ?? m.reasonCode}</td>
-                        <td className="num">{fmt.format(m.postings)}</td>
-                        <td className="num">{fmt.format(m.qty)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+        )}
+      </section>
+
+      {/* Inbound as one flow: due → counting → QC → put-away. */}
+      {inbound && (
+        <section className="wd-panel" aria-label="Inbound flow">
+          <div className="wd-panel-head">
+            <h2>Inbound flow</h2>
+            <Link className="wms-btn" to="/warehouse/inbound/expected">
+              Open inbound
+            </Link>
           </div>
-          {d.negativeRisk.length > 0 && (
-            <div className="wms-card" style={{ marginTop: 16 }}>
-              <h2>Negative risk: reservations exceed sellable stock</h2>
-              <table className="wms-table">
-                <thead>
-                  <tr>
-                    <th>SKU</th>
-                    <th>Location</th>
-                    <th className="num">Sellable</th>
-                    <th className="num">Reserved</th>
-                    <th className="num">Short by</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.negativeRisk.map((r) => (
-                    <tr key={`${r.skuId}-${r.locationCode}`}>
-                      <td>
-                        <Link to={`/warehouse/catalogue/skus/${r.skuId}`}>{r.skuCode}</Link>{' '}
-                        <span className="wms-muted">{r.skuName}</span>
-                      </td>
-                      <td>{r.locationCode}</td>
-                      <td className="num">{fmt.format(r.sellableAvailable)}</td>
-                      <td className="num">{fmt.format(r.reservedUnpinned)}</td>
-                      <td className="num">
-                        <StatusBadge
-                          status="short"
-                          tone="red"
-                          label={fmt.format(r.reservedUnpinned - r.sellableAvailable)}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <ol className="wd-flow">
+            <li>
+              <span className="step">Due today</span>
+              <Link className="n" to="/warehouse/inbound/expected?view=today">
+                {inbound.expectedToday}
+              </Link>
+              <span className="hint">
+                receipts · {inbound.overdue ? `${inbound.overdue} overdue` : 'none overdue'}
+              </span>
+            </li>
+            <li>
+              <span className="step">Receiving</span>
+              <Link className="n" to="/warehouse/inbound/grns?view=open">
+                {inbound.openGrns}
+              </Link>
+              <span className="hint">
+                {inbound.excessPending
+                  ? `${inbound.excessPending} waiting for excess approval`
+                  : 'GRNs being counted'}
+              </span>
+            </li>
+            <li>
+              <span className="step">QC</span>
+              <Link className="n" to="/warehouse/inbound/qc">
+                {inbound.qcPending}
+              </Link>
+              <span className="hint">lines in QC hold, not sellable</span>
+            </li>
+            <li>
+              <span className="step">Put-away</span>
+              <Link className="n" to="/warehouse/inbound/putaway?view=open">
+                {inbound.putawayOpen}
+              </Link>
+              <span className="hint">
+                {inbound.putawayAgeing.tasks
+                  ? `${inbound.putawayAgeing.tasks} ageing (${fmt.format(inbound.putawayAgeing.units)} units)`
+                  : 'nothing ageing'}
+              </span>
+            </li>
+          </ol>
+          {inbound.putawayAgeing.tasks > 0 && (
+            <div className="wms-banner warn" role="alert">
+              {inbound.putawayAgeing.tasks} put-away tasks (
+              {fmt.format(inbound.putawayAgeing.units)} units) have been waiting longer than the
+              warehouse limit. Received stock is not sellable until it is put away.{' '}
+              <Link to="/warehouse/inbound/putaway?view=ageing">See ageing tasks</Link>
             </div>
           )}
-        </>
+        </section>
       )}
+
+      <div className="wd-cols">
+        <section className="wd-panel">
+          <div className="wd-panel-head">
+            <h2>Units by stock state</h2>
+            <Link className="wms-btn" to="/warehouse/inventory/stock">
+              Stock by SKU
+            </Link>
+          </div>
+          <StockByState stock={d.stock} />
+        </section>
+        <section className="wd-panel">
+          <div className="wd-panel-head">
+            <h2>Needs attention</h2>
+          </div>
+          <ul className="wd-attn">
+            <Attention
+              label="Negative-risk SKUs"
+              count={d.stock.negativeRiskSkus}
+              to="/warehouse/inventory/stock?negative_risk=true"
+              detail="Reservations exceed sellable stock"
+              tone="bad"
+            />
+            <Attention
+              label="Near-expiry batches"
+              count={nearExpiry}
+              to="/warehouse/inventory/batches?window=30"
+              detail={`${expiry('expired')?.batches ?? 0} expired · ${expiry('lt30')?.batches ?? 0} within 30 days`}
+              tone="warn"
+            />
+            {ops && (
+              <>
+                <Attention
+                  label="Adjustments awaiting approval"
+                  count={ops.pendingApprovals}
+                  to="/warehouse/inventory/adjustments?view=pending_approval"
+                  detail={`${ops.openAdjustments} draft or ready to post`}
+                  tone="warn"
+                />
+                <Attention
+                  label="Blocked / recalled batches"
+                  count={ops.blockedBatches}
+                  to="/warehouse/inventory/batches?window=all&status=blocked"
+                  detail="Not sellable at any location"
+                  tone="bad"
+                />
+              </>
+            )}
+            {inbound && (
+              <Attention
+                label="Overdue receipts"
+                count={inbound.overdue}
+                to="/warehouse/inbound/expected"
+                detail="Expected date has passed"
+                tone="warn"
+              />
+            )}
+            <Attention
+              label="Reservations expiring within 2 h"
+              count={d.reservations.expiringSoon}
+              to="/warehouse/inventory/reservations"
+              detail="Release or fulfil before they lapse"
+              tone="warn"
+            />
+          </ul>
+        </section>
+      </div>
+
+      {d.negativeRisk.length > 0 && (
+        <section className="wd-panel">
+          <div className="wd-panel-head">
+            <h2>Negative risk: reservations exceed sellable stock</h2>
+          </div>
+          <table className="wms-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Location</th>
+                <th className="num">Sellable</th>
+                <th className="num">Reserved</th>
+                <th className="num">Short by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.negativeRisk.map((r) => (
+                <tr key={`${r.skuId}-${r.locationCode}`}>
+                  <td>
+                    <Link to={`/warehouse/catalogue/skus/${r.skuId}`}>{r.skuCode}</Link>{' '}
+                    <span className="wms-muted">{r.skuName}</span>
+                  </td>
+                  <td>{r.locationCode}</td>
+                  <td className="num">{fmt.format(r.sellableAvailable)}</td>
+                  <td className="num">{fmt.format(r.reservedUnpinned)}</td>
+                  <td className="num">
+                    <StatusBadge
+                      status="short"
+                      tone="red"
+                      label={fmt.format(r.reservedUnpinned - r.sellableAvailable)}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      <div className="wd-cols three">
+        <section className="wd-panel">
+          <div className="wd-panel-head">
+            <h2>Batches by expiry</h2>
+          </div>
+          <table className="wms-table">
+            <thead>
+              <tr>
+                <th>Bucket</th>
+                <th className="num">Batches</th>
+                <th className="num">Units</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BUCKETS.map((b) => (
+                <tr key={b.key}>
+                  <td>
+                    <StatusBadge status={b.key} tone={b.tone} label={b.label} />
+                  </td>
+                  <td className="num">{fmt.format(expiry(b.key)?.batches ?? 0)}</td>
+                  <td className="num">{fmt.format(expiry(b.key)?.qty ?? 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <section className="wd-panel">
+          <div className="wd-panel-head">
+            <h2>Movements, last 7 days</h2>
+          </div>
+          {d.movements.length === 0 ? (
+            <p className="wms-muted">No stock movements in the last 7 days.</p>
+          ) : (
+            <table className="wms-table">
+              <thead>
+                <tr>
+                  <th>Reason</th>
+                  <th className="num">Postings</th>
+                  <th className="num">Units</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.movements.map((m) => (
+                  <tr key={m.reasonCode}>
+                    <td>{REASON_LABELS[m.reasonCode] ?? m.reasonCode}</td>
+                    <td className="num">{fmt.format(m.postings)}</td>
+                    <td className="num">{fmt.format(m.qty)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        <section className="wd-panel">
+          <div className="wd-panel-head">
+            <h2>Coming next</h2>
+          </div>
+          <ul className="wd-next">
+            {LATER_KPIS.map((kpi) => (
+              <li key={kpi.label}>
+                <span>{kpi.label}</span>
+                <span className="wms-badge">Available from {kpi.from}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </>
   );
 }
 
 export function DashboardPage(): JSX.Element {
   const status = useSystemStatusQuery(undefined, { pollingInterval: 10_000 });
+  const warehouses = useWarehousesQuery({ page_size: 50 });
+  const [scope, setScope] = useState('');
   const [ping, pingState] = usePingEventMutation();
   const toast = useToast();
   const data = status.data;
   const rows = (name: string): number | undefined =>
     data?.database.tables.find((t) => t.name === name)?.rows;
+  const allOk =
+    data &&
+    data.database.connected &&
+    data.queue.connected &&
+    data.outbox.failing === 0 &&
+    Boolean(data.tenant);
 
   const sendPing = async (): Promise<void> => {
     const result = await ping();
@@ -299,168 +559,169 @@ export function DashboardPage(): JSX.Element {
         }
         crumbs={[{ label: 'Warehouse' }, { label: 'Dashboard' }]}
         actions={
-          <button
-            type="button"
-            className="wms-btn"
-            onClick={() => status.refetch()}
-            disabled={status.isFetching}
-          >
-            {status.isFetching ? 'Refreshing…' : 'Refresh'}
-          </button>
+          <>
+            <select
+              className="wd-scope"
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+              aria-label="Dashboard scope"
+            >
+              <option value="">All my locations</option>
+              {warehouses.data?.data.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.code}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="wms-btn"
+              onClick={() => status.refetch()}
+              disabled={status.isFetching}
+            >
+              {status.isFetching ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </>
         }
       />
 
-      <div className="wms-grid">
-        <KpiCard
-          label="WMS tables (schema wms)"
-          value={data ? fmt.format(data.database.tables.length) : '—'}
-          hint="Migration 0001"
-        />
-        <KpiCard
-          label="Demo users"
-          value={rows('user_location_scopes') ?? '—'}
-          hint="Spec §2 roles, no credentials"
-        />
-        <KpiCard
-          label="Events published"
-          value={data ? fmt.format(data.outbox.published) : '—'}
-          hint={data ? `${data.outbox.pending} pending` : undefined}
-        />
-        <KpiCard label="Audit entries" value={rows('audit_entries') ?? '—'} hint="Append-only" />
-      </div>
+      <LiveKpis scope={scope} />
 
-      <LiveKpis />
-
-      <div className="wms-section-title">Operations KPIs (later phases)</div>
-      <div className="wms-grid">
-        {LATER_KPIS.map((kpi) => (
-          <KpiCard key={kpi.label} label={kpi.label} availableFrom={kpi.from} />
-        ))}
-      </div>
-
-      <div className="wms-section-title">Foundation (P1)</div>
-      {status.isLoading && (
-        <div className="wms-card">
-          <Skeleton lines={5} />
-        </div>
-      )}
-      {status.error && !data && (
-        <div className="wms-card">
+      {/* System and foundation checks: for the team, folded away from the daily view. */}
+      <details className="wd-panel wd-system">
+        <summary>
+          <span className="title">System status</span>
+          {data && (
+            <StatusBadge
+              status={allOk ? 'ok' : 'down'}
+              label={allOk ? 'All checks OK' : 'Needs a look'}
+            />
+          )}
+          <span className="wms-muted">
+            {data
+              ? `${fmt.format(data.database.tables.length)} tables · ${rows('user_location_scopes') ?? '—'} demo users · ${fmt.format(data.outbox.published)} events · ${rows('audit_entries') ?? '—'} audit entries`
+              : 'Checking…'}
+          </span>
+        </summary>
+        {status.isLoading && <Skeleton lines={5} />}
+        {status.error && !data && (
           <ErrorState
             message={status.error.message ?? 'Request failed'}
             onRetry={() => status.refetch()}
           />
-        </div>
-      )}
-      {data && (
-        <div className="wms-two-col">
-          <div className="wms-card">
-            <h2>Service checks</h2>
-            <ul className="wms-checks">
-              <li>
-                <StatusBadge
-                  status={data.database.connected ? 'ok' : 'down'}
-                  label={data.database.connected ? 'OK' : 'Down'}
-                />
-                PostgreSQL · schema <code>wms</code>
-                <span className="detail">
-                  {data.database.error ?? `${data.database.tables.length} tables`}
-                </span>
-              </li>
-              <li>
-                <StatusBadge
-                  status={data.database.migrations.length > 0 ? 'ok' : 'pending'}
-                  label={data.database.migrations.length > 0 ? 'OK' : 'None'}
-                />
-                Migrations applied
-                <span className="detail">
-                  {data.database.migrations.map((m) => m.name).join(', ') ||
-                    'run npm run migration:run'}
-                </span>
-              </li>
-              <li>
-                <StatusBadge
-                  status={data.tenant ? 'ok' : 'pending'}
-                  label={data.tenant ? 'OK' : 'Missing'}
-                />
-                Tenant seeded
-                <span className="detail">
-                  {data.tenant ? `${data.tenant.name} (${data.tenant.code})` : 'run npm run seed'}
-                </span>
-              </li>
-              <li>
-                <StatusBadge
-                  status={data.queue.connected ? 'ok' : 'down'}
-                  label={data.queue.connected ? 'OK' : 'Down'}
-                />
-                Redis queue <code>{data.queue.name}</code>
-                <span className="detail">
-                  {data.queue.connected
-                    ? `${data.queue.counts?.waiting ?? 0} waiting (consumers arrive with OMS/Books, P3+) · ${data.queue.counts?.failed ?? 0} failed`
-                    : data.queue.error}
-                </span>
-              </li>
-              <li>
-                <StatusBadge
-                  status={data.outbox.failing > 0 ? 'down' : 'ok'}
-                  label={data.outbox.failing > 0 ? 'Failing' : 'OK'}
-                />
-                Outbox relay
-                <span className="detail">
-                  {data.outbox.published} published · {data.outbox.pending} pending ·{' '}
-                  {data.outbox.failing} failing
-                </span>
-              </li>
-            </ul>
-            <PermissionGate
-              permission="wms.setup.manage"
-              fallback={
-                <p className="wms-muted" style={{ marginBottom: 0 }}>
-                  Switch to Admin or a Manager to send a test event.
-                </p>
-              }
-            >
-              <button
-                type="button"
-                className="wms-btn primary"
-                style={{ marginTop: 12 }}
-                onClick={sendPing}
-                disabled={pingState.isLoading}
+        )}
+        {data && (
+          <div className="wd-cols">
+            <div>
+              <h3>Service checks</h3>
+              <ul className="wms-checks">
+                <li>
+                  <StatusBadge
+                    status={data.database.connected ? 'ok' : 'down'}
+                    label={data.database.connected ? 'OK' : 'Down'}
+                  />
+                  PostgreSQL · schema <code>wms</code>
+                  <span className="detail">
+                    {data.database.error ?? `${data.database.tables.length} tables`}
+                  </span>
+                </li>
+                <li>
+                  <StatusBadge
+                    status={data.database.migrations.length > 0 ? 'ok' : 'pending'}
+                    label={data.database.migrations.length > 0 ? 'OK' : 'None'}
+                  />
+                  Migrations applied
+                  <span className="detail">
+                    {data.database.migrations.map((m) => m.name).join(', ') ||
+                      'run npm run migration:run'}
+                  </span>
+                </li>
+                <li>
+                  <StatusBadge
+                    status={data.tenant ? 'ok' : 'pending'}
+                    label={data.tenant ? 'OK' : 'Missing'}
+                  />
+                  Tenant seeded
+                  <span className="detail">
+                    {data.tenant ? `${data.tenant.name} (${data.tenant.code})` : 'run npm run seed'}
+                  </span>
+                </li>
+                <li>
+                  <StatusBadge
+                    status={data.queue.connected ? 'ok' : 'down'}
+                    label={data.queue.connected ? 'OK' : 'Down'}
+                  />
+                  Redis queue <code>{data.queue.name}</code>
+                  <span className="detail">
+                    {data.queue.connected
+                      ? `${data.queue.counts?.waiting ?? 0} waiting (consumers arrive with OMS/Books, P3+) · ${data.queue.counts?.failed ?? 0} failed`
+                      : data.queue.error}
+                  </span>
+                </li>
+                <li>
+                  <StatusBadge
+                    status={data.outbox.failing > 0 ? 'down' : 'ok'}
+                    label={data.outbox.failing > 0 ? 'Failing' : 'OK'}
+                  />
+                  Outbox relay
+                  <span className="detail">
+                    {data.outbox.published} published · {data.outbox.pending} pending ·{' '}
+                    {data.outbox.failing} failing
+                  </span>
+                </li>
+              </ul>
+              <PermissionGate
+                permission="wms.setup.manage"
+                fallback={
+                  <p className="wms-muted" style={{ marginBottom: 0 }}>
+                    Switch to Admin or a Manager to send a test event.
+                  </p>
+                }
               >
-                Send test event (outbox → queue)
-              </button>
-            </PermissionGate>
-          </div>
-          <div className="wms-card">
-            <h2>Tables in schema wms</h2>
-            <div className="wms-table-wrap">
-              <table className="wms-table">
-                <thead>
-                  <tr>
-                    <th>Table</th>
-                    <th className="num">Rows</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.database.tables.map((table) => (
-                    <tr key={table.name}>
-                      <td>
-                        <code>{table.name}</code>
-                      </td>
-                      <td className="num">{fmt.format(table.rows)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                <button
+                  type="button"
+                  className="wms-btn primary"
+                  style={{ marginTop: 12 }}
+                  onClick={sendPing}
+                  disabled={pingState.isLoading}
+                >
+                  Send test event (outbox → queue)
+                </button>
+              </PermissionGate>
             </div>
-            <p className="wms-muted" style={{ marginBottom: 0, fontSize: 12 }}>
-              Checked{' '}
-              {new Date(data.checkedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}{' '}
-              IST · refreshes every 10 s
-            </p>
+            <div>
+              <h3>Tables in schema wms</h3>
+              <div className="wms-table-wrap wd-tables">
+                <table className="wms-table">
+                  <thead>
+                    <tr>
+                      <th>Table</th>
+                      <th className="num">Rows</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.database.tables.map((table) => (
+                      <tr key={table.name}>
+                        <td>
+                          <code>{table.name}</code>
+                        </td>
+                        <td className="num">{fmt.format(table.rows)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="wms-muted" style={{ marginBottom: 0, fontSize: 12 }}>
+                Checked{' '}
+                {new Date(data.checkedAt).toLocaleTimeString('en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                })}{' '}
+                IST · refreshes every 10 s
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </details>
     </>
   );
 }

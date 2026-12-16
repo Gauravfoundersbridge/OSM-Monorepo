@@ -6,8 +6,10 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
@@ -17,8 +19,10 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   Length,
   Matches,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -26,8 +30,9 @@ import { DataSource } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { RequirePermission } from '../../common/decorators/access.decorators';
 import { RequestCtx } from '../../common/decorators/ctx.decorator';
+import { omit } from '../../common/omit';
 import { ListQueryDto, parseListQuery, toListResponse } from '../../common/pagination/list-query';
-import { Ctx, rethrowUnique, scopedLocations } from '../../common/request-context';
+import { Ctx, assertVersion, rethrowUnique, scopedLocations } from '../../common/request-context';
 import { BundleComponent } from '../entities/bundle-component.entity';
 import { SkuBarcode } from '../entities/sku-barcode.entity';
 import { ITEM_CLASSES, ItemClass, Sku } from '../entities/sku.entity';
@@ -54,7 +59,13 @@ export class ComponentDto {
   @Type(() => Number) @IsInt() @Min(1) qty!: number;
 }
 
-/** Creates a SKU in the local read-model (D-04): used by seeding / until catalogue masters exist. */
+/** Units a SKU is counted in (Products screen). Stock quantities are always in this unit. */
+export const SKU_UOMS = ['each', 'pair', 'pack', 'box', 'set', 'kg', 'g', 'l', 'ml', 'm'] as const;
+
+/**
+ * Creates a SKU in the local read-model (D-04): used by seeding and the Products screen until
+ * catalogue masters exist (addition beyond the spec, recorded for founder sign-off).
+ */
 export class CreateSkuDto {
   @Matches(/^[A-Z0-9-]{1,40}$/) code!: string;
   @IsString() @Length(1, 200) name!: string;
@@ -62,6 +73,8 @@ export class CreateSkuDto {
   @IsOptional() @IsString() subCategory?: string;
   @IsOptional() @IsString() brand?: string;
   @IsOptional() @IsIn(ITEM_CLASSES) itemClass?: ItemClass;
+  @IsOptional() @IsIn(SKU_UOMS) uom?: string;
+  @IsOptional() @IsUrl({ require_tld: false }) @MaxLength(500) imageUrl?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) weightG?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) lengthMm?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) widthMm?: number;
@@ -84,6 +97,59 @@ export class CreateSkuDto {
   @ValidateNested({ each: true })
   @Type(() => ComponentDto)
   components?: ComponentDto[];
+}
+
+/**
+ * Edits a SKU. The code never changes (it is on labels, documents and the ledger); bundle
+ * components are fixed at creation. `barcodes`, when sent, replaces the SKU's barcode list.
+ */
+export class UpdateSkuDto {
+  @Type(() => Number) @IsInt() version!: number;
+  @IsOptional() @IsString() @Length(1, 200) name?: string;
+  @IsOptional() @IsString() @Length(1, 80) category?: string;
+  @IsOptional() @IsString() @MaxLength(80) subCategory?: string;
+  @IsOptional() @IsString() @MaxLength(80) brand?: string;
+  @IsOptional() @IsIn(ITEM_CLASSES) itemClass?: ItemClass;
+  @IsOptional() @IsIn(SKU_UOMS) uom?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) weightG?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) lengthMm?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) widthMm?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) heightMm?: number;
+  @IsOptional() @Matches(/^[0-9]+$/) mrpPaise?: string;
+  @IsOptional() @Matches(/^[0-9]+$/) standardCostPaise?: string;
+  @IsOptional() @Matches(/^[0-9]{4,8}$/) hsnCode?: string;
+  @IsOptional() @IsUrl({ require_tld: false }) @MaxLength(500) imageUrl?: string;
+  @IsOptional() @IsBoolean() isBatchTracked?: boolean;
+  @IsOptional() @IsBoolean() isExpiryTracked?: boolean;
+  @IsOptional() @IsBoolean() isSerialCaptured?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) minShelfLifeDays?: number;
+  @IsOptional() @IsIn(['A', 'B', 'C']) abcClass?: 'A' | 'B' | 'C';
+  @IsOptional() @IsIn(['active', 'inactive']) status?: 'active' | 'inactive';
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BarcodeDto)
+  barcodes?: BarcodeDto[];
+}
+
+const TRACKING_FLAGS = ['isBatchTracked', 'isExpiryTracked', 'isSerialCaptured'] as const;
+
+/**
+ * Tracking flags an edit would change. Batch / expiry / serial rules apply to every stock row,
+ * so they may only change while the SKU has no stock on hand (P3 ledger rules stay true).
+ * Expiry tracking implies batch tracking, as on create.
+ */
+export function trackingChanges(
+  current: Pick<Sku, (typeof TRACKING_FLAGS)[number]>,
+  dto: Pick<UpdateSkuDto, (typeof TRACKING_FLAGS)[number]>,
+): string[] {
+  const next = {
+    isBatchTracked: dto.isBatchTracked ?? current.isBatchTracked,
+    isExpiryTracked: dto.isExpiryTracked ?? current.isExpiryTracked,
+    isSerialCaptured: dto.isSerialCaptured ?? current.isSerialCaptured,
+  };
+  if (next.isExpiryTracked) next.isBatchTracked = true;
+  return TRACKING_FLAGS.filter((flag) => next[flag] !== current[flag]);
 }
 
 // ---------- service ----------
@@ -263,6 +329,69 @@ export class SkusService {
       rethrowUnique(error, `SKU or barcode for ${dto.code}`);
     }
   }
+
+  /** Edit a SKU (Products screen): optimistic-locked, audited with before / after. */
+  async update(ctx: Ctx, id: string, dto: UpdateSkuDto): Promise<Sku> {
+    try {
+      return await this.dataSource.transaction(async (m) => {
+        const repo = m.getRepository(Sku);
+        const sku = await repo.findOne({
+          where: { id, organisationId: ctx.organisationId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!sku) throw new NotFoundException(`SKU ${id} not found`);
+        assertVersion(sku.version, dto.version, `SKU ${sku.code}`);
+
+        const changed = trackingChanges(sku, dto);
+        if (changed.length) {
+          const [{ onHand }] = (await m.query(
+            `SELECT coalesce(sum(on_hand_qty), 0)::float AS "onHand" FROM wms.stock_summary WHERE sku_id = $1`,
+            [id],
+          )) as { onHand: number }[];
+          if (onHand > 0)
+            throw new UnprocessableEntityException(
+              `Batch, expiry and serial tracking can only change while ${sku.code} has no stock (${onHand} on hand)`,
+            );
+        }
+
+        const { barcodes, ...rest } = dto;
+        const fields = omit(rest, 'version');
+        const before = { ...sku };
+        Object.assign(sku, fields, { updatedBy: ctx.actor.userId });
+        if (sku.isExpiryTracked) sku.isBatchTracked = true;
+        if (fields.weightG !== undefined) sku.weightNeedsReview = false;
+        const saved = await repo.save(sku);
+
+        if (barcodes) {
+          await m.getRepository(SkuBarcode).delete({ skuId: id });
+          if (barcodes.length)
+            await m.getRepository(SkuBarcode).insert(
+              barcodes.map((b) => ({
+                ...b,
+                skuId: id,
+                organisationId: ctx.organisationId,
+                createdBy: ctx.actor.userId,
+              })),
+            );
+        }
+        await this.audit.record(m, {
+          organisationId: ctx.organisationId,
+          action: 'sku.updated',
+          subjectKind: 'sku',
+          subjectId: id,
+          actorUserId: ctx.actor.userId,
+          before: before as unknown as Record<string, unknown>,
+          after: { ...saved, ...(barcodes ? { barcodes } : {}) } as unknown as Record<
+            string,
+            unknown
+          >,
+        });
+        return saved;
+      });
+    } catch (error) {
+      rethrowUnique(error, `Barcode for SKU ${id}`);
+    }
+  }
 }
 
 // ---------- controller ----------
@@ -298,5 +427,15 @@ export class SkusController {
   @RequirePermission('wms.setup.manage')
   create(@RequestCtx() ctx: Ctx, @Body() dto: CreateSkuDto) {
     return this.skus.create(ctx, dto);
+  }
+
+  @Patch('skus/:id')
+  @RequirePermission('wms.setup.manage')
+  update(
+    @RequestCtx() ctx: Ctx,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSkuDto,
+  ) {
+    return this.skus.update(ctx, id, dto);
   }
 }

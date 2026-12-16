@@ -65,6 +65,7 @@ export const DateInput = (props: InputProps): JSX.Element => <Input type="date" 
 export function Select({
   label,
   error,
+  hint,
   options,
   placeholder,
   id,
@@ -72,13 +73,14 @@ export function Select({
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
   error?: string;
+  hint?: string;
   options: { value: string; label: string }[];
   placeholder?: string;
 }): JSX.Element {
   const generated = useId();
   const selectId = id ?? generated;
   return (
-    <FormField label={label} error={error} htmlFor={selectId}>
+    <FormField label={label} error={error} hint={hint} htmlFor={selectId}>
       <select id={selectId} aria-invalid={Boolean(error)} {...rest}>
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((o) => (

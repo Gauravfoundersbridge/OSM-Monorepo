@@ -13,7 +13,7 @@ export interface DemoUser {
 }
 
 /**
- * The 9 demo users from task.md §18. No credentials: PINs arrive in P6.
+ * The demo users from task.md §18 (plus the Owner added in P4). No credentials: PINs arrive in P6.
  * Until P2 creates locations, location-scoped users are stored with location_id = null.
  */
 export const DEMO_USERS: DemoUser[] = [
@@ -56,6 +56,8 @@ export const DEMO_USERS: DemoUser[] = [
   { employeeCode: 'opshead', displayName: 'Ops Head', roleCode: 'ops_head', locationCode: null },
   { employeeCode: 'finance', displayName: 'Finance', roleCode: 'finance', locationCode: null },
   { employeeCode: 'admin', displayName: 'WMS Admin', roleCode: 'admin', locationCode: null },
+  // P4 (D-18): approves adjustments above the Owner threshold.
+  { employeeCode: 'owner', displayName: 'Owner', roleCode: 'owner', locationCode: null },
 ].map((user, index) => ({
   ...user,
   roleCode: user.roleCode as WmsRole,

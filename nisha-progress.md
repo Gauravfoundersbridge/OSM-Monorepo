@@ -15,21 +15,193 @@
 
 ## Start here (next session)
 
-| Item                              | Value                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Current phase                     | **P2 + P3 code complete (2026-12-11), awaiting your review** → next **P4 — Inventory screens, holds, adjustments**                                                                                                                                                                                                                                                                         |
-| Next task                         | Review P2/P3 locally. Then the P3 leftovers (see Session 3 "Open"), then **P4-FE-01** stock by SKU.                                                                                                                                                                                                                                                                                        |
-| Run locally                       | Postgres + Redis up · DB: `npm run db:setup -w warehouse-management-service` (build → migrate → full §18 seed, ≈40 s) · API: `npm run start:dev -w warehouse-management-service` · Web: `npm run dev -w platform-web` → /warehouse. This session ran them on **API :3104** and **web :3100** (`VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104`) because older processes hold 3004/3000. |
-| Integration tests                 | `npm run test:e2e -w warehouse-management-service` — creates and migrates a throwaway DB `wms_it` (dropped and recreated every run)                                                                                                                                                                                                                                                        |
-| Read first                        | `task.md` §17 P4 · §5.6 stock columns · §7.2 holds/adjustments                                                                                                                                                                                                                                                                                                                             |
-| Blockers                          | None                                                                                                                                                                                                                                                                                                                                                                                       |
-| Open questions waiting on someone | OMS typed client for the inventory contract (Gaurav, P3-BE-10); cron-scheduler wiring for partitions + invariants (P3-DB-05, P3-BE-11); XLSX import and PDF labels need dependency approval; floor-app deps (D-07, P6); approval thresholds (D-05/Q5, P4)                                                                                                                                  |
+> **2026-12-14 (evening):** client UI design applied to the warehouse module and platform shell, draft-edit for adjustments, typecheck fix — see Session 9. Run locally: API `:3104` (this checkout's `.env`), web with `VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104 npm run dev -w platform-web`.
+
+> **2026-12-14 update:** P6 BE-03…06, FE-01, QA-01 done and pushed to `nisha-feat`. Next: approval of P6-DEC-01 (D-07) to start the floor PWA (P6-FL-01…06), and P6-D5 sign-off. Details in Session 8 below; the table that follows is from 2026-12-13.
+
+| Item                              | Value                                                                                                                                                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase                     | **P6 in progress (2026-12-13)**: P6-DB-01, BE-01, BE-02 + hardware setup APIs done locally, **not committed**. P5 committed (`0a87508`, `5037b7f`).                                                                                                                       |
+| Next task                         | Review and commit P6-BE-01/02; founder sign-off on P6-D5 durations; then P6-BE-03 (bootstrap, tasks, claim, release, heartbeat).                                                                                                                                          |
+| Run locally                       | Docker Desktop → Postgres + Redis · `npm run db:setup -w warehouse-management-service` (build → migrate → seed incl. P4 + P5 data) · API on :3004 · web on :3000. The :3004 process from the morning still runs the P4 build; this session ran the P5 build on **:3104**. |
+| Integration tests                 | `POSTGRES_DATABASE=postgres npm run test:e2e -w warehouse-management-service` (DBs `wms_it`, `wms_it_ops`, `wms_it_inbound`, `wms_it_floor`; the admin connection never touches `oms`)                                                                                    |
+| Read first                        | `task.md` §17 P6 · §7.9 · §8.6 · §11                                                                                                                                                                                                                                      |
+| Blockers                          | None.                                                                                                                                                                                                                                                                     |
+| Open questions waiting on someone | P6-D5 security durations (founder); D-07 floor-app deps (PWA paused); P5-Q1…Q4; D-18 Owner role; approval thresholds (D-05/Q5); OMS typed client (Gaurav); cron wiring; Express `trust proxy` for rate limits                                                             |
+
+--------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current phase | **P1–P3 done (2026-12-11), merged to `development` via PR #23 on 2026-12-11** → next **P4 — Inventory screens, holds, adjustments** |
+| Next task | Review P2/P3 locally. Then the P3 leftovers (see Session 3 "Open"), then **P4-FE-01** stock by SKU. |
+| Run locally | Postgres + Redis up · DB: `npm run db:setup -w warehouse-management-service` (build → migrate → full §18 seed, ≈40 s) · API: `npm run start:dev -w warehouse-management-service` · Web: `npm run dev -w platform-web` → /warehouse. This session ran them on **API :3104** and **web :3100** (`VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104`) because older processes hold 3004/3000. |
+| Integration tests | `npm run test:e2e -w warehouse-management-service` — creates and migrates a throwaway DB `wms_it` (dropped and recreated every run) |
+| Read first | `task.md` §17 P4 · §5.6 stock columns · §7.2 holds/adjustments |
+| Blockers | None |
+| Open questions waiting on someone | OMS typed client for the inventory contract (Gaurav, P3-BE-10); cron-scheduler wiring for partitions + invariants (P3-DB-05, P3-BE-11); XLSX import and PDF labels need dependency approval; floor-app deps (D-07, P6); approval thresholds (D-05/Q5, P4) |
 
 ---
 
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 9 — 2026-12-14 — Client UI design for the warehouse module
+
+- **Why:** the client shared a target design (orders list screenshot); Order Management moved to it the same day; applied here so both modules look the same. Existing structure, components and routes kept.
+- **Look:** new `src/shell/client-design.css` (loaded last in `main.tsx`) maps `--cos-*` and `--wms-*` to the client palette (warm paper ground, deep-green ink) and restyles top bar, buttons (pills), tabs and sub-nav (pill row, active in ink), cards, KPI tiles, tables, empty states. Warehouse/theme CSS files are not edited.
+- **Shell:** `PlatformShell.tsx` — light top bar (module chip, breadcrumbs, search, help, alerts, **+ New** create menu: product, expected receipt, blind GRN, stock adjustment, warehouse, bins bulk, order) and a floating module dock (Home, Orders, Warehouse, Books, Recon, AI, Settings; `nav[aria-label=Modules]` kept). Search in the warehouse opens Lookup with the code.
+- **Warehouse layout:** `WarehouseLayout.tsx` — card sidebar with collapsible sections from `layout/nav.ts` (built from `sections.ts`; Inbound, Inventory, Setup expand into their screens; planned sections keep their phase badge), auto icon rail below 1360 px, location + acting-user bar kept; pages fill the screen (last panel stretches) with motion (off under reduced motion). Icons in `src/shell/icons.tsx`.
+- **Dashboard redesigned** (`pages/DashboardPage.tsx`, same data and permissions): headline stock strip with **Show all metrics**, inbound flow as a 4-step pipeline (due → receiving → QC → put-away), units by stock state beside a **Needs attention** list (negative risk, near-expiry, approvals, blocked batches, overdue receipts, expiring reservations; each links to its filtered list), then expiry / movements / coming next; system and foundation checks folded into a collapsible **System status**. All ledger reason codes now have readable labels.
+- **Pending work done:** P4 "draft-edit UI" — `adjustments/:id/edit` reuses the new-adjustment form (reason, note, lines; kind and warehouse fixed), saves via `PUT /wms/adjustments/:id` with the version check; **Edit draft** button on the draft's record. `Select` gained an optional `hint`. Lookup accepts `?code=`; Expected receipts `?new=1` and GRNs `?blind=1` open their create forms (used by + New).
+- **Fixed:** `nisha-feat` HEAD failed `tsc -b` (13 errors in `StationsPage.tsx` / `UsersPage.tsx`: `errorText` / `Loading` required `error` but RTK results make it optional). Type-only fix.
+- **Tests:** web typecheck, lint, 132/132 (one assertion in `setup.test.tsx` scoped to the page, since the sidebar now links the same setup screens). Screenshots of 16 warehouse pages at 1440 px against the local API.
+- **Not changed:** backend, API calls, routes other than the new edit route, data.
+
+### Session 8 — 2026-12-14 — Product setup, users, go-live, platform UI, P6 floor backend + web screens
+
+- **Tasks:** P6-BE-03, P6-BE-04, P6-BE-05, P6-BE-06, P6-FE-01, P6-QA-01; plus SKU form, product CSV import, Users & roles, opening stock upload, platform UI shell (no task IDs; asked for directly).
+- **Done (products and go-live):**
+  - SKU create/edit form (`/warehouse/catalogue/skus/new`, `/:id/edit`); `PATCH` SKU with tracking-change guard.
+  - Product CSV import (`GET /wms/catalogue/skus/import-template`, `POST /wms/catalogue/skus/import`), row-level report.
+  - Users & roles (`/wms/users`, screen `/warehouse/setup/users`); grant ladder owner > admin > ops_head > warehouse_manager.
+  - Opening stock upload with dry run (`dryRun` on opening balance; nothing is written on a dry run).
+- **Done (platform UI):** one shell for every module (`src/shell/PlatformShell.tsx`, `src/theme.css`), Home page at `/`, login at `/login`; warehouse styles now use the shared `--cos-*` tokens. `src/orders/*` not edited (styled through `theme.css` only).
+- **Done (P6 backend, `src/floor/`):**
+  - `lookup/barcode.ts`: GTIN check digit, GS1 parser (AI 00/01/02/10/11/13/15/17/21/22/240/241/30/37, GS separators, symbology prefixes), GTIN candidate forms.
+  - `labels/labels.ts`: ZPL for bin / SKU / put-away / tote (org template overrides), PDF 1.4 written by hand with Code 128 bars (no new dependency).
+  - `work/floor-work.service.ts`: bootstrap, tasks (`since` delta), claim (first claim wins, 409 TASK_CLAIMED), release, heartbeat, lookup, print.
+  - `work/floor-sync.service.ts`: `/floor/sync`, idempotent per `client_event_id` (replays return `duplicate` with the first result), per-task `occurredAt` order, per-event result, max 200 per batch; events receive.start/line/finish, qc.result, putaway.complete, move. Over-capacity put-away is applied with a `BIN_OVER_CAPACITY` warning (§7.9).
+  - Web endpoints `GET /wms/lookup`, `POST /wms/labels/print`. Print-agent contract: `app/backend/warehouse-management-service/docs/print-agent.md`.
+- **Done (P6 web):** `/warehouse/setup/stations` (tabs: handheld devices with health, battery, unsynced scans, last seen, add device → one-time code, new code, revoke with reason; stations; printers; scales) and `/warehouse/inventory/lookup`.
+- **Tests:** backend unit **138/138**, e2e **49/49** (incl. new `test/floor-work.e2e-spec.ts`, 6 tests: bootstrap, lookup, offline receipt replay, 201-event batch rejected, concurrent claim 200/409, over-capacity warning, heartbeat + ZPL/PDF print), lint, typecheck, build green. Web **132/132** (18 files), lint, typecheck green. Both floor e2e specs now provide a `FILE_STORE` stub because `FloorModule` imports `InboundModule`.
+- **Run locally:** API :3004 (rebuilt, P6 endpoints live), web :3009. Smoke: `/wms/devices`, `/wms/stations`, `/wms/printers`, `/wms/lookup`, `/wms/users` → 200.
+- **Commit:** this session's work committed and pushed to `nisha-feat` (see `git log`).
+- **Stopped at:** P6 backend and web screens done. Progress: **92 of 142 WMS tasks (≈65%)**.
+- **Blocked / open:**
+  - P6-FL-01…06 (the `/floor` PWA) blocked on **P6-DEC-01 / D-07**: approve floor-app dependencies (service worker, IndexedDB, camera scanning).
+  - P6-D5 security durations still await founder approval.
+  - The print agent itself is a later deliverable; until then print PDF from the browser.
+  - Prettier warnings in `seed.ts`, `warehouse-profile.entity.ts`, `warehouses.dto.ts` were already there at HEAD; left alone.
+
+### Session 7 (continued) — 2026-12-13 — P6 review, verification and record-keeping
+
+- **Review before wiring auth (10 points):** spec + task.md review, extra tables justified
+  (floor_sessions, floor_task_claims, floor_rate_limits — no clash with spec tables), rate limits,
+  enumeration (one identical PIN failure answer + dummy hash), flows, AUTH_DISABLED, access levels,
+  isolation, transaction safety. Deviations D1–D8 reported and decided (see Session 7).
+- **Approved diffs applied:** `ServiceAuthGuard` hands `/floor/*` to `FloorAuthGuard` before the
+  AUTH_DISABLED check; `FloorModule` in app.module; shared-types `WmsDeviceStatus` formatting.
+  New `service-auth.guard.spec.ts` tests the real guard (AUTH_DISABLED on and off, `/FLOOR`, `/flooring`).
+- **e2e now uses the real guards:** the stand-in `ProposedPlatformGate` was removed from
+  `test/floor.e2e-spec.ts`; `ServiceAuthGuard` + `WmsAccessGuard` run in app order, and a stub
+  `AuthClient` fails if ever called.
+- **D1/D4/D7 applied:** `POST /wms/devices/register` alias (one-time code only, never a token);
+  printer/scale `code` optional (unique when set), station `name` defaults to code; floor role =
+  one active warehouse (CHECK `ck_wms_user_location_scopes_floor_location` + unique index
+  `uq_wms_user_location_scopes_one_floor`), sign-in ignores all-location floor rows
+  (`usableAtDevice`); floor at BLR + qc at DEL both sign in, each with only that warehouse's role.
+- **D5 durations:** marked PROPOSED, awaiting founder approval, in shared-types, `floor-secrets.ts`,
+  `floor-rate-limiter.ts` and these notes.
+- **Verification (final run):** shared-types build, service build (548 dist files), typecheck, lint
+  (`--max-warnings=0`), Prettier on touched files — all green. Unit 116/116 (20 suites). e2e 43/43
+  with `POSTGRES_DATABASE=postgres`: floor 18, P3 11, P4 10, P5 3, health 1. Migration up → down →
+  up on throwaway `wms_mig_check` (dropped after). `oms` still has migrations 0001–0005 only;
+  CreateFloor not applied there. `ts-jest` "allowJs" warnings are warnings only.
+- **Build/test safety notes:** `npm run build` removes only git-ignored `dist/` + `.tsbuildinfo`;
+  e2e suites drop/recreate only `wms_it`, `wms_it_ops`, `wms_it_inbound`, `wms_it_floor`.
+- **Record-keeping:** the "Start here" rows (Current phase, Next task, Integration tests, Read first,
+  Open questions) were updated earlier today with approval; their previous text is in commit `5037b7f`.
+  From now on this file is append-only: the older "Start here" block from 2026-12-11 and all past
+  entries stay as they are; corrections go in new dated entries.
+- **Still open:** P6-D5 founder approval; D-07 PWA dependencies; Express `trust proxy` for rate limits;
+  rate-limit row cleanup; unused `PIN_LOCKED` / `PIN_NOT_SET` codes; pre-existing case-sensitive
+  `/wms` check in WmsAccessGuard.
+- **Git:** `nisha-feat`, HEAD `5037b7f`, nothing committed or pushed; P6 work is 6 modified code files
+  (additions only) + 29 new files.
+- **Stopped at:** P6-BE-01/02 done and verified locally. Next: review/commit, then P6-BE-03.
+
+### Session 7 — 2026-12-13 — P6 backend: devices, PIN sign-in, hardware setup
+
+- **D-07:** backend first; `/floor` PWA paused until floor-app dependencies are approved.
+- **Migration** `1797292800000-CreateFloor` (not yet on `oms`): printers, scales (code optional,
+  unique when set), box_presets, stations (name defaults to code), floor_devices (token, previous-token
+  and registration-code hashes), floor_sessions (shift / supervisor; one open shift per device),
+  floor_task_claims (one open claim per task), floor_events (append-only), floor_rate_limits;
+  `user_location_scopes.pin_set_at`; floor role = exactly one active warehouse (CHECK + unique index).
+  Up → down → up checked on a throwaway DB.
+- **Backend `src/floor/`:** `/wms/devices` (+ `POST /wms/devices/register` spec alias; QR carries a
+  one-time 24 h code, never the device token), re-issue code, edit, revoke, status; `/floor/devices/register`,
+  `rotate-token`, `device`, `login`, `unlock`, `logout`, `supervisor-pin`, `me`; `/wms/floor-users` PIN admin;
+  stations, printers, scales, box presets. `FloorAuthGuard` (deny by default); `ServiceAuthGuard` hands
+  `/floor/*` to it before the AUTH_DISABLED check; `FloorModule` in app.module.
+- **Security:** scrypt PINs, SHA-256 tokens, one identical PIN-failure answer + dummy hash, 5-failure
+  lockout, Postgres rate limits, sessions pinned to the device's warehouse, override audited under the
+  supervisor, no self-override.
+- **Tests:** unit 116 (20 suites); e2e 43 (floor 18, P3 11, P4 10, P5 3, health 1), run with
+  `POSTGRES_DATABASE=postgres`. Build, typecheck, lint green.
+- **P6 decisions (2026-12-13, Nisha):** D1 option A + admin alias; D2 standalone floor_devices; D3 keep
+  PIN admin API; D4 hardware codes optional; D6 extra protections kept; D7 floor role one warehouse,
+  other roles elsewhere allowed; D8 test print / read in BE-06 / FL-05.
+- **P6-D5 — PROPOSED, awaiting founder approval:** PIN lockout 30 min after 5 failures (or admin reset);
+  shift 8 h; idle lock 10 min; supervisor override 5 min; device token 90 days, rotation offered in the
+  last 14; old token valid 60 min or until the new one is first used; registration code 24 h single use;
+  offline after 15 min; rate limits registration 10/15 min per address, PIN 10/5 min per device and
+  60/5 min per address.
+- **Found, not fixed (pre-existing):** WmsAccessGuard's `/wms` prefix check is case-sensitive.
+- **Stopped at:** P6-BE-01/02 done locally, nothing committed. P6-BE-03 not started.
+
+### Session 6 — 2026-12-13 — P5-FE-01 inbound screens
+
+- **Pushed earlier today:** `b44aff4` (P5 backend) and `ccb3535` (docs) to `nisha-feat`.
+- **Web (`platform-web /warehouse/inbound`):**
+  - Expected receipts: tabs open / due today / overdue / next 7 days / closed; new receipt form; CSV import with "Check file" before "Import".
+  - Expected receipt record: Receive / Continue GRN, unloading slot, close short with a reason.
+  - GRN list: blind and excess flags; receive without a PO.
+  - GRN record: barcode scan (case multiplier), manual SKU entry, line edit (qty, batch, expiry, sample weight), excess banner with Manager approve / reject, problems list, complete count, post, cancel, HTML / ZPL labels, QC results, put-away tasks, trail.
+  - QC queue: checklist steps, rejected units, damage reason, photo upload (`POST /wms/files`), vendor return, batch hold.
+  - Put-away: my / unassigned / open / ageing / done; take, re-suggest, complete with split bins, override reason, supervisor overfill, client event id.
+  - Setup → Put-away rules (conditions → zone / bin / strategy).
+  - Thresholds: excess tolerance % and put-away ageing hours.
+  - Dashboard: inbound today (received / expected), receiving, QC queue, put-away open, ageing alert; P5 placeholder removed.
+- **Backend additions:**
+  - Dashboard `inbound` block.
+  - Profile entity/DTO expose `receiptExcessTolerancePct` and `putawayAgeingHours`.
+  - A GRN started against an overdue receipt sets it back to expected, and the hourly overdue job skips receipts with a GRN.
+  - The seed resets wms sequences, so document numbers start at 1001 on every reseed. This affects P4 numbers too.
+- **Tests:** web 102 (10 new + dashboard); backend unit 74, integration 25 (dashboard + late-arrival checks added). Typecheck / lint clean.
+- **Checked in the browser:** headless screenshots of every inbound screen against the reseeded API.
+- **Bugs found and fixed:**
+  - QC outcome values are `pass` / `fail` / `partial`.
+  - Invalid `<div>` inside `<p>`.
+  - Late-arriving receipts stayed "Overdue".
+- **Known, not mine:** 22 non-warehouse web files fail `prettier --check` locally (CRLF checkout), like shared-types `index.ts`.
+- **Running:** my API on :3104 and web on :3100 (VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104); the :3004 / :3000 processes are untouched and still run older builds.
+- **Stopped at:** P5 complete and verified; P5-FE-01 work not committed.
+
+### Session 5 — 2026-12-13 — P5 backend (inbound)
+
+- **Housekeeping:** P4 was already committed (`aa4c987`, docs `ca510b4`); the "not committed" note above was stale.
+- **Tasks ticked:** P5-DB-01, P5-BE-01…07. Open: P5-INT-01 (no Books consumer yet), P5-QA-01 (screen-level), P5-FE-01.
+- **Migration:** `1797206400000-CreateInbound` — `files`, `inbound_expectations` (+ lines, idempotent `source_id`), `grns`, `grn_lines`, `qc_checks`, `putaway_rules`, `putaway_tasks` (+ lines), 3 sequences; `warehouse_profiles.receipt_excess_tolerance_pct` (5) and `putaway_ageing_hours` (24). Up → down → up on the dev DB.
+- **Backend (`src/inbound/`):** pure `grn-rules.ts` + `putaway-engine.ts` (unit-tested); expectations (create, CSV import with dry run and row report, appointment, close short, hourly overdue job, Books PO stub); GRNs (blind when no / closed PO, scan with case/inner multiplier, line edits, sample weigh → `weight_needs_review`, excess approval by a Manager (no self-approval), batch/expiry check, `receipt` posting into received / qc_hold, post → `wms.grn.posted` + `wms.grn.debit_note_requested` + put-away tasks, cancel before booking, ZPL/HTML labels); QC (checklist results, partial accept/reject, photo rule, reject → DMG/QRN bin, optional batch hold, `wms.grn.qc_completed`); put-away (rules CRUD, ranked suggestions that count bins planned for other open tasks, assign, re-suggest, split completion with override reasons, supervisor capacity override, replay-safe `clientEventId`, GRN → `posted` when all tasks done, `wms.putaway.completed`, ageing). `POST/GET /wms/files` (multer from platform-express, 10 MB, JPEG/PNG/WebP/PDF, downloads audited).
+- **Shared types:** inbound kinds/statuses, put-away targets/conditions, payloads for `grn.posted`, `debit_note_requested`, `putaway.completed`; errors `EXCESS_APPROVAL_REQUIRED`, `OVERRIDE_REASON_REQUIRED`, `QC_INCOMPLETE`.
+- **Seed (`seed-inbound.ts`):** 3 rules, override + `qc_failed` reasons; BLR: 9 expected receipts (today with appointment, overdue ×2, future via CSV and Books stub, closed short), 7 GRNs (counting, excess pending, QC pending, part put away with override and QC photo, posted, blind, cancelled); DEL: 1. Invariants hold.
+- **Tests:** unit 74 (10 new); integration 25 (3 new: scenario 2, closed-PO blind GRN, CSV + Books idempotency + overdue). turbo build/typecheck/test + service lint green. HTTP smoke on :3104.
+- **Bugs found and fixed:** list queries put `CROSS JOIN` after `WHERE`; put-away replay was rejected by the qty check before reaching the ledger; Postgres typed the SKU-volume parameter as integer; every task got the same empty bin (suggestions now count planned bins).
+- **Known, not mine:** `shared-types` `prettier --check` fails locally on `src/index.ts` because of CRLF in this checkout (committed file is fine).
+- **P5 decisions taken (need sign-off):** P5-Q1 stock books to the ledger when counting ends (send-to-qc), and excess must be approved _before_ that, so the ledger never holds unapproved excess; P5-Q2 GRN status `posted` means "fully put away" (`posted_at` = the post action); P5-Q3 excess approval uses `wms.stock.approve_adjustment` (Manager/Owner); P5-Q4 QC rejects go to state `damaged` (DMG bin, or QRN for vendor return) — there is no separate vendor-return state.
+- **Stopped at:** P5 backend complete and verified; web screens not started. Nothing committed.
+
+### Session 4 — 2026-12-13 — P4 (inventory screens and operations)
+
+- **Tasks ticked:** all P4 (P4-FE-01…06, P4-BE-01…05, P4-QA-01).
+- **Migration:** `1797120000000-CreateInventoryOperations` (holds uniqueness + `position_held()`, `held_qty`, batch status columns, adjustments + lines, replenishment rules, move tasks, sequences).
+- **Backend:** `src/inventory/operations/` — holds, adjustments (approval chain, FIFO valuation, posting), moves, replenishment (pure planner `replenishment-plan.ts`), batch control + sweep; `ledger.service` allows found-stock into non-receivable bins; strict-FEFO pinning skips held stock; `GET /wms/inventory/bins`; dashboard `operations` block.
+- **Web:** `src/warehouse/pages/inventory/` (9 screens + dialogs), sub-nav, routes, dashboard KPIs.
+- **Seed:** `seed-operations.ts`; Owner user added to `demo-users.ts`.
+- **Tests:** backend unit 64; integration 22 (`test/inventory-ops.e2e-spec.ts` new: holds, thresholds/limit/self/owner, moves, replenishment, scenario 11 recall, expiry sweep, invariants); web 92 (`inventory.test.tsx` new). Typecheck + lint clean for both.
+- **Bugs fixed:** sweep destructured `UPDATE … RETURNING` wrongly (pg returns `[rows, count]`); ledger load-more duplicated page 1.
+- **Not done:** commit/PR; migration revert on dev DB; draft-edit UI; cron wiring for sweep.
+- **Stopped at:** P4 running locally (API :3004 restarted with the new build, web :3000) for the founder demo.
 
 ### Session 3 — 2026-12-10/11 — P2 (warehouse setup) + P3 (stock ledger core)
 
@@ -42,7 +214,7 @@ Newest first. Each entry: task ID(s), what changed, test evidence, where it stop
 - **Bugs found by tests and fixed:** oversell race — `refresh_stock_summary` computed its values before waiting for the row lock (now plpgsql: lock, then compute); mixing check used `DISTINCT` in a window function; SKU list parameter numbering.
 - **Tests:** turbo build/lint/typecheck/test for the 3 workspaces **12/12 green**; backend unit **55**; integration (real Postgres) **12** — posting, idempotent replay, append-only, insufficient stock writes nothing, batch/expiry/capacity/mixing/blocked rules, sellable excludes blocked bins and expired batches, FIFO layers, 30 concurrent reservations → no oversell, strict-FEFO pin + release, bulk create/CSV report, invariants; web vitest **78**. Headless-Chrome screenshots of dashboard, bins and SKUs reviewed.
 - **Open (not done):** P2-QA-02 timing test; P3-DB-05 / P3-BE-11 cron-scheduler wiring (runs in-process every 6 h for now); P3-BE-05 consume (comes with picking, P7); P3-BE-10 OMS client (Gaurav); P3-QA-04 50/s load test; P3-QA-05 contract test; holds not seeded (P4). Deviations: labels are printable HTML not PDF; ledger CSV buffered (≤50k rows) not streamed; ≈1,080 seed ledger rows vs ≈2,500 target.
-- **Commit:** none (not asked to commit).
+- **Commit:** `7bc1838` P1, `adc7452` P2, `dd9be33` P3 on feature branch `nisha-feat-wms-p1-p3` → fast-forwarded into `nisha-feat` → pushed → PR #23 into `development`, merged (merge commit `63863a1`). Only `dd9be33` builds on its own (shared wiring is in the P3 commit).
 - **Stopped at:** P2 + P3 running locally for review.
 
 ### Session 2 — 2026-12-10 — P1 (all 18 tasks)
@@ -60,7 +232,7 @@ Newest first. Each entry: task ID(s), what changed, test evidence, where it stop
 - **Done (shared-types):** `src/wms.ts`: stock states, reason codes, document kinds, zone/location/bin enums, 32 permission codes, 8 roles + role→permission map (§12, proposed), error codes, event envelope, list response.
 - **Done (web, `platform-web` `/warehouse`):** `src/warehouse/` (same pattern as `src/orders/`, which settles D-16): axios `warehouseClient` (Authorization, x-request-id, x-organisation-id, x-wms-user) + RTK Query `warehouseApi` in the store; `WAREHOUSE_API_BASE_URL` in `env.sh`/`vite-env.d.ts`/`.env.example`. Layout with collapsible sidebar (10 sections + UI kit), location switcher (disabled until P2), dev "acting as" switcher, env badge, breadcrumbs. Dashboard: live foundation checks + 10 operations KPIs shown as "Available from Pn" (no fake numbers). Placeholder page per section with phase + spec §. Kit: DataTable, Pagination, SearchInput, FilterBar, StatusBadge/ExpiryBadge, CapacityBar, KpiCard, Drawer, Modal, ConfirmDialog (reason select), form fields, Toast, EmptyState, ErrorState, Skeleton/Spinner, Tabs, Tree, PermissionGate, PageHeader/Breadcrumbs. Styles are plain CSS scoped under `.wms` (matches `orders.css`; no CSS Modules).
 - **Tests:** `turbo run build lint typecheck test` for warehouse-management-service, platform-web, shared-types: **12/12 tasks green**; backend jest **41 passed** (migration SQL, errors, pagination, guard, cost strip, outbox relay, file store, health); web vitest **34 passed** (kit + shell). Prettier check clean on changed files. Against real Postgres 16: migration up → down → up OK; seed OK; UPDATE/DELETE on `audit_entries` rejected by trigger; seed refuses `NODE_ENV=production`. Live smoke: 401 without user, 403 unknown user, 403 picker on ping-event, admin ping → outbox → Redis queue. Headless-Chrome screenshots of dashboard + kit reviewed.
-- **Commit:** none (not asked to commit).
+- **Commit:** included in `7bc1838` (see session 3).
 - **Stopped at:** P1 complete, running locally for review.
 - **Notes / questions:**
   - Location-scoped demo users (mgr.blr etc.) currently see all locations because locations don't exist yet; P2 seed binds them.

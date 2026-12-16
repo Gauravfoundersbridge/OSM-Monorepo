@@ -4,20 +4,20 @@
  * with text (never colour alone).
  */
 .wms {
-  --wms-bg: #f5f6f8;
+  --wms-bg: var(--cos-bg, #f3f5fa);
   --wms-surface: #ffffff;
-  --wms-border: #dfe3e8;
-  --wms-text: #1c2430;
-  --wms-muted: #5f6b7a;
-  --wms-primary: #1f5fbf;
-  --wms-primary-soft: #e8f0fc;
-  --wms-sidebar: #17202c;
-  --wms-sidebar-text: #c5cdd8;
-  --wms-sidebar-active: #2a3646;
+  --wms-border: var(--cos-border, #e2e7f0);
+  --wms-text: var(--cos-text, #172036);
+  --wms-muted: var(--cos-muted, #5d6880);
+  --wms-primary: var(--cos-blue-600, #2563eb);
+  --wms-primary-soft: var(--cos-blue-50, #eef4ff);
+  --wms-sidebar: var(--cos-navy-800, #12214a);
+  --wms-sidebar-text: #b9c6e8;
+  --wms-sidebar-active: rgba(255, 255, 255, 0.1);
   --wms-green: #1a7f37;
   --wms-green-soft: #e6f4ea;
-  --wms-blue: #1f5fbf;
-  --wms-blue-soft: #e8f0fc;
+  --wms-blue: #2563eb;
+  --wms-blue-soft: #eef4ff;
   --wms-amber: #9a6700;
   --wms-amber-soft: #fff4d6;
   --wms-red: #c62828;
@@ -30,12 +30,12 @@
   --wms-grey-soft: #eef1f4;
   --wms-orange: #c2410c;
   --wms-orange-soft: #fff0e6;
-  --wms-radius: 6px;
-  --wms-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --wms-radius: 8px;
+  --wms-shadow: var(--cos-shadow, 0 1px 2px rgba(16, 24, 40, 0.06));
 
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  min-height: calc(100vh - 40px);
+  min-height: calc(100vh - var(--cos-topbar-h, 56px));
   background: var(--wms-bg);
   color: var(--wms-text);
   font:
@@ -849,4 +849,284 @@
   font-size: 13px;
   font-weight: 400;
   color: var(--wms-muted);
+}
+
+/* ---------------------------------------------------------------- P4 inventory screens */
+.wms-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--wms-border);
+}
+.wms-subnav a {
+  padding: 6px 10px;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+}
+.wms-subnav a.active {
+  border-bottom-color: var(--wms-primary);
+  font-weight: 600;
+}
+.wms-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wms-sku-cell {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.wms-sku-cell img {
+  border-radius: 4px;
+  object-fit: cover;
+}
+.wms-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--wms-primary);
+  cursor: pointer;
+  text-align: left;
+}
+.wms-trail {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+.wms-picker {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+/* ---------------------------------------------------------------- P5: inbound */
+.wms-banner {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #c9d7ee;
+  border-left: 4px solid #3b6fd8;
+  border-radius: 6px;
+  background: #f3f7fe;
+}
+
+.wms-banner.warn {
+  border-color: #f0d9a8;
+  border-left-color: #d98e04;
+  background: #fff8e8;
+}
+
+.wms-banner .wms-row-actions {
+  margin-left: 8px;
+}
+
+.wms-over {
+  color: #a35c00;
+  font-size: 12px;
+}
+
+.wms-short {
+  color: #b42318;
+  font-size: 12px;
+}
+
+.wms-problems {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: #b42318;
+}
+
+.wms-scan {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(100px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.wms-fieldset {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #e3e6ec;
+  border-radius: 6px;
+}
+
+.wms-block {
+  display: block;
+}
+
+/*
+ * Theme refresh (platform theme, theme.css): navy sidebar with an orange active marker,
+ * bright blue actions, roomier cards and tables. Overrides only; structure is unchanged above.
+ */
+.wms-sidebar {
+  position: sticky;
+  top: var(--cos-topbar-h, 56px);
+  height: calc(100vh - var(--cos-topbar-h, 56px));
+  overflow-y: auto;
+  background: linear-gradient(180deg, var(--cos-navy-800, #12214a), var(--cos-navy-900, #0b1630));
+}
+.wms-brand {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fdba74;
+}
+.wms-nav {
+  padding: 4px 8px;
+}
+.wms-nav a {
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin: 2px 0;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.wms-nav a:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.wms-nav a.active {
+  background: var(--wms-sidebar-active);
+  box-shadow: inset 3px 0 0 var(--cos-orange-500, #f97316);
+  font-weight: 600;
+}
+.wms-nav .phase {
+  font-size: 10px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #9fb0d9;
+}
+.wms-header {
+  padding: 10px 24px;
+  box-shadow: 0 1px 0 var(--wms-border);
+  border-bottom: 0;
+}
+.wms-header .wms-env {
+  display: none; /* shown once, in the platform top bar */
+}
+.wms-content {
+  padding: 22px 24px 40px;
+}
+.wms-page-header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.wms-card {
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.wms-card h2 {
+  font-size: 15px;
+  font-weight: 650;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--wms-border);
+}
+.wms-btn {
+  padding: 7px 14px;
+  font-weight: 500;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.wms-btn.primary {
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.35);
+}
+.wms-btn.primary:hover:not(:disabled) {
+  background: var(--cos-blue-700, #1d4ed8);
+}
+.wms :focus-visible {
+  outline-color: var(--cos-orange-500, #f97316);
+}
+.wms input:focus,
+.wms select:focus,
+.wms textarea:focus {
+  outline: none;
+  border-color: var(--wms-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.wms-kpi {
+  border-radius: 10px;
+  border-top: 3px solid var(--wms-primary);
+}
+.wms-grid > .wms-kpi:nth-child(4n + 2) {
+  border-top-color: var(--cos-orange-500, #f97316);
+}
+.wms-grid > .wms-kpi:nth-child(4n + 3) {
+  border-top-color: #10b981;
+}
+.wms-grid > .wms-kpi:nth-child(4n + 4) {
+  border-top-color: #8b5cf6;
+}
+.wms-kpi .value {
+  font-size: 26px;
+  font-weight: 700;
+}
+.wms-table thead th {
+  background: #f7f9fd;
+  color: var(--wms-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.wms-table tbody tr:hover {
+  background: #f5f8ff;
+}
+.wms-subnav {
+  gap: 4px;
+  padding: 4px;
+  background: var(--wms-surface);
+  border: 1px solid var(--wms-border);
+  border-radius: 10px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.wms-subnav a {
+  border-radius: 7px;
+  padding: 6px 12px;
+  border-bottom: 0;
+}
+.wms-subnav a.active {
+  background: var(--wms-primary);
+  color: #fff;
+}
+.wms-link-card {
+  border-left: 3px solid transparent;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.wms-link-card:hover {
+  border-left-color: var(--cos-orange-500, #f97316);
+  transform: translateY(-1px);
+}
+
+/* P6 screens */
+.wms-code-big {
+  font:
+    700 28px/1.2 ui-monospace,
+    'Cascadia Code',
+    Consolas,
+    monospace;
+  letter-spacing: 0.12em;
+  color: var(--cos-navy-800, #12214a);
+  margin: 8px 0;
+}
+.wms-lookup input {
+  flex: 1;
+  min-width: 260px;
+  font-size: 18px;
+  padding: 10px 14px;
+}
+.wms-tabs {
+  margin-bottom: 14px;
 }

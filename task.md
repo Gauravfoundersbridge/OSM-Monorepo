@@ -905,51 +905,64 @@ Tests
 
 ### P4 — Inventory screens and operations
 
-- [ ] P4-FE-01 Stock by SKU (`/warehouse/inventory`): every §5.6 column, filters, expandable bins and batches, row actions
-- [ ] P4-FE-02 Stock by bin; stock by batch with expiry tabs (expired, ≤30, ≤60, ≤90, all)
-- [ ] P4-FE-03 Stock ledger (`/warehouse/inventory/ledger`): filters, load more, export, drill-down from any figure
-- [ ] P4-FE-04 Reservations list (release with confirm, permission-gated)
-- [ ] P4-BE-01 Holds on bin / batch / SKU / item: stock leaves available at once, `stock.changed`; release with reason
-- [ ] P4-BE-02 Adjustments: draft, lines, value, approval chain (manager / owner thresholds), post, `wms.stock.adjusted`
-- [ ] P4-BE-03 Moves: web-initiated tasks + supervisor direct moves; `wms.stock.moved`
-- [ ] P4-BE-04 Replenishment rules (min/max per pick face), generation, execution
-- [ ] P4-BE-05 Batch block / recall / unblock; nightly expiry and recall sweep → quarantine + adjustment draft; `wms.batch.*` events
-- [ ] P4-FE-05 Holds and quarantine, Adjustments (+ approval inbox), Moves, Replenishment screens
-- [ ] P4-FE-06 Permission-aware UI: hidden / disabled actions; cost columns hidden when not permitted
-- [ ] P4-QA-01 Approval-threshold tests; scenario 11 (recall) for in-bin stock; Vitest for every screen
+- [x] P4-FE-01 Stock by SKU (`/warehouse/inventory`): every §5.6 column, filters, expandable bins and batches, row actions
+- [x] P4-FE-02 Stock by bin; stock by batch with expiry tabs (expired, ≤30, ≤60, ≤90, all)
+- [x] P4-FE-03 Stock ledger (`/warehouse/inventory/ledger`): filters, load more, export, drill-down from any figure
+- [x] P4-FE-04 Reservations list (release with confirm, permission-gated)
+- [x] P4-BE-01 Holds on bin / batch / SKU / item: stock leaves available at once, `stock.changed`; release with reason
+- [x] P4-BE-02 Adjustments: draft, lines, value, approval chain (manager / owner thresholds), post, `wms.stock.adjusted`
+- [x] P4-BE-03 Moves: web-initiated tasks + supervisor direct moves; `wms.stock.moved`
+- [x] P4-BE-04 Replenishment rules (min/max per pick face), generation, execution
+- [x] P4-BE-05 Batch block / recall / unblock; nightly expiry and recall sweep → quarantine + adjustment draft; `wms.batch.*` events
+- [x] P4-FE-05 Holds and quarantine, Adjustments (+ approval inbox), Moves, Replenishment screens
+- [x] P4-FE-06 Permission-aware UI: hidden / disabled actions; cost columns hidden when not permitted
+- [x] P4-QA-01 Approval-threshold tests; scenario 11 (recall) for in-bin stock; Vitest for every screen
 
 ### P5 — Inbound: expectations, GRN, QC, put-away (web)
 
-- [ ] P5-DB-01 Migration: `inbound_expectations` (+ lines), `grns`, `grn_lines`, `qc_checks`, `putaway_rules`, `putaway_tasks` (+ lines), `files`
-- [ ] P5-BE-01 Expectations CRUD, manual ASN form, CSV import, appointment, close short with reason, overdue status job
-- [ ] P5-BE-02 GRN lifecycle (open → counting → qc_pending → qc_done → putaway_pending → posted / cancelled) and posting rules (batch / expiry required, excess over tolerance needs approval, GRN against a closed PO is blind)
-- [ ] P5-BE-03 Ledger: receipt → `received` / `qc_hold`; cost layers at unit cost; `wms.grn.*` events; debit-note draft event
-- [ ] P5-BE-04 QC queue, checklist execution, partial accept / reject, batch hold on fail, `wms.grn.qc_completed`
-- [ ] P5-BE-05 Put-away rule engine (fixed bin, same-SKU bin, zone by category, nearest empty, bulk vs pick face), suggestion, override with reason, split, capacity warnings
-- [ ] P5-BE-06 Put-away completion → `available`; `wms.putaway.completed`; ageing alert
-- [ ] P5-BE-07 Damage / QC photos through `FileStore`; put-away labels (PDF / ZPL)
-- [ ] P5-INT-01 Books stub: `books.purchase_order.approved` → expectation; consumes `wms.grn.posted`
-- [ ] P5-FE-01 Expected receipts, GRN list, GRN record, QC queue, put-away tasks (`/warehouse/inbound/...`)
-- [ ] P5-QA-01 Scenario 2 end-to-end through the API
+- [x] P5-DB-01 Migration: `inbound_expectations` (+ lines), `grns`, `grn_lines`, `qc_checks`, `putaway_rules`, `putaway_tasks` (+ lines), `files`
+- [x] P5-BE-01 Expectations CRUD, manual ASN form, CSV import, appointment, close short with reason, overdue status job _(2026-12-13: overdue job runs in-process hourly until cron-scheduler wiring)_
+- [x] P5-BE-02 GRN lifecycle (open → counting → qc_pending → qc_done → putaway_pending → posted / cancelled) and posting rules (batch / expiry required, excess over tolerance needs approval, GRN against a closed PO is blind)
+- [x] P5-BE-03 Ledger: receipt → `received` / `qc_hold`; cost layers at unit cost; `wms.grn.*` events; debit-note draft event
+- [x] P5-BE-04 QC queue, checklist execution, partial accept / reject, batch hold on fail, `wms.grn.qc_completed`
+- [x] P5-BE-05 Put-away rule engine (fixed bin, same-SKU bin, zone by category, nearest empty, bulk vs pick face), suggestion, override with reason, split, capacity warnings
+- [x] P5-BE-06 Put-away completion → `available`; `wms.putaway.completed`; ageing alert
+- [x] P5-BE-07 Damage / QC photos through `FileStore`; put-away labels (PDF / ZPL) _(2026-12-13: ZPL + printable HTML, no PDF library without approval)_
+- [ ] P5-INT-01 Books stub: `books.purchase_order.approved` → expectation; consumes `wms.grn.posted` _(open: idempotent intake via `POST /wms/integrations/books/purchase-order-approved` done; `wms.grn.posted` / `debit_note_requested` are published but have no consumer until Books exists — step 3)_
+- [x] P5-FE-01 Expected receipts, GRN list, GRN record, QC queue, put-away tasks (`/warehouse/inbound/...`) _(2026-12-13: plus put-away rules in Setup, inbound dashboard KPIs + ageing alert, P5 thresholds)_
+- [x] P5-QA-01 Scenario 2 end-to-end through the API _(2026-12-13: `test/inbound.e2e-spec.ts` on Postgres + HTTP smoke on :3104; screens covered by `inbound.test.tsx` and checked against the seeded API)_
 
 ### P6 — Stations, devices and the floor app
 
-- [ ] P6-DEC-01 Approve floor-app dependencies (D-07)
-- [ ] P6-DB-01 Migration: `stations`, `floor_devices`, `printers`, `scales`, `box_presets`, `floor_events` (append-only), PIN fields on `user_location_scopes`
-- [ ] P6-BE-01 Device register (QR), revoke, token rotation (90 days), status
-- [ ] P6-BE-02 `/floor/login` (device token + PIN, lockout after 5 failures), `/floor/supervisor-pin`
-- [ ] P6-BE-03 `/floor/bootstrap`, `/floor/tasks?since=`, `/floor/claim`, `/floor/release`, `/floor/heartbeat`
-- [ ] P6-BE-04 `/floor/sync`: idempotent per `client_event_id`, per-task `occurred_at` order, per-event result, §8 conflict rules
-- [ ] P6-BE-05 Barcode resolver (unit / inner / case / GTIN, GS1 AI 01/10/17/21) and Lookup API
-- [ ] P6-BE-06 Label rendering (ZPL + PDF) and `/floor/print`; print-agent contract documented
+- [ ] P6-DEC-01 Approve floor-app dependencies (D-07) _(2026-12-13: backend first chosen; PWA deps still to approve)_
+- [x] P6-DB-01 Migration: `stations`, `floor_devices`, `printers`, `scales`, `box_presets`, `floor_events` (append-only), PIN fields on `user_location_scopes` _(2026-12-13; + floor_sessions, floor_task_claims, floor_rate_limits; floor role one warehouse)_
+- [x] P6-BE-01 Device register (QR), revoke, token rotation (90 days), status _(2026-12-13; QR = one-time code, `POST /wms/devices/register` alias)_
+- [x] P6-BE-02 `/floor/login` (device token + PIN, lockout after 5 failures), `/floor/supervisor-pin` _(2026-12-13; durations proposed, founder approval pending — P6-D5)_
+- [x] P6-BE-03 `/floor/bootstrap`, `/floor/tasks?since=`, `/floor/claim`, `/floor/release`, `/floor/heartbeat` _(2026-12-14; first claim wins via unique open-claim index → 409 TASK_CLAIMED)_
+- [x] P6-BE-04 `/floor/sync`: idempotent per `client_event_id`, per-task `occurred_at` order, per-event result, §8 conflict rules _(2026-12-14; events: receive.start/line/finish, qc.result, putaway.complete, move; max 200 per batch; over-capacity put-away applied with BIN_OVER_CAPACITY warning per §7.9)_
+- [x] P6-BE-05 Barcode resolver (unit / inner / case / GTIN, GS1 AI 01/10/17/21) and Lookup API _(2026-12-14; `/floor/lookup` + web `/wms/lookup`; quantities only, no cost)_
+- [x] P6-BE-06 Label rendering (ZPL + PDF) and `/floor/print`; print-agent contract documented _(2026-12-14; PDF written by hand, no new dependency; contract in `warehouse-management-service/docs/print-agent.md`; web `/wms/labels/print`)_
 - [ ] P6-FL-01 `/floor` PWA shell: service worker, install, offline indicator
 - [ ] P6-FL-02 Sign-in, idle lock (10 min), shift session (8 h), quick user switch, supervisor override
 - [ ] P6-FL-03 Scanner input (keyboard wedge + camera fallback), success / warning / error tones and haptics
 - [ ] P6-FL-04 IndexedDB outbox + sync worker + exceptions inbox + 4-hour offline block
 - [ ] P6-FL-05 Home (task queues), Lookup, Settings (scanner / printer / scale tests)
 - [ ] P6-FL-06 Receive, QC, Put-away and Move floor flows (offline)
-- [ ] P6-FE-01 Web: Stations, Devices (health, battery, pending outbox, last seen), Printers and scales (`/warehouse/setup/stations`)
-- [ ] P6-QA-01 Simulated handheld driver; sync idempotency; 20-minute offline replay; scenario 1 devices part
+- [x] P6-FE-01 Web: Stations, Devices (health, battery, pending outbox, last seen), Printers and scales (`/warehouse/setup/stations`) _(2026-12-14; + web Lookup screen at `/warehouse/inventory/lookup`)_
+- [x] P6-QA-01 Simulated handheld driver; sync idempotency; 20-minute offline replay; scenario 1 devices part _(2026-12-14; `test/floor-work.e2e-spec.ts`, 6 tests)_
+
+_P6 notes (2026-12-13):_
+
+- Built beyond the checklist: hardware setup APIs (`/wms/stations`, `/wms/printers`, `/wms/scales`,
+  `/wms/box-presets`) as the backend for P6-FE-01 (screens not built, so FE-01 stays open);
+  `/wms/floor-users` PIN admin; `/floor/unlock`, `/floor/logout`, `/floor/me`, `/floor/device`,
+  `/floor/devices/rotate-token`.
+- Spec deviations, decided by Nisha: D1 QR carries a one-time code (alias `POST /wms/devices/register`);
+  D2 standalone `floor_devices`; D4 `code` on printers/scales optional, station `name` defaults to code;
+  D7 floor role limited to one active warehouse (DB-enforced).
+- Extra tables: `floor_sessions`, `floor_task_claims`, `floor_rate_limits`.
+- P6-D5 security durations are **proposed, awaiting founder approval**
+  (see `Nisha-update.md` §17).
 
 ### P7 — Outbound I: ready list, waves, pick lists, picking
 

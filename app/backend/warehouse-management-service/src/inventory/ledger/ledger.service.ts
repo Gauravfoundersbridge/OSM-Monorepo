@@ -16,6 +16,17 @@ const CAPACITY_STATES: WmsStockState[] = [
   'damaged',
 ];
 
+/**
+ * Postings that receive goods into the warehouse; only these honour `bins.is_receivable`
+ * (task.md §7.2). Stock found by an adjustment can be booked where it was found.
+ */
+const RECEIPT_REASONS: WmsLedgerReason[] = [
+  'receipt',
+  'opening_balance',
+  'return_receipt',
+  'transfer_in',
+];
+
 export interface LedgerLine {
   skuId: string;
   batchId?: string | null;
@@ -149,7 +160,7 @@ export class LedgerService {
         const bin = bins.get(line.toBinId)!;
         if (bin.status === 'blocked')
           throw new WmsError('BIN_BLOCKED', `${where}: bin ${bin.code} is blocked`);
-        if (!line.fromState && !bin.is_receivable)
+        if (!line.fromState && RECEIPT_REASONS.includes(p.reasonCode) && !bin.is_receivable)
           throw new WmsError('BIN_BLOCKED', `${where}: bin ${bin.code} does not accept receipts`);
         if (bin.fixed_sku_id && bin.fixed_sku_id !== line.skuId)
           throw new WmsError(

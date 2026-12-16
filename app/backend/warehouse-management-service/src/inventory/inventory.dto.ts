@@ -33,6 +33,14 @@ export class InventoryListQuery extends ListQueryDto {
   @IsOptional() @IsString() category?: string;
   @IsOptional() @IsIn(['true', 'false']) include_zero?: string;
   @IsOptional() @IsIn(['true', 'false']) negative_risk?: string;
+  // P4-FE-01 filters (task.md §10 Stock by SKU)
+  @IsOptional() @IsUUID() zone_id?: string;
+  @IsOptional() @IsIn(WMS_STOCK_STATES) state?: WmsStockState;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) expiring_within?: number;
+  @IsOptional() @IsIn(['true', 'false']) batch_tracked?: string;
+  @IsOptional() @IsIn(['true', 'false']) zero_available?: string;
+  @IsOptional() @IsIn(['true', 'false']) held?: string;
+  @IsOptional() @IsIn(['A', 'B', 'C']) abc?: string;
 }
 
 export class PositionsQuery extends ListQueryDto {
@@ -42,6 +50,7 @@ export class PositionsQuery extends ListQueryDto {
   @IsOptional() @IsUUID() zone_id?: string;
   @IsOptional() @IsUUID() batch_id?: string;
   @IsOptional() @IsIn(WMS_STOCK_STATES) state?: WmsStockState;
+  @IsOptional() @IsIn(['true', 'false']) held?: string;
 }
 
 export class BatchListQuery extends ListQueryDto {
@@ -50,6 +59,8 @@ export class BatchListQuery extends ListQueryDto {
   @IsOptional() @IsIn(['active', 'expired', 'recalled', 'blocked']) status?: string;
   @IsOptional() @IsIn(['expired', 'lt30', '30to90', 'gt90', 'no_expiry']) bucket?: string;
   @IsOptional() @IsIn(['true', 'false']) in_stock?: string;
+  /** Expires between today and today + N days (tabs ≤30 / ≤60 / ≤90, P4-FE-02). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(3650) expiring_within?: number;
 }
 
 export class LedgerQuery {
@@ -125,6 +136,8 @@ export class OpeningBalanceDto {
   @IsString() @Length(1, 80) documentId!: string;
   @IsOptional() @IsString() @Length(1, 80) clientEventId?: string;
   @IsOptional() @IsBoolean() forceCapacity?: boolean;
+  /** Validate and post inside a transaction, then roll back ("Check file" on the upload screen). */
+  @IsOptional() @IsBoolean() dryRun?: boolean;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(5000)
