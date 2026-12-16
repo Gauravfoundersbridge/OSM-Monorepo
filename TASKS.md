@@ -51,6 +51,8 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B5 banking backend: accounts and opening balances, CSV statement import (HDFC, ICICI, generic), rules, matching, reconciliation, transfers, loans (`docs/accounting/18-b5-banking.md`)
   - [x] B5 screens: Banking menu, line panel, statement import, reconciliation, rules, transfers, loans (`docs/accounting/19-b5-screens.md`)
   - [ ] B5 account-aggregator feeds: waits on a TSP
+  - [x] Books screens in the platform design of 14 Dec (`docs/accounting/20-books-design.md`)
+  - [ ] Mount Books in the platform shell (route, `modules.ts`, shared files) — with Gaurav/Nisha
   - [ ] B6 GST outputs: e-invoice, e-way bill, GSTR-1/3B, 2B reconciliation, TDS returns data
   - [ ] B7 automatic postings from OMS/WMS/Recon events, control tie-outs, period close, opening balances, Tally
   - [ ] B8 report catalogue, auditor pack, acceptance scenarios, performance

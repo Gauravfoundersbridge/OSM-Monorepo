@@ -172,6 +172,8 @@ The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend
 - `Cannot find module ...dist\main` on `start:dev`: stale TypeScript build cache. Fixed 2026-12-09 by keeping the build cache inside `dist` (`tsconfig.build.json` → `tsBuildInfoFile`), so `deleteOutDir` clears both. Other services still have the old setting.
 - `password authentication failed for user "oms"`: `infra/docker/.env` and the service `.env` must hold the same password (migrations read the service `.env` since 10 Dec; a `$env:POSTGRES_PASSWORD` set in the window still wins, so close old windows that set a different one), and Postgres only takes the password when its volume is first created — after changing it run `docker compose -f infra/docker/docker-compose.yml down -v` and `up -d` again (wipes local data).
 
+- Books screens follow the platform design (ADR-B017): colours only through tokens (`var(--accent)`…), classes under `.accounting`, sidebar entries in `accounting/menu.ts` (a new screen = a line there plus its route). Don't add a CSS library or web fonts.
+
 ## Prompt to restart a session
 
 > I'm Satyam, building the Books (accounting) module of D2C OS in OSM-Monorepo (`app/backend/accounting-service`, branch `satyam-feat`). Read `CLAUDE.md`, `docs/accounting/PROGRESS.md`, `docs/accounting/NOTES.md`, `docs/accounting/README.md` and `docs/accounting/01-ledger-core.md`, then continue with the next step in PROGRESS.md. Specs 0–4 PDFs attached.
