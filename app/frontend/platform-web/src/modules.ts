@@ -61,8 +61,8 @@ export const MODULE_UI: Record<
   '/accounting': {
     short: 'Accounting',
     icon: '📒',
-    status: 'planned',
-    blurb: 'Invoices, bills, GST and books, linked to orders and stock.',
+    status: 'build',
+    blurb: 'Chart of accounts, GST/TDS, customers, invoices, payments, purchases and banking.',
   },
   '/reconciliation': {
     short: 'Reconciliation',

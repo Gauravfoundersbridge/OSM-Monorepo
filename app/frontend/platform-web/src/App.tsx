@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AccountingSection } from './accounting/AccountingSection';
 import { AppShell } from './layout/AppShell';
 import { platformModules } from './modules';
 import { OrdersSection } from './orders/OrdersSection';
@@ -12,7 +13,7 @@ import { PublicTrackingPage } from './shipments/PublicTrackingPage';
 import { WarehouseSectionRoutes } from './warehouse/WarehouseSection';
 
 /** Modules that bring their own screens; the rest show the placeholder page. */
-const BUILT = new Set(['/orders', '/warehouse']);
+const BUILT = new Set(['/orders', '/warehouse', '/accounting']);
 
 /** Every module under one address: Home lists the modules, each opens in its own shell. */
 export function App(): JSX.Element {
@@ -28,11 +29,12 @@ export function App(): JSX.Element {
         <Route path="/system-health" element={<HealthPage />} />
       </Route>
 
-      {/* Platform shell: Home, Warehouse and the modules still being built. */}
+      {/* Platform shell: Home, Warehouse, Accounting and the modules still being built. */}
       <Route element={<PlatformShell />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/warehouse/*" element={<WarehouseSectionRoutes />} />
+        <Route path="/accounting/*" element={<AccountingSection />} />
         {platformModules
           .filter((module) => !BUILT.has(module.path))
           .map((module) => (

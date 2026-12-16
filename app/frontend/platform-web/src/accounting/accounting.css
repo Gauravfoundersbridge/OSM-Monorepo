@@ -1,0 +1,1488 @@
+/*
+ * Books (accounting) in the client design of 14 Dec 2026 — the same look as Order Management
+ * (gaurav-feat) and Warehouse (nisha-feat): warm paper ground, deep-green ink, pill controls,
+ * a card sidebar with collapsible groups, a context bar and a full-height work area.
+ *
+ * Colours, radii and the font come from the platform tokens (styles/app.css on gaurav-feat,
+ * shell/client-design.css on nisha-feat). The defaults below use the same names and values but
+ * weigh nothing (:where), so once the shared theme is loaded it wins, dark mode included.
+ * Every rule is scoped under .accounting: no other module changes.
+ * docs/accounting/20-books-design.md lists what maps to what.
+ */
+:where(:root) {
+  --bg: #f2f0ea;
+  --surface: #ffffff;
+  --surface-2: #f8f7f3;
+  --border: #e7e4db;
+  --border-strong: #d6d2c6;
+  --text: #17211d;
+  --text-2: #56605b;
+  --text-3: #8a918c;
+  --accent: #14694f;
+  --accent-hover: #0e5540;
+  --accent-soft: #e3f0e9;
+  --ink: #0f3b31;
+  --ink-2: #1a4d41;
+  --on-ink: #ffffff;
+  --good: #1d7a4c;
+  --good-bg: #e2f3e8;
+  --warn: #9a5b00;
+  --warn-bg: #fcefd5;
+  --critical: #b42318;
+  --critical-bg: #fde7e3;
+  --info: #5b47a6;
+  --info-bg: #eeeafa;
+  --neutral-bg: #efede6;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(23, 33, 29, 0.04);
+  --shadow-lg: 0 12px 32px rgba(23, 33, 29, 0.12);
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --side-w: 248px;
+  --rail-w: 72px;
+  --gutter: 32px;
+  --page-max: 1680px;
+}
+@media (max-width: 1200px) {
+  :where(:root) {
+    --gutter: 24px;
+    --side-w: 232px;
+  }
+}
+
+/* While Books is open the whole page is the paper ground (no browser margin). */
+body:has(.accounting) {
+  margin: 0;
+  background: var(--bg);
+}
+
+.accounting {
+  box-sizing: border-box;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+.accounting *,
+.accounting *::before,
+.accounting *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- frame: card sidebar · context bar · work area ---------- */
+/* [class] adds weight so a host shell's wrapper rules (e.g. `.page-inner > div:only-child`) can't
+   turn the frame into a flex column. */
+.accounting.books[class] {
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 8px var(--gutter) 32px;
+}
+.accounting.books.collapsed[class] {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+}
+main.accounting.books-solo {
+  display: block;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px var(--gutter) 32px;
+}
+
+.accounting .side {
+  position: sticky;
+  top: calc(var(--cos-topbar-h, 0px) + 12px);
+  max-height: calc(100vh - var(--cos-topbar-h, 0px) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 12px 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.accounting .side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 12px 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.accounting .side-mod {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 15.5px;
+  min-width: 0;
+}
+.accounting .side-mod-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.accounting .icon-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.accounting .icon-btn:hover {
+  background: var(--surface-2);
+}
+.accounting .side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.accounting .side-item {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: 600 14.5px var(--font);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+.accounting .side-item > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.accounting .side-item:hover {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.accounting .side-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.accounting .side-item.active > svg,
+.accounting .side-group.has-active > .side-item > svg {
+  color: var(--accent);
+}
+.accounting .side-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.accounting .side-chev {
+  display: inline-flex;
+  color: var(--text-3);
+}
+.accounting .side-chev svg {
+  transition: transform 0.2s ease;
+}
+.accounting .side-chev.open svg {
+  transform: rotate(90deg);
+}
+.accounting .side-sub-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.accounting .side-sub-wrap.open {
+  grid-template-rows: 1fr;
+}
+.accounting .side-sub {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 6px 19px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  transition: opacity 0.18s ease;
+}
+.accounting .side-sub-wrap:not(.open) > .side-sub {
+  opacity: 0;
+  visibility: hidden;
+  margin-top: 0;
+  margin-bottom: 0;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s 0.24s;
+}
+.accounting .side-leaf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.accounting .side-leaf:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+.accounting .side-leaf.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.accounting .side-leaf.active::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.accounting.collapsed .side {
+  padding: 10px 8px;
+}
+.accounting.collapsed .side-head {
+  flex-direction: column;
+  padding: 0 0 10px;
+}
+.accounting.collapsed .side-label,
+.accounting.collapsed .side-chev {
+  display: none;
+}
+.accounting.collapsed .side-item {
+  justify-content: center;
+  padding: 0;
+}
+.accounting.collapsed .side-sub-wrap {
+  display: none;
+}
+.accounting.collapsed .side-group.has-active > .side-item {
+  background: var(--accent-soft);
+}
+
+/* Context bar: company and environment (as Warehouse's location and acting user). */
+.accounting .books-main {
+  min-width: 0;
+}
+.accounting .books-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 8px 10px 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.accounting .books-company {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.accounting .books-company select {
+  height: 38px;
+  min-height: 38px;
+  border-radius: var(--radius-sm);
+  padding: 0 34px 0 14px;
+  background-color: var(--surface-2);
+  font-weight: 600;
+  color: var(--text);
+}
+.accounting .books-add {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.accounting .spacer {
+  flex: 1;
+}
+.accounting .books-env {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+  background: var(--neutral-bg);
+  padding: 5px 12px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Work area fills the screen; a list's table card stretches to the bottom. */
+.accounting .books-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--cos-topbar-h, 0px) - var(--dock-clear, 24px) - 110px);
+}
+.accounting .books-page > * {
+  flex: none;
+}
+.accounting .books-page > .card.flush:last-child {
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+.accounting .books-crumbs {
+  font-size: 13px;
+  color: var(--text-3);
+  margin-bottom: 4px;
+}
+.accounting .books-crumbs a {
+  color: var(--text-2);
+}
+.accounting .books-crumbs .here {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ---------- page header ---------- */
+.accounting .ui-page-header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 2px 0 18px;
+}
+.accounting .ui-page-header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.accounting .ui-page-header p,
+.accounting .ui-muted {
+  color: var(--text-2);
+  font-size: 15px;
+  margin: 0;
+  max-width: 860px;
+}
+.accounting .ui-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.accounting h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.accounting h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 12px;
+}
+.accounting form h3,
+.accounting .card h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 18px 0 10px;
+}
+.accounting .card > h3:first-child,
+.accounting .card > form > h3:first-child {
+  margin-top: 0;
+}
+
+/* ---------- cards and figures ---------- */
+.accounting .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+.accounting .card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+.accounting .pad {
+  padding: 16px 20px 0;
+}
+.accounting .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+/* Figure tiles: coloured top edge in turn, as the Warehouse KPI tiles. */
+.accounting .card.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 16px 18px;
+  border-top: 3px solid var(--accent);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.accounting .cards > .card.stat:nth-child(4n + 2) {
+  border-top-color: #d9822b;
+}
+.accounting .cards > .card.stat:nth-child(4n + 3) {
+  border-top-color: #2f9e6f;
+}
+.accounting .cards > .card.stat:nth-child(4n + 4) {
+  border-top-color: var(--info);
+}
+.accounting .card.stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+.accounting .card.stat > span.muted:first-child {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.accounting .card.stat strong {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.accounting .card.attention {
+  border-color: color-mix(in srgb, var(--critical) 35%, var(--border));
+}
+.accounting .group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 16px 20px 6px;
+}
+.accounting .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 16px;
+  margin-bottom: 12px;
+}
+.accounting .grid.two {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.accounting .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- forms ---------- */
+.accounting label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 8px;
+}
+.accounting label.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+}
+.accounting input,
+.accounting select,
+.accounting textarea {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400; /* fields sit inside <label>: don't inherit its bold */
+  color: var(--text);
+  min-height: 38px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+  background-color: var(--surface);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.accounting textarea {
+  height: auto;
+  padding: 9px 12px;
+  line-height: 1.45;
+}
+.accounting select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2356605b' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  /* A long choice ends in "…" before the arrow instead of running under it. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.accounting select:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.accounting select option {
+  font-weight: 400;
+  color: var(--text);
+  background: var(--surface);
+}
+.accounting input:focus,
+.accounting select:focus,
+.accounting textarea:focus {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+.accounting input[type='checkbox'],
+.accounting input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+.accounting input[type='file'] {
+  height: auto;
+  padding: 7px;
+}
+.accounting input:disabled,
+.accounting select:disabled,
+.accounting textarea:disabled {
+  background-color: var(--surface-2);
+  color: var(--text-2);
+}
+.accounting input::placeholder,
+.accounting textarea::placeholder {
+  color: var(--text-3);
+}
+.accounting fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin: 0;
+  padding: 10px 16px 14px;
+}
+.accounting legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 0 6px;
+}
+.accounting .pair {
+  display: flex;
+  gap: 6px;
+}
+.accounting .pair input {
+  width: 70px;
+}
+.accounting .pair select {
+  flex: 1;
+}
+.accounting .pair-even {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.accounting .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 8px 0;
+}
+
+/* Filter row: chip-style controls, as the Orders list. */
+.accounting .filters {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.accounting .filters label {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.accounting .filters input,
+.accounting .filters select {
+  border-radius: 999px;
+  padding-left: 14px;
+  font-weight: 600;
+}
+.accounting .filters input[type='search'] {
+  min-width: 260px;
+  font-weight: 400;
+}
+.accounting .filters input[type='checkbox'] {
+  height: 16px;
+}
+.accounting .filters label.inline {
+  min-height: 38px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+/* Bulk actions: the dark bar of the Orders list. */
+.accounting .bulk {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  background: var(--ink);
+  color: var(--on-ink);
+  border-radius: 999px;
+  padding: 4px 4px 4px 16px;
+  animation: drop-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.accounting .bulk .small {
+  font-weight: 650;
+  margin-right: 6px;
+}
+.accounting .bulk button {
+  min-height: 30px;
+  height: 30px;
+  border: none;
+}
+
+/* ---------- buttons and links ---------- */
+.accounting button,
+.accounting .button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.2;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+.accounting button:hover:not(:disabled),
+.accounting .button:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+.accounting button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.accounting button:focus-visible,
+.accounting .button:focus-visible,
+.accounting a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.accounting button.primary,
+.accounting .button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.accounting button.primary:hover:not(:disabled),
+.accounting .button.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.accounting button.danger,
+.accounting .button.danger {
+  color: var(--critical);
+  border-color: color-mix(in srgb, var(--critical) 30%, var(--border));
+}
+.accounting button.danger:hover:not(:disabled) {
+  background: var(--critical-bg);
+}
+.accounting .danger {
+  color: var(--critical);
+}
+.accounting button.link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  min-height: 0;
+  height: auto;
+  font-weight: 600;
+  font-size: inherit;
+  border-radius: 4px;
+  text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+}
+.accounting button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.accounting button.icon {
+  width: 30px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0;
+}
+.accounting button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.accounting a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.accounting a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- tabs: pills, the active one in ink (the client's work-queue tabs) ---------- */
+.accounting .ui-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  border: 0;
+  margin-bottom: 16px;
+}
+.accounting .ui-tab {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.accounting .ui-tab:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+.accounting .ui-tab.active,
+.accounting .ui-tab.active:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.accounting .ui-tab-count {
+  margin-left: 6px;
+  background: none;
+  color: var(--text-3);
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 0;
+}
+.accounting .ui-tab.active .ui-tab-count {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--on-ink);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+/* ---------- tables ---------- */
+.accounting table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.accounting th,
+.accounting td {
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.accounting th {
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 12px;
+  white-space: nowrap;
+}
+.accounting td {
+  padding: 12px;
+  font-size: 14px;
+}
+.accounting tbody tr:last-child td {
+  border-bottom: none;
+}
+.accounting tbody tr {
+  transition: background 0.12s ease;
+}
+.accounting tbody tr:hover td {
+  background: var(--surface-2);
+}
+.accounting tr.inactive td {
+  color: var(--text-3);
+}
+.accounting .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.accounting .center {
+  text-align: center;
+}
+.accounting input.num {
+  width: 100%;
+}
+/* Document numbers (INV/26-27/00001) never break at their slashes, and read as the row's key. */
+.accounting td a {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.accounting td button:not(.link) {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.accounting .lines td {
+  padding: 6px;
+  vertical-align: top;
+}
+.accounting .lines select,
+.accounting .lines input {
+  width: 100%;
+}
+.accounting .lines .center input[type='checkbox'] {
+  width: 16px;
+  margin-top: 11px;
+}
+.accounting .total {
+  font-weight: 700;
+}
+.accounting .report .group-row td {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+.accounting tr.grand td,
+.accounting tfoot .total {
+  font-weight: 700;
+  border-top: 2px solid var(--border-strong);
+}
+.accounting tfoot td {
+  background: var(--surface-2);
+}
+.accounting .row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.accounting .row-actions > * {
+  margin-left: 8px;
+}
+/* The shared theme pulls .table-wrap out to the card edge; Books' tables sit inside cards. */
+.accounting .table-wrap {
+  overflow-x: auto;
+  margin: 0;
+  padding: 0;
+}
+.accounting .clip {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- status pills (dot + word), as Orders and Warehouse ---------- */
+.accounting .ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.accounting .ui-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.accounting .ui-badge-neutral {
+  background: var(--neutral-bg);
+  color: var(--text-2);
+}
+.accounting .ui-badge-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.accounting .ui-badge-success {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.accounting .ui-badge-warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.accounting .ui-badge-danger {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+
+/* ---------- messages ---------- */
+.accounting .notice {
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 11px 16px;
+  margin-bottom: 14px;
+  animation: drop-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* Warnings and "what happens next" notes: the amber band of the Orders list. */
+.accounting .notice.warning {
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn);
+}
+.accounting .notice.warning strong {
+  color: var(--warn);
+}
+.accounting .notice ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.accounting .ui-errors {
+  background: var(--critical-bg);
+  border: 1px solid color-mix(in srgb, var(--critical) 35%, transparent);
+  color: var(--critical);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.accounting .ui-errors ul {
+  margin: 0;
+  padding-left: 18px;
+}
+/* Empty state: an icon, a headline, one line of guidance. */
+.accounting .ui-empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.accounting .ui-empty::before {
+  content: '';
+  display: block;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  background-color: var(--accent-soft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%2314694f' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13h4.5l1.5 3h6l1.5-3H21'/%3E%3Cpath d='M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.accounting .card .ui-empty {
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  background: transparent;
+}
+.accounting .ui-empty strong {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+/* ---------- dialogs ---------- */
+.accounting .ui-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 59, 49, 0.28);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 56px 16px;
+  z-index: 60;
+  overflow-y: auto;
+  animation: fade-in 0.18s ease both;
+}
+.accounting .ui-modal {
+  background: var(--surface);
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 540px;
+  box-shadow: var(--shadow-lg);
+  animation: drop-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.accounting .ui-modal.wide {
+  max-width: 900px;
+}
+.accounting .ui-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.accounting .ui-modal-header h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.accounting .ui-close {
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+.accounting .ui-modal-body {
+  padding: 18px 20px;
+}
+.accounting .ui-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 0 0 18px 18px;
+}
+.accounting .ui-pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 4px;
+}
+
+/* ---------- text helpers ---------- */
+.accounting .small {
+  font-size: 12.5px;
+}
+.accounting .muted {
+  color: var(--text-2);
+}
+.accounting .ok {
+  color: var(--good);
+}
+.accounting .off {
+  color: var(--critical);
+  font-weight: 650;
+}
+.accounting .narration {
+  margin-top: 0;
+  font-size: 15px;
+}
+.accounting .details dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0;
+}
+.accounting .details dt {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding-top: 1px;
+}
+.accounting .details dd {
+  margin: 0;
+}
+.accounting .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.accounting .section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.accounting .section-head h3 {
+  margin: 0 8px 0 0;
+}
+.accounting ul.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.accounting ul.plain li {
+  padding: 4px 0;
+}
+.accounting .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+/* ---------- money ---------- */
+.accounting .totals dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 24px;
+  margin: 8px 0 0;
+}
+.accounting .totals dt {
+  color: var(--text-2);
+}
+.accounting .totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.accounting .totals .grand {
+  border-top: 1px solid var(--border);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  padding-top: 8px;
+}
+.accounting .invoice-lines input.code {
+  width: 90px;
+}
+.accounting .invoice-lines td:first-child select {
+  min-width: 160px;
+}
+.accounting .alloc {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+.accounting .alloc input {
+  width: 9rem;
+}
+
+/* ---------- tax (B2) ---------- */
+.accounting .limit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 140px;
+}
+.accounting .limit-track {
+  background: var(--neutral-bg);
+  border-radius: 999px;
+  height: 6px;
+  overflow: hidden;
+}
+.accounting .limit-fill {
+  background: var(--accent);
+  height: 100%;
+}
+.accounting .limit-fill.over {
+  background: #d9822b;
+}
+.accounting .tds-result {
+  margin-top: 12px;
+}
+
+/* ---------- documents and messages (B3e) ---------- */
+.accounting .message-body {
+  white-space: pre-wrap;
+  font-family: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  margin: 12px 0 0;
+}
+.accounting .grid.templates {
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  align-items: start;
+}
+.accounting .pick-list li {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.accounting .pick-list button.active {
+  font-weight: 700;
+  color: var(--text);
+}
+.accounting .import-result {
+  margin-top: 16px;
+}
+.accounting .import-result table {
+  margin-top: 8px;
+}
+
+/* ---------- banking (B5) ---------- */
+.accounting .bank-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.accounting .bank-card-head a {
+  color: var(--text);
+}
+.accounting .bank-cards > .card.stat {
+  border-top: 1px solid var(--border);
+}
+.accounting .bank-cards > .card.stat.attention {
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+}
+.accounting .bank-cards .card.stat strong.bank-name,
+.accounting .bank-cards .bank-name {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.accounting .bank-card.inactive {
+  opacity: 0.6;
+}
+.accounting .bank-figures {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+.accounting .bank-figures dt {
+  color: var(--text-2);
+}
+.accounting .bank-figures dd {
+  margin: 0;
+  text-align: right;
+}
+.accounting .row-actions.left {
+  text-align: left;
+}
+.accounting .row-actions.left > * {
+  margin: 0 14px 0 0;
+}
+.accounting .bank-lines .line-link {
+  font-weight: 600;
+}
+.accounting .line-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+.accounting .line-amount {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.accounting .line-amount.in {
+  color: var(--good);
+}
+.accounting .line-amount.out {
+  color: var(--text);
+}
+.accounting .line-action {
+  margin-top: 14px;
+}
+.accounting .suggestions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.accounting .file-head {
+  max-height: 220px;
+  overflow: auto;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+/* ---------- motion (off under reduced motion) ---------- */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.accounting .books-page > * {
+  animation: rise-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.accounting .books-page > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.accounting .books-page > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.accounting .books-page > :nth-child(4) {
+  animation-delay: 150ms;
+}
+.accounting .books-page > :nth-child(n + 5) {
+  animation-delay: 200ms;
+}
+.accounting .cards > * {
+  animation: rise-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.accounting .cards > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.accounting .cards > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.accounting .cards > :nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+.accounting .card.flush tbody tr {
+  animation: fade-in 0.35s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .accounting *,
+  .accounting *::before,
+  .accounting *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- print and narrow screens ---------- */
+@media print {
+  body:has(.accounting) {
+    background: #fff;
+  }
+  .accounting.books[class] {
+    display: block;
+    padding: 0;
+  }
+  .accounting .side,
+  .accounting .books-header,
+  .accounting .books-crumbs,
+  .accounting .ui-actions {
+    display: none;
+  }
+  .accounting .card {
+    box-shadow: none;
+  }
+}
+@media (max-width: 960px) {
+  .accounting.books[class],
+  .accounting.books.collapsed[class] {
+    grid-template-columns: 1fr;
+    padding: 12px 16px 24px;
+  }
+  .accounting .side {
+    position: static;
+    max-height: none;
+  }
+  /* The rail becomes one row of icons above the page. */
+  .accounting.collapsed .side {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+  }
+  .accounting.collapsed .side-head {
+    flex-direction: row;
+    margin: 0;
+    padding: 0 8px 0 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--border);
+  }
+  .accounting.collapsed .side-nav {
+    flex: 1;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .accounting.collapsed .side-item {
+    width: 40px;
+    flex: none;
+  }
+  .accounting .books-header {
+    flex-wrap: wrap;
+  }
+  .accounting .grid.templates {
+    grid-template-columns: 1fr;
+  }
+}

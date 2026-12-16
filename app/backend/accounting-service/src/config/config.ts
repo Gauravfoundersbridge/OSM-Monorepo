@@ -25,6 +25,8 @@ export interface AppConfig {
   postgresUser: string;
   postgresPassword: string;
   postgresDatabase: string;
+  /** Daily recurring-journal run (Books). */
+  booksSchedulerEnabled: boolean;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -62,4 +64,5 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   postgresUser: process.env.POSTGRES_USER ?? 'oms',
   postgresPassword: process.env.POSTGRES_PASSWORD ?? 'replace-me',
   postgresDatabase: process.env.POSTGRES_DATABASE ?? 'oms',
+  booksSchedulerEnabled: process.env.BOOKS_SCHEDULER_ENABLED !== 'false',
 }));

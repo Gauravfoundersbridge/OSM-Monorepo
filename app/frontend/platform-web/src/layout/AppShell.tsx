@@ -174,19 +174,19 @@ const TITLES: [RegExp, string][] = [
   [/^\/system-health/, 'System health'],
 ];
 
-/** Modules of the platform; only Order Management is built (Step 1). */
+/** Modules of the platform; each button opens that module (one address for the whole product). */
 const DOCK: {
   key: string;
   label: string;
   icon: (p: { size?: number }) => JSX.Element;
   to?: string;
 }[] = [
-  { key: 'home', label: 'Home', icon: HomeIcon, to: '/orders' },
+  { key: 'home', label: 'Home', icon: HomeIcon, to: '/' },
   { key: 'orders', label: 'Orders', icon: CartIcon, to: '/orders/all' },
-  { key: 'warehouse', label: 'Warehouse', icon: WarehouseIcon },
-  { key: 'books', label: 'Books', icon: BookIcon },
-  { key: 'recon', label: 'Recon', icon: ScaleIcon },
-  { key: 'ai', label: 'AI', icon: SparkIcon },
+  { key: 'warehouse', label: 'Warehouse', icon: WarehouseIcon, to: '/warehouse' },
+  { key: 'books', label: 'Books', icon: BookIcon, to: '/accounting' },
+  { key: 'recon', label: 'Recon', icon: ScaleIcon, to: '/reconciliation' },
+  { key: 'ai', label: 'AI', icon: SparkIcon, to: '/analytics' },
   { key: 'settings', label: 'Settings', icon: SettingsIcon, to: '/orders/settings' },
 ];
 
@@ -334,12 +334,7 @@ export function AppShell(): JSX.Element {
     }
   }
 
-  const dockActive =
-    pathname === '/orders'
-      ? 'home'
-      : pathname.startsWith('/orders/settings')
-        ? 'settings'
-        : 'orders';
+  const dockActive = pathname.startsWith('/orders/settings') ? 'settings' : 'orders';
 
   return (
     <div className={`app${collapsed ? ' rail' : ''}${drawer ? ' drawer-open' : ''}`}>

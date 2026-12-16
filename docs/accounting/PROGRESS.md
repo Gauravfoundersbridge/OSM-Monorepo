@@ -1,0 +1,179 @@
+# Books (Accounting) — progress and session handoff
+
+**A new Claude session starts with `SESSION-HANDOFF.md` (in this folder), then this file and `NOTES.md`.**
+
+Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-service` (port 3006) · Spec: D2C OS Build Spec 3 (Books), on top of Spec 0 (Platform Foundation).
+
+## Where we are (updated 2026-12-16)
+
+| Phase | Scope                                                                             | Status                                 |
+| ----- | --------------------------------------------------------------------------------- | -------------------------------------- |
+| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                           |
+| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8) |
+| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)             |
+| B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
+| B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built      |
+| B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)             | Done, merged (PRs #25, #26)            |
+| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                     | Built on `satyam-books-ui-revamp`      |
+| B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                      |
+| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
+| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                      |
+
+## Exactly where it stopped
+
+- `satyam-feat` (`2c4eb0d`) has B0–B5 complete (B5 backend PR #25, screens PR #26).
+- **Books UI revamp** on **`satyam-books-ui-revamp`** (from `satyam-feat`; `20-books-design.md`, ADR-B017): Books restyled to the client design the team adopted on 14 Dec (Orders/Warehouse): card sidebar with groups and icon rail, context bar, breadcrumb, pill controls, status pills with dots, KPI tiles. Screens only, no new dependencies. To commit, push and PR into `satyam-feat`.
+- Both team shells (`nisha-feat` PlatformShell, `gaurav-feat` AppShell) leave out the Books route; what the merge needs is in `20-books-design.md`.
+- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending.
+
+## Next steps (in order)
+
+1. PR `satyam-books-ui-revamp` into `satyam-feat`; tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
+2. Newbie walkthrough of B5 for Satyam (Glow Labs story), then plan B6 (GST outputs) for approval.
+3. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
+4. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
+
+## Open questions
+
+Satyam is the lead (decides project questions); the client is the CA (tax and business questions).
+
+1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP still open: B5 imports CSV only until then.
+2. Team (FYI from B3e): `npm audit` already lists advisories in packages the whole repo uses (NestJS, Sentry, multer, bull, typeorm, react-router…). B3e adds none (the list is the same before and after). Worth a shared upgrade pass. Real email/WhatsApp delivery waits for the platform notification service.
+3. Lead: permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
+4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
+5. One-platform deployment: platform-web calls each service on its own URL (`ACCOUNTING_API_BASE_URL`); an API gateway/ingress path routing would remove per-service URLs — team decision.
+6. Client (CA) to confirm the tax rule tables and business facts (see `04-b2-tax.md`, law changes after the spec).
+7. Team OK with shared UI helpers in `platform-web/src/shared/` (format, Modal, Tabs…) for all modules?
+8. CA (B4): 25. MSME 45-day rule — warnings and a pay-by date only, or also a report of deductions at risk at year end? 26. TDS on bills whose GST is shown separately is on the taxable value (CBDT circular 23/2017): confirm. 27. TDS on advances paid to vendors, and 194Q on purchases of goods: needed now?
+9. WMS team: they own nothing of purchasing in Books' design (ADR-B015) and send goods receipts with their GRN id; please confirm they agree before they build receiving.
+10. Lead: documents inbox (OCR) — which OCR provider or library, and where files are stored (platform).
+11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
+
+## Session log
+
+### 2026-12-16
+
+- Books UI revamp on `satyam-books-ui-revamp` (`20-books-design.md`, ADR-B017), matching the Orders/Warehouse design of 14 Dec (`gaurav-feat`, `nisha-feat`).
+- Found and fixed while mounting Books inside both shells: the shell's `.page-inner` rules turned the Books frame into a flex column (own `books-page` class, heavier frame selector, full width).
+- Verified: 134 web tests, root lint, typecheck and build; Chrome run of the B5 April flow; screenshots at 1440/1280/820 px and inside both shells.
+
+### 2026-12-13 (2)
+
+- B5 screens on `satyam-books-b5-fe` (`19-b5-screens.md`): 11 pages under Banking. Backend addition: transfer suggestions carry the other account (`bankAccountId`).
+- Found by the browser run and fixed: Banking Settings lost its "Saved." note; statement files read with `FileReader` (the test runner's `File` has no `.text()`).
+- Verified: 130 web tests (23 new), root lint, typecheck, tests and build, 106 integration tests, Chrome run of the whole April flow to a ₹0 reconciliation.
+
+### 2026-12-13
+
+- B5 banking backend for `satyam-books-b5-be` (`18-b5-banking.md`, ADR-B016): bank accounts with opening balances, CSV statement import (HDFC, ICICI, generic) with duplicates refused, suggestions with Spec 3 confidence, rules that suggest, match / payment / categorise (split, GST) / transfer / EMI / exclude / unmatch, bulk, reconciliation to zero with lock and undo, transfers, loans with EMI schedules, settings.
+- Found and fixed on the way: an expense recorded from a bank amount with paise (₹23.60) could not be split into amount and GST because the total was rounded to the rupee (expenses can now skip round-off); a B3 receivables test failed on dates after 10 Dec (made date-proof).
+- Verified: 211 unit and 106 integration tests, root lint, typecheck, tests and build, upgrade with data (down and up), the walk-through steps against the built service.
+
+### 2026-12-12
+
+- B4 screens committed and pushed (`9cd3375`). Walkthroughs of B0–B4 for Satyam; project tracker and the 29 Points-to-Align sent to the client.
+- B5 readiness checked; handoff for a new session written (`SESSION-HANDOFF.md`).
+
+### 2026-12-10 (night, 4)
+
+- B4 backend merged (PR #21). B4 screens on `satyam-books-b4-fe` (`17-b4-screens.md`): 22 pages under Purchases, vendor bank details, bills on the vendor's page. B4 complete.
+- Found by the browser run and fixed: a vendor credit made from a bill copied GRNI as the account of received goods (now left to the service, which uses Inventory); a draft bill tied to an order showed "No purchase order" as its match.
+- Note for everyone: in platform-web, `tsc -p .` checks nothing (references-only `tsconfig.json`); use `npm run typecheck` (`tsc -b`).
+- Verified: 107 web tests (15 new), root lint, typecheck, tests and build, Chrome run on a fresh database against the built service.
+
+### 2026-12-10 (night, 3)
+
+- B3e screens merged (PR #20): B3 complete. B4 purchases backend on `satyam-books-b4-be` as one phase, Zoho Books style, with keys for the warehouse (`16-b4-purchases.md`).
+- Found by the tests and fixed: the B2 GST engine decided intra/inter-state for purchases by our state (a Karnataka vendor billing us in Maharashtra came out as CGST+SGST); its unit test had the same assumption and was corrected.
+- Verified: 192 unit tests, 92 integration tests (12 new), root checks, upgrade with data, built-service walk-through.
+
+### 2026-12-10 (night, 2)
+
+- B3e backend merged (PR #19). B3e screens on `satyam-books-b3e-fe` (`15-b3e-screens.md`); with them B3 is complete.
+- Found by the browser run and fixed in the service: file names hidden by CORS (`Content-Disposition` now exposed); import problems repeated, named by code field, and nested address problems missed.
+- Verified: 92 web tests, 168 unit and 80 integration tests, root checks, full Chrome run against the built service.
+
+### 2026-12-10 (night)
+
+- B3d screens merged (PR #18). B3e backend on `satyam-books-b3e-be` (`14-b3e-documents-messaging.md`).
+- Lead decision (trusted libraries only): pdfmake and papaparse (MIT, maintained, no known vulnerabilities); ExcelJS rejected (2 high vulnerabilities in its zip reader, no release since 2024), so Excel output is CSV.
+- Verified: 168 unit tests, 80 integration tests (8 new), root checks, upgrade with data, built service with PDFs looked at page by page.
+- Bugs found and fixed while testing: the generic PDF route also caught `/statements/:id/pdf` (now one route per document); CSV rows with extra cells crashed the reader; a one-column CSV showed a delimiter warning.
+
+### 2026-12-10 (evening, 4)
+
+- B3d backend merged (PR #17); `try-sales-documents.ps1` now picks (or creates) a company with a GSTIN and stops on the first error.
+- B3d screens on `satyam-books-b3d-fe` (`13-b3d-screens.md`).
+- Verified: 78 web tests, full repo checks, and the browser run against the real service (estimate → order → part invoices → edited draft; challan; recurring run now).
+
+### 2026-12-10 (evening, 3)
+
+- B3c screens merged (PR #16). B3d backend on `satyam-books-b3d-be`:
+  - estimates, sales orders, delivery challans: numbered when issued; convert to invoice (orders and challans in part) or to a sales order; invoiced quantity worked out from invoice lines;
+  - recurring invoices: daily run with catch-up, draft fallback, pause/resume/stop/run now.
+- Verified: 125 unit tests, 72 integration tests (7 new), upgrade on a database with data, walk-through. Two bugs found by the tests and fixed (date shift in plain SQL; a refused run not recorded).
+
+### 2026-12-10 (evening, 2)
+
+- B3c backend merged (PR #15). B3c screens on `satyam-books-b3c-fe` (`11-b3c-screens.md`):
+  - payments received: list, record with oldest-first allocation and advance, view with apply/refund/void/undo;
+  - credit notes: list, form copied from an invoice, view;
+  - on the invoice: record payment, credit note, write-off, payments and credits.
+- Invoice grid and totals moved into shared components.
+- Verified: 67 web tests, full repo checks, browser run twice against the real service. One stale-balance bug was found in the browser run and fixed.
+
+### 2026-12-10 (evening)
+
+- B3b screens merged (PR #14). B3c backend on `satyam-books-b3c-be`:
+  - payments received post on save (`RCPT/26-27/00001`);
+  - invoice allocation, oldest due first by default;
+  - bank charges to 6600, customer TDS to 1282, the extra to Customer advances;
+  - credit notes (`CN/26-27/00001`) copied from an invoice, with GST reversed and the credit put on the invoice;
+  - apply, refund and undo of each application; void of payments and credit notes; invoice write-off to Bad debts.
+- Shared `SalesBuilder` (invoice and credit note GST/defaults).
+- Verified:
+  - 8 integration scenarios that check ledger open items against document balances after every step (suite 65);
+  - 113 unit tests;
+  - upgrade of a database that already holds invoices;
+  - all 10 walk-through steps against the running service.
+
+### 2026-12-10 (afternoon, 4)
+
+- B3b backend merged (PR #13). B3b screens on `satyam-books-b3b-fe`: invoice list with tab counts, form with live GST and discounts, view with post / post anyway over credit limit / void / clone / mark sent, invoices on the customer page (`09-b3b-screens.md`). 55 web tests, full repo checks, browser run.
+
+### 2026-12-10 (afternoon, 3)
+
+- B3a screens merged (PR #12). B3b invoices backend: drafts with customer/item defaults and live GST, overall discount spread, posting with gapless `INV/26-27/00001`, journal (receivable open item / sales / output GST / round-off), credit hold and limit, locked periods, void with reversal, clone, mark sent, tabs with counts. 12 integration scenarios (suite 57), 97 unit tests.
+
+### 2026-12-10 (afternoon, 2)
+
+- B3a backend merged (PR #11). B3a screens on `satyam-books-b3a-fe`: Customers, Vendors (list, form with live GSTIN check, detail), Items (list and form). 48 web tests, full repo checks, browser run against the real service (`07-b3a-screens.md`).
+
+### 2026-12-10 (afternoon)
+
+- B3 planned in five parts (ADR-B011). B3a backend: contacts (customers/vendors, GST treatment, GSTIN, addresses, terms, credit limit, TDS/MSME) and items (goods/services, HSN/SAC, tax code, prices, default accounts), `externalRefs` for later module linking. 11 integration scenarios, 89 unit tests. Drafted the CA question list and explained GSP options.
+
+### 2026-12-10
+
+- Migrations now read the service `.env` (no more `$env:POSTGRES_PASSWORD`). Lead decisions recorded in `NOTES.md`.
+- B1 screens and B2 backend merged into `satyam-feat` (PRs #8, #9). B2 screens on `satyam-books-b2-fe`: tax calculator, GST registrations, taxes, TDS settings, register, limits by vendor, certificates (`05-b2-screens.md`). 37 web tests, full repo checks, browser run against the real service.
+
+### 2026-12-09 (night)
+
+- B2 tax engine backend on `satyam-books-b2-be`: GST registrations, versioned tax rates, GST calculator, TDS sections/compute/register/thresholds/certificates, TCS. 42 rule tests, 9 integration scenarios, try-tax.ps1. ADR-B010 (law in code, choices in data).
+
+### 2026-12-09 (evening)
+
+- Cross-checked B1 backend merge into `satyam-feat` (`1bfe1cb`). Built B1 screens on `satyam-books-b1-fe` (see `03-b1-screens.md`): 27 web tests, build/lint/typecheck, full browser run against the real service.
+
+### 2026-12-09 (later)
+
+- Windows setup done (Node 22.23.4, Docker Postgres, `npm ci`); fixed stale build cache (`tsconfig.build.json`), password mismatch; `try-books.ps1` passes on Windows. B0+B1 committed and pushed (`210f87b`).
+- Agreed branching per phase (ADR-B008). Built B1 completion on `satyam-books-b1-be` (see above).
+
+### 2026-12-09
+
+- Read all 5 specs; agreed plan B0–B8. Decisions: follow repo stack (TypeORM/class-validator/HTTP+Bull), build Books-local foundation, branch `satyam-feat`, backend + tests first.
+- Brought `satyam-feat` up to `development` (`2bdcdbc`).
+- Built B0 + B1 (details in NOTES.md and `01-ledger-core.md`). Updated root `PROGRESS.md` / `TASKS.md`.
+- Added this handoff file and NOTES.md.
