@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { CreateOrderDto } from '../dto/create-order.dto';
 import { OrdersService } from '../orders.service';
+import { ChangeActor } from '../status/order-status';
 import { parseCsv } from './csv';
 import {
   CsvRecord,
@@ -10,6 +11,7 @@ import {
   OrderCsvColumn,
   REQUIRED_COLUMNS,
   toCreateOrderPayload,
+  toCsvFieldNames,
 } from './order-csv';
 
 export const MAX_IMPORT_ROWS = 5000;
@@ -18,7 +20,7 @@ export const MAX_IMPORT_ORDERS = 1000;
 export type ImportOutcome = 'created' | 'duplicate' | 'failed';
 
 export interface ImportedOrderResult {
-  orderNumber: string;
+  orderNo: string;
   /** Line numbers in the uploaded file (header is line 1). */
   lines: number[];
   outcome: ImportOutcome;
@@ -67,34 +69,20 @@ export class OrderImportService {
     if (dataRows.length > MAX_IMPORT_ROWS)
       throw new BadRequestException(`At most ${MAX_IMPORT_ROWS} rows per file`);
 
-    // Group rows by order number, keeping file order.
-    const groups = new Map<string, { lines: number[]; records: CsvRecord[] }>();
-    const results: ImportedOrderResult[] = [];
-    for (const row of dataRows) {
+    const records = dataRows.map((row) => {
       const record: CsvRecord = {};
       header.forEach((name, index) => {
         if (name) record[name as OrderCsvColumn] = row.cells[index] ?? '';
       });
-      const orderNumber = record.order_number?.trim() ?? '';
-      if (!orderNumber) {
-        results.push({
-          orderNumber: '',
-          lines: [row.line],
-          outcome: 'failed',
-          errors: ['order_number is required'],
-        });
-        continue;
-      }
-      const group = groups.get(orderNumber) ?? { lines: [], records: [] };
-      group.lines.push(row.line);
-      group.records.push(record);
-      groups.set(orderNumber, group);
-    }
-    if (groups.size > MAX_IMPORT_ORDERS)
+      return { line: row.line, record };
+    });
+    const { groups, ungrouped } = groupByOrderNumber(records);
+    const results: ImportedOrderResult[] = [...ungrouped];
+    if (groups.length > MAX_IMPORT_ORDERS)
       throw new BadRequestException(`At most ${MAX_IMPORT_ORDERS} orders per file`);
 
-    for (const [orderNumber, group] of groups) {
-      results.push(await this.importOne(organisationId, orderNumber, group.lines, group.records));
+    for (const group of groups) {
+      results.push(await this.importGroup(organisationId, group));
     }
     results.sort((a, b) => a.lines[0] - b.lines[0]);
 
@@ -108,31 +96,78 @@ export class OrderImportService {
     };
   }
 
-  private async importOne(
-    organisationId: string,
-    orderNumber: string,
-    lines: number[],
-    records: CsvRecord[],
-  ): Promise<ImportedOrderResult> {
+  /** Validates one order's rows without touching the database (used by preview and import). */
+  async validateGroup(records: CsvRecord[]): Promise<{ dto: CreateOrderDto; errors: string[] }> {
     const dto = plainToInstance(CreateOrderDto, toCreateOrderPayload(records));
     const errors = flattenErrors(await validate(dto, { whitelist: true })).map((message) =>
-      message.replace(/^lines\.(\d+)\./, (_, index: string) => `item ${Number(index) + 1}: `),
+      toCsvFieldNames(
+        message.replace(/^lines\.(\d+)\./, (_, index: string) => `item ${Number(index) + 1}: `),
+      ),
     );
-    if (errors.length) return { orderNumber, lines, outcome: 'failed', errors };
+    return { dto, errors };
+  }
+
+  /**
+   * Validates and creates one order through OrdersService.create with source `import`, so status
+   * history and the outbox event are written (spec §5.4). Re-uploads come back as duplicates.
+   */
+  async importGroup(
+    organisationId: string,
+    { orderNo, lines, records }: OrderRowGroup,
+    actor: ChangeActor = { source: 'import' },
+  ): Promise<ImportedOrderResult> {
+    const { dto, errors } = await this.validateGroup(records);
+    if (errors.length) return { orderNo, lines, outcome: 'failed', errors };
     try {
-      const { order, duplicate } = await this.orders.create(organisationId, dto);
+      const { order, duplicate } = await this.orders.create(organisationId, dto, actor);
       return {
-        orderNumber,
+        orderNo,
         lines,
         outcome: duplicate ? 'duplicate' : 'created',
         orderId: order.id,
       };
     } catch (error) {
       if (error instanceof HttpException)
-        return { orderNumber, lines, outcome: 'failed', errors: [error.message] };
+        return { orderNo, lines, outcome: 'failed', errors: [error.message] };
       throw error;
     }
   }
+}
+
+export interface OrderRowGroup {
+  orderNo: string;
+  /** Line numbers in the uploaded file (header is line 1), one per record. */
+  lines: number[];
+  records: CsvRecord[];
+}
+
+/**
+ * Groups line rows into orders by order_number, keeping file order (spec §5.4: one row per
+ * line with the order number repeating). Rows without an order number are failed results.
+ */
+export function groupByOrderNumber(rows: { line: number; record: CsvRecord }[]): {
+  groups: OrderRowGroup[];
+  ungrouped: ImportedOrderResult[];
+} {
+  const groups = new Map<string, OrderRowGroup>();
+  const ungrouped: ImportedOrderResult[] = [];
+  for (const { line, record } of rows) {
+    const orderNo = record.order_number?.trim() ?? '';
+    if (!orderNo) {
+      ungrouped.push({
+        orderNo: '',
+        lines: [line],
+        outcome: 'failed',
+        errors: ['order_number is required'],
+      });
+      continue;
+    }
+    const group = groups.get(orderNo) ?? { orderNo, lines: [], records: [] };
+    group.lines.push(line);
+    group.records.push(record);
+    groups.set(orderNo, group);
+  }
+  return { groups: [...groups.values()], ungrouped };
 }
 
 /** class-validator errors → "lines.1.quantity must not be less than 1" style messages. */

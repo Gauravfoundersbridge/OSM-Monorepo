@@ -6,11 +6,13 @@ import {
   Header,
   HttpCode,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Post,
   Query,
   Req,
   Res,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -23,13 +25,29 @@ import {
   WarehouseManagementServiceClient,
 } from '../clients/service-clients';
 import { forwardHeaders } from '../clients/forward-headers';
+import { Actor } from '../common/actor.decorator';
+import { ChangeActor } from './status/order-status';
 import { OrganisationId } from '../common/organisation-id.decorator';
-import { CancelOrderDto, CreateOrderDto } from './dto/create-order.dto';
+import { CreateOrderDto } from './dto/create-order.dto';
+import {
+  BulkTransitionDto,
+  ORDER_TRANSITION_ACTIONS,
+  OrderTransitionAction,
+  TransitionOrderDto,
+} from './dto/transition-order.dto';
 import { ListOrdersQuery } from './dto/list-orders.query';
 import { Order } from './entities/order.entity';
-import { OrderPage, OrderStats, OrdersService } from './orders.service';
+import {
+  BulkTransitionResult,
+  OrderDetail,
+  OrderPage,
+  OrderReasons,
+  OrderStats,
+  OrdersService,
+} from './orders.service';
 import { ImportSummary, OrderImportService } from './import/order-import.service';
-import { ORDER_CSV_TEMPLATE } from './import/order-csv';
+import { ORDER_CSV_TEMPLATE, orderImportTemplateXlsx } from './import/order-csv';
+import { XLSX_CONTENT_TYPE } from '../common/xlsx/xlsx';
 
 /** The parts of a multer upload this controller reads. */
 interface UploadedCsv {
@@ -39,6 +57,16 @@ interface UploadedCsv {
 }
 
 const MAX_CSV_BYTES = 2 * 1024 * 1024;
+
+/**
+ * `:id` only matches a UUID-shaped segment, so fixed paths on other order controllers
+ * (`/orders/exceptions`, …) are not swallowed by this one; ParseUUIDPipe still validates.
+ */
+const ID = ':id([0-9a-fA-F-]{36})';
+
+const ORDER_TRANSITION_ACTIONS_ENUM = Object.fromEntries(
+  ORDER_TRANSITION_ACTIONS.map((action) => [action, action]),
+) as Record<OrderTransitionAction, OrderTransitionAction>;
 
 @Controller('orders')
 export class OrdersController {
@@ -76,8 +104,9 @@ export class OrdersController {
     @OrganisationId() organisationId: string,
     @Body() dto: CreateOrderDto,
     @Res({ passthrough: true }) response: Response,
+    @Actor() actor: ChangeActor,
   ): Promise<Order> {
-    const { order, duplicate } = await this.ordersService.create(organisationId, dto);
+    const { order, duplicate } = await this.ordersService.create(organisationId, dto, actor);
     response.status(duplicate ? 200 : 201);
     return order;
   }
@@ -102,6 +131,14 @@ export class OrdersController {
     return ORDER_CSV_TEMPLATE;
   }
 
+  /** Excel version of the import template (client approved .xlsx, 11 Dec 2026). */
+  @Get('import/template.xlsx')
+  @Header('Content-Type', XLSX_CONTENT_TYPE)
+  @Header('Content-Disposition', 'attachment; filename="orders-import-template.xlsx"')
+  importTemplateXlsx(): StreamableFile {
+    return new StreamableFile(orderImportTemplateXlsx());
+  }
+
   /** multipart/form-data with the CSV in field `file`. Always 200 with a per-order report. */
   @Post('import')
   @HttpCode(200)
@@ -115,21 +152,85 @@ export class OrdersController {
     return this.importService.importCsv(organisationId, file.buffer.toString('utf8'));
   }
 
-  @Get(':id')
+  /** Bulk transitions (§5.1). Declared before the `:id` routes. */
+  // Restricted to transition actions; allocation bulk actions live in AllocationController.
+  @Post(`bulk/:action(${ORDER_TRANSITION_ACTIONS.join('|')})`)
+  @HttpCode(200)
+  bulk(
+    @OrganisationId() organisationId: string,
+    @Param('action', new ParseEnumPipe(ORDER_TRANSITION_ACTIONS_ENUM))
+    action: OrderTransitionAction,
+    @Body() dto: BulkTransitionDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<BulkTransitionResult> {
+    return this.ordersService.bulkTransition(organisationId, action, dto, actor);
+  }
+
+  @Get('reasons')
+  reasons(): OrderReasons {
+    return this.ordersService.reasons();
+  }
+
+  @Get(ID)
   findOne(
     @OrganisationId() organisationId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
-  ): Promise<Order> {
+  ): Promise<OrderDetail> {
     return this.ordersService.findOne(organisationId, id);
   }
 
-  @Post(':id/cancel')
+  @Post(`${ID}/confirm`)
+  @HttpCode(200)
+  confirm(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: TransitionOrderDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<OrderDetail> {
+    return this.ordersService.transition(organisationId, id, 'confirm', dto, actor);
+  }
+
+  @Post(`${ID}/hold`)
+  @HttpCode(200)
+  hold(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: TransitionOrderDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<OrderDetail> {
+    return this.ordersService.transition(organisationId, id, 'hold', dto, actor);
+  }
+
+  @Post(`${ID}/release`)
+  @HttpCode(200)
+  release(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: TransitionOrderDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<OrderDetail> {
+    return this.ordersService.transition(organisationId, id, 'release', dto, actor);
+  }
+
+  @Post(`${ID}/cancel`)
   @HttpCode(200)
   cancel(
     @OrganisationId() organisationId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: CancelOrderDto,
-  ): Promise<Order> {
-    return this.ordersService.cancel(organisationId, id, dto.reason);
+    @Body() dto: TransitionOrderDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<OrderDetail> {
+    return this.ordersService.transition(organisationId, id, 'cancel', dto, actor);
+  }
+
+  @Post(`${ID}/complete`)
+  @HttpCode(200)
+  complete(
+    @OrganisationId() organisationId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: TransitionOrderDto,
+    @Actor() actor: ChangeActor,
+  ): Promise<OrderDetail> {
+    return this.ordersService.transition(organisationId, id, 'complete', dto, actor);
   }
 }

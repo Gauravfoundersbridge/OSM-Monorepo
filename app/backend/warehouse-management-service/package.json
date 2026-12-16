@@ -8,7 +8,7 @@
     "predev": "rimraf .tsbuildinfo",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
-    "prestart:dev": "rimraf .tsbuildinfo",
+    "prestart:dev": "rimraf dist .tsbuildinfo",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",

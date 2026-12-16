@@ -20,3 +20,4 @@ export type ServiceName =
   | 'log-tracer';
 
 export * from './wms';
+export type { OmsEventEnvelope } from './events';

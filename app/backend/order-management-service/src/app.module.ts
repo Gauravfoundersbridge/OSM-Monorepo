@@ -11,6 +11,10 @@ import { ServiceAuthGuard } from './clients/service-auth.guard';
 import { AuditInterceptor } from './clients/audit.interceptor';
 import { BullModule } from '@nestjs/bull';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { OutboxModule } from './outbox/outbox.module';
+import { OmsModulesModule } from './oms-modules.module';
+import { MasterDataModule } from './master-data/master-data.module';
+import { CustomersModule } from './customers/customers.module';
 
 @Module({
   imports: [
@@ -34,6 +38,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
     ClientsModule,
     HealthModule,
     ServiceModule,
+    OmsModulesModule,
+    OutboxModule,
+    MasterDataModule,
+    CustomersModule,
     BullModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

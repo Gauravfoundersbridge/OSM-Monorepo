@@ -1,11 +1,16 @@
 import axios from 'axios';
+import { selectedBrandId } from './brands';
 
 /** Development tenant used when no organisation is configured. */
 export const DEV_ORGANISATION_ID = '00000000-0000-4000-8000-000000000001';
 
+/** Tenant for every API call: the brand picked in the header, then configured org, then dev. */
 export function organisationId(): string {
   return (
-    window.__ENV__?.ORGANISATION_ID || import.meta.env.VITE_ORGANISATION_ID || DEV_ORGANISATION_ID
+    selectedBrandId() ||
+    window.__ENV__?.ORGANISATION_ID ||
+    import.meta.env.VITE_ORGANISATION_ID ||
+    DEV_ORGANISATION_ID
   );
 }
 

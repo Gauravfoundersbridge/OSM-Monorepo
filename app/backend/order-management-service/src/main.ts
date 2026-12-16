@@ -14,6 +14,8 @@ async function bootstrap(): Promise<void> {
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new HttpExceptionFilter(config.serviceName));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  // Build Spec 1 §11: every business route is under /v1; /health stays at the root for probes.
+  app.setGlobalPrefix('v1', { exclude: ['health'] });
   app.enableCors();
   if (config.apiDocumentation) {
     const options = new DocumentBuilder()

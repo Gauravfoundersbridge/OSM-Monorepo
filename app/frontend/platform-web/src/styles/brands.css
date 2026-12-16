@@ -1,0 +1,141 @@
+/* Brand switcher, pickup locations, courier credential help (11 Dec 2026). */
+.brand-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.brand-switcher-label {
+  color: var(--text-3);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+.brand-switcher select {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-width: 160px;
+}
+.brand-pill {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.cred-help {
+  border: 1px solid var(--border);
+  background: var(--info-bg);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cred-help p {
+  margin: 4px 0 0;
+}
+.badge.sandbox-badge {
+  margin-left: 6px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.pickup-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+.pickup-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pickup-card.inactive {
+  opacity: 0.65;
+}
+.pickup-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pickup-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.pickup-card address {
+  font-style: normal;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pickup-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  font-size: 13px;
+  margin: 0;
+}
+.pickup-meta dt {
+  color: var(--text-3);
+}
+.pickup-meta dd {
+  margin: 0;
+}
+.pickup-regs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.pickup-reg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.badge.reg-registered {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.badge.reg-pending {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.badge.reg-failed {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+.badge.reg-not_registered {
+  background: var(--neutral-bg);
+  color: var(--text-2);
+}
+.badge.default-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (max-width: 640px) {
+  .brand-switcher-label {
+    display: none;
+  }
+  .brand-switcher select {
+    min-width: 0;
+    max-width: 140px;
+  }
+  .pickup-cards {
+    grid-template-columns: 1fr;
+  }
+}

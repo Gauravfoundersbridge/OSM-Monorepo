@@ -14,13 +14,13 @@ Roadmap order is defined in `CLAUDE.md` (steps 1–6). Tick items as they merge 
 Scope to confirm with client before building; customisations come in step 2.
 
 - [x] Write module spec: entities, statuses, flows (reference: Clickpost) — `docs/order-management/` (awaiting client sign-off)
-- [ ] Order intake: create/import orders (manual, CSV, API), order + line items persistence (tables + migration done, G-P4)
-- [ ] Courier partners: courier master, serviceability by pincode, credentials per courier
-- [ ] Courier allocation rules engine (cost, SLA, zone, priority)
-- [ ] Shipment creation: AWB, labels, manifests, pickup scheduling
-- [ ] Tracking: status sync from couriers, unified status model, tracking page
-- [ ] Notifications on status change (via notification-service)
-- [ ] NDR management (non-delivery actions, re-attempts)
+- [x] Order intake: create/import orders (manual, CSV, API), order + line items persistence — Phase 1 (10 Dec, local)
+- [x] Courier partners: courier master, serviceability by pincode, credentials per courier — Phase 2 (10 Dec, local; live courier APIs in Phase 3/8)
+- [x] Courier allocation rules engine (cost, SLA, zone, priority) — Phase 5 (14 Dec, committed locally, validated 14 Dec): warehouse + courier allocation, rules + simulation, SLA
+- [x] Shipment creation: AWB, labels, manifests, pickup scheduling — Phase 3 (11 Dec, local; Delhivery sandbox until staging account)
+- [x] Tracking: status sync from couriers, unified status model, tracking page — Phase 4 (11 Dec, local)
+- [x] Notifications on status change (via notification-service) — Phase 4 (11 Dec; WhatsApp/SES providers not connected)
+- [x] NDR management (non-delivery actions, re-attempts) — Phase 6 (14 Dec, committed locally, validated 14 Dec; WhatsApp BSP not connected)
 - [ ] RTO and returns / reverse pickup
 - [ ] Order management UI in `platform-web` `/orders`
 

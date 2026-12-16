@@ -51,3 +51,19 @@ export function parseCsv(text: string): CsvRow[] {
   if (field !== '' || cells.length > 0) endRow();
   return rows;
 }
+
+/**
+ * One CSV output row (CRLF ending). Fields with commas, quotes or line breaks are quoted; text
+ * a spreadsheet would run as a formula (=, +, @, or - not followed by a number) gets a ' prefix.
+ */
+export function formatCsvRow(cells: (string | number | null | undefined)[]): string {
+  return (
+    cells
+      .map((cell) => {
+        let text = cell === null || cell === undefined ? '' : String(cell);
+        if (/^[=+@\t\r]/.test(text) || /^-(?![\d.])/.test(text)) text = `'${text}`;
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      })
+      .join(',') + '\r\n'
+  );
+}
