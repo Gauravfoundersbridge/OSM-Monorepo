@@ -14,7 +14,9 @@
     "app/packages/*"
   ],
   "scripts": {
-    "dev": "turbo run dev --parallel --concurrency=25",
+    "dev": "node infra/scripts/local-dev.mjs",
+    "dev:services": "turbo run dev --parallel --concurrency=25",
+    "setup": "node infra/scripts/local-dev.mjs --setup-only",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",

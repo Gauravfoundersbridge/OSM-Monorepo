@@ -21,7 +21,17 @@ Services use three communication patterns: synchronous HTTP through typed client
 
 ## Getting started
 
-Use Node.js `22.23.4` (see `.nvmrc`) and npm `10` or newer:
+**Run the whole product locally with one command:**
+
+```sh
+npm run dev
+```
+
+The first run installs packages, writes every service's `.env` from its `.env.example`, starts PostgreSQL and Redis (Docker if installed, else Homebrew), creates the `oms` role and database, runs the order, warehouse and accounting migrations, loads demo data (orders, shipments, couriers, NDR, pincodes, warehouse stock, a Books company) and starts every service. Open http://localhost:3000 and use the module bar at the bottom to switch between Orders, Warehouse and Books. Later runs skip the finished steps and start in seconds. `npm run setup` does the setup without starting anything; `SKIP_DEMO_DATA=1 npm run dev` skips demo data; `npm run dev:services` starts the services with no checks. Launcher: `infra/scripts/local-dev.mjs`.
+
+Needs Node.js `22` and either Docker Desktop or local PostgreSQL + Redis.
+
+Use Node.js `22.23.4` (see `.nvmrc`) and npm `10` or newer for development checks:
 
 ```sh
 npm ci

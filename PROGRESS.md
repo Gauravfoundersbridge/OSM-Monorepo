@@ -19,18 +19,18 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 
 ### Warehouse Management — 10 phases (spec: D2C OS Spec 2 — WMS, 7 Dec 2026)
 
-| #   | Phase                                                                                                           | Status                                                                                                              |
-| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                                                           |
-| P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                                                |
-| P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open)                               |
-| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done (2026-12-13, `aa4c987`)                                                                                        |
-| P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Done (2026-12-13, `b44aff4`, `0a87508`; Books consumer for `wms.grn.posted` open — step 3)                          |
-| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | Backend + web screens done (2026-12-14); floor PWA (FL-01…06) blocked on D-07 dependency approval                   |
-| P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Not started                                                                                                         |
-| P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                                                         |
-| P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                                                         |
-| P10 | Valuation, reports, dashboard, acceptance tests, parity sign-off                                                | Not started                                                                                                         |
+| #   | Phase                                                                                                           | Status                                                                                            |
+| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                                         |
+| P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                              |
+| P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open)             |
+| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done (2026-12-13, `aa4c987`)                                                                      |
+| P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Done (2026-12-13, `b44aff4`, `0a87508`; Books consumer for `wms.grn.posted` open — step 3)        |
+| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | Backend + web screens done (2026-12-14); floor PWA (FL-01…06) blocked on D-07 dependency approval |
+| P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Not started                                                                                       |
+| P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                                       |
+| P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                                       |
+| P10 | Valuation, reports, dashboard, acceptance tests, parity sign-off                                                | Not started                                                                                       |
 
 Task checklists per phase: `task.md` section 17. Update this table when a phase finishes.
 
@@ -426,3 +426,12 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
 - Pending warehouse UI done: adjustment draft-edit (`/warehouse/inventory/adjustments/:id/edit`). Fixed the branch's `tsc -b` errors in Stations/Users pages.
 - Checks: typecheck, lint, 132/132 web tests; local run against the warehouse API on :3104. Details: `nisha-progress.md` Session 9.
 
+### 2026-12-16 — all branches merged into development, one-command local run (Gaurav)
+
+- Merged `gaurav-feat`, `nisha-feat`, `satyam-feat` (incl. every `satyam-books-*` B1–B5 branch) into `development` and pushed (`028e8ad`); PR #6 closed as merged. Conflicts: App routing, env files, shared-types, HealthPage (kept Gaurav's), PROGRESS.
+- One UI: Home (`/`) lists modules; `/orders` keeps Gaurav's AppShell; `/warehouse`, `/accounting`, placeholders keep Nisha's PlatformShell; the module dock in both shells links every module.
+- `npm run dev` is now `infra/scripts/local-dev.mjs`: dependencies, `.env` files, Postgres/Redis (Docker or Homebrew), role + database, build + migrations (OMS, WMS, Books), reference seeds, then services, then API seeds and a Books demo company on an empty DB. Old command kept as `npm run dev:services`. `npm run setup` = setup only.
+- Fixes: `predev` clears stale `.tsbuildinfo` in every service (`Cannot find module dist/main`); `seed:demo` defaulted to the pre-`/v1` route; lockfile missing `@oms/oms-domain`.
+- Verified from a fresh clone + new role/database: ready in 42 s, all 10 services healthy. Checks after merge: typecheck 16/16, backend tests 1,129, web 315.
+- Client test guide with screenshots: https://claude.ai/artifact/AaYyK7V67LYgmG8sRG7321
+- Next: Books demo transactions (no seed exists yet); interlinking is still Step 3.

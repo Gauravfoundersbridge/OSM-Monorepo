@@ -5,10 +5,10 @@
  * duplicates. Development only.
  *
  *   node scripts/seed-demo-orders.mjs [count] [baseUrl]
- *   e.g. node scripts/seed-demo-orders.mjs 60 http://localhost:3002
+ *   e.g. node scripts/seed-demo-orders.mjs 60 http://localhost:3002/v1
  */
 const COUNT = Number(process.argv[2] ?? 60);
-const BASE = process.argv[3] ?? process.env.API_BASE_URL ?? 'http://localhost:3002';
+const BASE = process.argv[3] ?? process.env.API_BASE_URL ?? 'http://localhost:3002/v1';
 const ORG = process.env.ORGANISATION_ID ?? '00000000-0000-4000-8000-000000000001';
 
 // ORDER_NO_PREFIX lets a second demo brand get its own order numbers (e.g. UT-WEB-2001).
