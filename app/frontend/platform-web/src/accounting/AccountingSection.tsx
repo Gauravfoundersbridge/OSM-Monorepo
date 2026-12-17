@@ -97,6 +97,16 @@ import { TdsCertificatesPage } from './tax/pages/TdsCertificatesPage';
 import { TdsRegisterPage } from './tax/pages/TdsRegisterPage';
 import { TdsSettingsPage } from './tax/pages/TdsSettingsPage';
 import { TdsThresholdsPage } from './tax/pages/TdsThresholdsPage';
+import { AutomationPage } from './automation/AutomationPage';
+import { CloseMonthsPage } from './close/pages/CloseMonthsPage';
+import { ClosePeriodPage } from './close/pages/ClosePeriodPage';
+import { TieOutsPage } from './close/pages/TieOutsPage';
+import { ExchangeRatesPage } from './fx/pages/ExchangeRatesPage';
+import { RevaluationsPage } from './fx/pages/RevaluationsPage';
+import { OpeningDetailPage } from './opening/pages/OpeningDetailPage';
+import { OpeningListPage } from './opening/pages/OpeningListPage';
+import { TallyImportPage } from './tally/pages/TallyImportPage';
+import { TallyPage } from './tally/pages/TallyPage';
 import './accounting.css';
 
 /** Routes under /accounting (Books, Spec 3). */
@@ -302,6 +312,16 @@ export function AccountingSection(): JSX.Element {
                 <Route path="recurring/:id" element={<RecurringDetailPage />} />
                 <Route path="periods" element={<PeriodsPage />} />
                 <Route path="exceptions" element={<ExceptionsPage />} />
+                <Route path="automation" element={<AutomationPage />} />
+                <Route path="close" element={<CloseMonthsPage />} />
+                <Route path="close/tie-outs" element={<TieOutsPage />} />
+                <Route path="close/:periodId" element={<ClosePeriodPage />} />
+                <Route path="fx/rates" element={<ExchangeRatesPage />} />
+                <Route path="fx/revaluations" element={<RevaluationsPage />} />
+                <Route path="opening-balances" element={<OpeningListPage />} />
+                <Route path="opening-balances/:id" element={<OpeningDetailPage />} />
+                <Route path="tally" element={<TallyPage />} />
+                <Route path="tally/:id" element={<TallyImportPage />} />
                 <Route path="reports/trial-balance" element={<TrialBalancePage />} />
                 <Route path="reports/general-ledger" element={<GeneralLedgerPage />} />
                 <Route path="tax/calculator" element={<TaxCalculatorPage />} />

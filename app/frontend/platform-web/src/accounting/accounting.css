@@ -1527,3 +1527,60 @@ main.accounting.books-solo {
   min-width: 220px;
   max-width: 280px;
 }
+
+/* B7: sample events, gains and losses, close checklist and mapping tables. */
+.accounting pre.code {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+.accounting .gain {
+  color: var(--good);
+}
+.accounting .loss {
+  color: var(--critical);
+}
+.accounting .checklist td {
+  vertical-align: top;
+}
+.accounting .checklist .item-title {
+  font-weight: 600;
+}
+.accounting .checklist input,
+.accounting .mapping select,
+.accounting .mapping input {
+  min-width: 0;
+  width: 100%;
+}
+.accounting .mapping td {
+  vertical-align: top;
+}
+.accounting .mapping td.goes {
+  min-width: 260px;
+}
+.accounting .lines-editor td {
+  vertical-align: top;
+}
+.accounting .lines-editor input,
+.accounting .lines-editor select {
+  width: 100%;
+  min-width: 0;
+}
+.accounting .progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.accounting .progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

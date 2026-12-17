@@ -72,6 +72,11 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
 
+### 2026-12-17 — Satyam: Accounting B7 screens
+
+- `platform-web` `src/accounting/`: Automatic Postings, Opening Balances, Exchange Rates, Tally Import and Export; Month-End Close group (Close Checklist, Control Tie-outs, Currency Adjustments); currency on contacts and foreign invoices, bills and payments.
+- Details and a testing guide: `docs/accounting/24-b7-screens.md`. Branch `satyam-books-b7-fe`.
+
 ### 2026-12-17 — Satyam: Accounting B7 automatic postings, close, FX, opening balances, Tally (backend)
 
 - `accounting-service`: Spec 3 §9 default posting rules (installable per company; OMS orders become invoices, returns credit notes, warehouse GRNs Goods Received notes); control tie-outs; month-end close checklist with soft close, lock, reopen; foreign currency (rates, invoices and bills, payments with realised gain or loss, revaluation); opening balances (CSV, bill-wise, corrections); TallyPrime masters import and XML export. Migration `1766304000000-BooksAutomationClose`.

@@ -28,6 +28,9 @@ export interface PurchaseLine {
   itcBlocked: boolean;
   accountId: string;
   externalRefs: Record<string, string>;
+  /** Foreign documents (B7): price and amount in the party's currency. */
+  fcUnitPricePaise?: number | null;
+  fcAmountPaise?: number | null;
 }
 
 /** GST header and totals shared by POs, bills and vendor credits. */
@@ -43,6 +46,11 @@ export interface PurchaseDocument {
   vendorGstin: string | null;
   reverseCharge: boolean;
   supplyType: 'intra' | 'inter' | null;
+  /** B7: INR unless the vendor deals in another currency. */
+  currency: string;
+  exchangeRate: string;
+  fcTotalPaise: number | null;
+  fcBalancePaise: number | null;
   subtotalPaise: number;
   discountPaise: number;
   overallDiscountPaise: number;
@@ -239,7 +247,7 @@ export interface Bill extends PurchaseDocument {
   msmeDueDate: string | null;
   matchStatus: 'not_applicable' | 'matched' | 'variance_accepted';
   matchNote: string | null;
-  source: 'manual' | 'purchase_order' | 'wms' | 'import';
+  source: 'manual' | 'purchase_order' | 'wms' | 'import' | 'opening';
   journalId: string | null;
   voidedAt: string | null;
   voidReason: string | null;
@@ -288,6 +296,8 @@ export interface BillInput extends PurchaseHeaderInput {
   paymentTermsDays?: number | null;
   purchaseOrderId?: string | null;
   tdsSection?: string | null;
+  /** Foreign vendors (B7): INR per unit; default the saved rate of the day. */
+  exchangeRate?: string;
 }
 
 export interface BillPage extends Page<Bill> {
@@ -375,6 +385,8 @@ export interface PaymentMadeInput {
   amountPaise: number;
   bankChargesPaise?: number;
   notes?: string;
+  /** Foreign vendors (B7): the amount in their currency; allocations are then in it too. */
+  fcAmountPaise?: number;
   allocations?: BillAllocation[];
 }
 

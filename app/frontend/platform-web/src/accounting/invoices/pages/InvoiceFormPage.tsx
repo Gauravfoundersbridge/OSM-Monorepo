@@ -1,3 +1,4 @@
+import { formatFc, isRate, toPaise } from '../../fx/fxForm';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -93,6 +94,9 @@ function InvoiceForm({ invoice, customers, items, registrations, rates }: Setup)
     ? '96'
     : (customer?.shippingAddress?.stateCode ?? customer?.placeOfSupply ?? registration.stateCode);
   const placeOfSupply = exporting ? '96' : form.placeOfSupply || autoPlace;
+  // Foreign customers (B7): prices are typed in their currency, GST is worked out in rupees.
+  const currency = customer?.currency && customer.currency !== 'INR' ? customer.currency : null;
+  const rateOk = !!currency && isRate(form.exchangeRate);
   const activeCustomers = customers.filter((c) => c.isActive || c.id === form.customerId);
 
   const set = <K extends keyof InvoiceFormState>(key: K, value: InvoiceFormState[K]) =>
@@ -117,7 +121,22 @@ function InvoiceForm({ invoice, customers, items, registrations, rates }: Setup)
   };
 
   // Live GST: recompute on the service a moment after the user stops typing.
-  const built = useMemo(() => invoiceInput(form), [form]);
+  const built = useMemo(() => {
+    const b = invoiceInput(form, !!currency);
+    if (!currency) return b;
+    return {
+      ...b,
+      preview: rateOk
+        ? b.preview.map((l) => ({
+            ...l,
+            taxableValuePaise:
+              l.taxableValuePaise === undefined
+                ? undefined
+                : toPaise(l.taxableValuePaise, form.exchangeRate),
+          }))
+        : [],
+    };
+  }, [form, currency, rateOk]);
   const previewKey = JSON.stringify([
     built.preview,
     treatment,
@@ -159,7 +178,7 @@ function InvoiceForm({ invoice, customers, items, registrations, rates }: Setup)
   }, [previewKey]);
 
   async function save(post: boolean) {
-    const { input, problems } = invoiceInput(form);
+    const { input, problems } = invoiceInput(form, !!currency);
     setErrors(problems);
     if (!input) return window.scrollTo?.(0, 0);
     setBusy(true);
@@ -243,6 +262,18 @@ function InvoiceForm({ invoice, customers, items, registrations, rates }: Setup)
               onChange={(e) => set('invoiceDate', e.target.value)}
             />
           </label>
+          {currency && (
+            <label>
+              Exchange rate (₹ per 1 {currency})
+              <input
+                inputMode="decimal"
+                className="num"
+                value={form.exchangeRate}
+                placeholder="Saved rate of the day"
+                onChange={(e) => set('exchangeRate', e.target.value)}
+              />
+            </label>
+          )}
           <label>
             Terms
             <select value={form.termsDays} onChange={(e) => set('termsDays', e.target.value)}>
@@ -317,6 +348,15 @@ function InvoiceForm({ invoice, customers, items, registrations, rates }: Setup)
         )}
       </section>
 
+      {currency && (
+        <p className="notice">
+          {customer?.displayName} deals in {currency}: type rates and discounts in {currency}. Books
+          converts them to rupees at the exchange rate
+          {rateOk ? ` (₹${form.exchangeRate} per ${currency})` : ''} and works out GST in rupees.
+          {!rateOk &&
+            ' Type the rate to see the GST preview; left blank, the saved rate of the day is used.'}
+        </p>
+      )}
       <SalesLinesTable
         rows={form.rows}
         items={items}
@@ -342,8 +382,16 @@ function InvoiceForm({ invoice, customers, items, registrations, rates }: Setup)
           </label>
         </section>
         <SalesTotals gst={gst} label="Invoice totals">
+          {currency && gst && rateOk && (
+            <p className="pair-even small muted">
+              <span>Total in {currency}</span>
+              <span className="num">
+                {formatFc(currency, Math.round(gst.totals.totalPaise / Number(form.exchangeRate)))}
+              </span>
+            </p>
+          )}
           <label className="pair-even">
-            Overall discount ₹
+            Overall discount {currency ?? '₹'}
             <input
               className="num"
               inputMode="decimal"

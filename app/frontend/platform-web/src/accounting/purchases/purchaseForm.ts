@@ -1,3 +1,5 @@
+import { isRate, shortRate } from '../fx/fxForm';
+import { foreignRate } from '../invoices/invoiceForm';
 import { formatInr, paiseToInput, parseRupees } from '../../shared/format';
 import { BadgeTone } from '../../shared/ui';
 import { GstTreatment as ContactTreatment, Item } from '../contacts/contactTypes';
@@ -220,7 +222,11 @@ export function rowWithPurchaseItem(row: PurchaseRow, item: Item | undefined): P
   };
 }
 
-export function rowsFromPurchaseLines(lines: Array<PurchaseLine | BillLine>): PurchaseRow[] {
+export function rowsFromPurchaseLines(
+  lines: Array<PurchaseLine | BillLine>,
+  rate: string | null = null,
+): PurchaseRow[] {
+  const minor = (paise: number) => (rate ? Math.round(paise / Number(rate)) : paise);
   return lines.map((l) => ({
     ...blankRow(),
     itemId: l.itemId ?? '',
@@ -229,8 +235,10 @@ export function rowsFromPurchaseLines(lines: Array<PurchaseLine | BillLine>): Pu
     isService: l.isService,
     quantity: String(l.quantity),
     unit: l.unit ?? '',
-    price: paiseToInput(l.unitPricePaise) || '0',
-    discount: l.discountPaise ? paiseToInput(l.discountPaise) : '',
+    price:
+      paiseToInput(rate ? (l.fcUnitPricePaise ?? minor(l.unitPricePaise)) : l.unitPricePaise) ||
+      '0',
+    discount: l.discountPaise ? paiseToInput(minor(l.discountPaise)) : '',
     taxCode: l.taxCode,
     accountId: l.accountId,
     itcBlocked: l.itcBlocked,
@@ -295,6 +303,8 @@ export interface BillFormState {
   reverseCharge: '' | 'yes' | 'no';
   overallDiscount: string;
   notes: string;
+  /** Foreign vendors (B7): INR per unit; blank = the saved rate of the day. */
+  exchangeRate: string;
   rows: PurchaseRow[];
 }
 
@@ -312,13 +322,25 @@ export function billFormFrom(
     referenceNo: bill?.referenceNo ?? '',
     tdsSection: bill ? (bill.tdsSection ?? '-') : '',
     reverseCharge: bill ? (bill.reverseCharge ? 'yes' : 'no') : '',
-    overallDiscount: bill?.overallDiscountPaise ? paiseToInput(bill.overallDiscountPaise) : '',
+    overallDiscount: bill?.overallDiscountPaise
+      ? paiseToInput(
+          foreignRate(bill)
+            ? Math.round(bill.overallDiscountPaise / Number(foreignRate(bill)))
+            : bill.overallDiscountPaise,
+        )
+      : '',
     notes: bill?.notes ?? '',
-    rows: bill?.lines.length ? rowsFromPurchaseLines(bill.lines) : [blankPurchaseRow()],
+    exchangeRate: foreignRate(bill) ? shortRate(bill!.exchangeRate) : '',
+    rows: bill?.lines.length
+      ? rowsFromPurchaseLines(bill.lines, foreignRate(bill))
+      : [blankPurchaseRow()],
   };
 }
 
-export function billInput(form: BillFormState): {
+export function billInput(
+  form: BillFormState,
+  foreign = false,
+): {
   input: BillInput | null;
   preview: GstLineInput[];
   problems: string[];
@@ -331,6 +353,8 @@ export function billInput(form: BillFormState): {
     problems.push('Due date is before the bill date');
   const built = purchaseLinesInput(form.rows, form.overallDiscount, 'bill');
   problems.push(...built.problems);
+  if (foreign && form.exchangeRate.trim() && !isRate(form.exchangeRate))
+    problems.push('Exchange rate must be a number above zero, up to 8 decimals');
   if (problems.length) return { input: null, preview: built.preview, problems };
   return {
     input: {
@@ -344,6 +368,7 @@ export function billInput(form: BillFormState): {
       ...(form.reverseCharge ? { reverseCharge: form.reverseCharge === 'yes' } : {}),
       overallDiscountPaise: built.overallPaise,
       notes: form.notes.trim() || null,
+      ...(foreign && form.exchangeRate.trim() ? { exchangeRate: form.exchangeRate.trim() } : {}),
       lines: built.lines,
     },
     preview: built.preview,

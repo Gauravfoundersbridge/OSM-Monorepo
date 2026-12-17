@@ -88,6 +88,8 @@ export interface PaymentInput {
   bankChargesPaise?: number;
   tdsPaise?: number;
   notes?: string;
+  /** Foreign customers (B7): the amount in their currency; allocations are then in it too. */
+  fcAmountPaise?: number;
   allocations: Allocation[];
 }
 

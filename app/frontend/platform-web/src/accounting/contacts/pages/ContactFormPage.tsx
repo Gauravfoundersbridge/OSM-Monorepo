@@ -1,3 +1,4 @@
+import { CURRENCIES } from '../../fx/fxForm';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -223,6 +224,23 @@ function ContactForm({
               <option value="96">96 · Outside India</option>
             </select>
           </label>
+          {form.gstTreatment === 'overseas' && (
+            <label>
+              Currency
+              <select value={form.currency} onChange={(e) => set('currency', e.target.value)}>
+                <option value="INR">INR · Indian rupee</option>
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} · {c.name}
+                  </option>
+                ))}
+              </select>
+              <span className="small muted">
+                Invoices and bills for this party are made in this currency; Books keeps the rupee
+                value too. Fixed once they have transactions.
+              </span>
+            </label>
+          )}
         </div>
       </section>
 

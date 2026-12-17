@@ -16,7 +16,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)                                                   | Done, merged (PRs #25, #26)                                            |
 | UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                                                           | Done, in `satyam-feat` (c5e26e9)                                       |
 | B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)                                             | Backend and screens built (`satyam-books-b6-be`, `satyam-books-b6-fe`) |
-| B7    | Automatic postings, close, foreign currency, opening balances, Tally, one phase (`23-b7-automation-close.md`, ADR-B019) | Backend built (`satyam-books-b7-be`)                                   |
+| B7    | Automatic postings, close, foreign currency, opening balances, Tally, one phase (`23-b7-automation-close.md`, ADR-B019) | Backend and screens built (`satyam-books-b7-be`, `satyam-books-b7-fe`) |
 | B8    | Reports, auditor pack, acceptance tests, performance                                                                    | —                                                                      |
 
 ## Exactly where it stopped
@@ -32,17 +32,18 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
   - Foreign currency: rates, USD (etc.) invoices and bills, foreign payments with realised gain or loss, month-end revaluation.
   - Opening balances (CSV template, bill-wise, corrections); Tally masters import with mapping, ledgers and vouchers export.
   - 328 unit and 128 integration tests (13 new for acceptance scenarios 1, 2, 7, 12, 13, 16).
-- B7 screens next on `satyam-books-b7-fe`.
+- **B7 screens** on **`satyam-books-b7-fe`** (`24-b7-screens.md`, with a step-by-step testing guide): Automatic Postings, Opening Balances, Exchange Rates, Tally Import and Export under Accountant; new Month-End Close group (Close Checklist, Control Tie-outs, Currency Adjustments); currency on contacts, foreign invoices, bills and payments.
 - Both team shells leave out the Books route (`20-books-design.md`).
 - 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`), B7 34–38 (`23-b7-automation-close.md`).
 
 ## Next steps (in order)
 
-1. B7 screens on `satyam-books-b7-fe`; then PRs into `satyam-feat`, backend first. Try B6 by hand with `22-b6-screens.md` (TEST mode).
-2. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
-3. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
-4. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
-5. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
+1. PRs for B7 into `satyam-feat`, backend first. Try B6 and B7 by hand with `22-b6-screens.md` and `24-b7-screens.md` (test company).
+2. B8: reports, auditor pack, acceptance tests, performance.
+3. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
+4. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
+5. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
+6. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
 
 ## Open questions
 
@@ -61,6 +62,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-17 (2)
+
+- B7 screens on `satyam-books-b7-fe` (`24-b7-screens.md`).
+- Found by the browser run and fixed: posted opening balances showed raw numbers instead of rupees.
+- Verified: 158 web tests, `tsc`, lint, build; browser run of every B7 page against the integration-test data, Tally upload through the screen.
 
 ### 2026-12-17
 

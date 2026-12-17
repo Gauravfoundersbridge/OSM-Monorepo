@@ -54,7 +54,7 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B6 GST and compliance backend: GSTR-1 JSON and lock, GSTR-3B set-off, 2B matching, ITC register, RCM, e-invoice, e-way bill, filing calendar, TDS challans, 26Q, 26AS, TCS (`docs/accounting/21-b6-gst-compliance.md`)
   - [x] B6 screens (`docs/accounting/22-b6-screens.md`)
   - [x] B7 backend: §9 default rules with OMS invoices and credit notes, tie-outs, close checklist, foreign currency, opening balances, Tally (`docs/accounting/23-b7-automation-close.md`)
-  - [ ] B7 screens
+  - [x] B7 screens (`docs/accounting/24-b7-screens.md`)
   - [ ] B6 with a GSP (when one is chosen)
   - [x] Books screens in the platform design of 14 Dec (`docs/accounting/20-books-design.md`)
   - [ ] Mount Books in the platform shell (route, `modules.ts`, shared files) — with Gaurav/Nisha

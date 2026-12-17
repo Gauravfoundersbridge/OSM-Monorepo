@@ -68,7 +68,7 @@ export interface Contact {
 
 /** Fields sent when creating or changing a contact. */
 export type ContactInput = Partial<
-  Omit<Contact, 'id' | 'entityId' | 'currency' | 'source' | 'version' | 'createdAt'>
+  Omit<Contact, 'id' | 'entityId' | 'source' | 'version' | 'createdAt'>
 >;
 
 export interface Item {

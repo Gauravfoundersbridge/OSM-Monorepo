@@ -1,3 +1,4 @@
+import { formatFc, shortRate } from '../../fx/fxForm';
 import { FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -31,6 +32,12 @@ import { RemindersCard } from '../../documents/components/RemindersCard';
 import { SentMessages } from '../../documents/components/SentMessages';
 
 /** One invoice (Zoho invoice view): header, bill/ship to, lines, tax breakup, actions. */
+const COLLECTED_VIA: Record<'prepaid' | 'cod' | 'marketplace', string> = {
+  prepaid: 'Payment gateway (prepaid order)',
+  cod: 'COD courier (cash on delivery)',
+  marketplace: 'Marketplace',
+};
+
 export function InvoiceDetailPage(): JSX.Element {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -266,6 +273,37 @@ export function InvoiceDetailPage(): JSX.Element {
           <div className="details">
             <h3>Details</h3>
             <dl>
+              {inv.currency && inv.currency !== 'INR' && (
+                <>
+                  <dt>Currency</dt>
+                  <dd>
+                    {formatFc(inv.currency, inv.fcTotalPaise)} at ₹{shortRate(inv.exchangeRate)} per{' '}
+                    {inv.currency}
+                    {inv.status === 'posted' && (
+                      <div className="small muted">
+                        Still owed {formatFc(inv.currency, inv.fcBalancePaise)}
+                      </div>
+                    )}
+                  </dd>
+                </>
+              )}
+              {inv.collectedVia && (
+                <>
+                  <dt>Collected via</dt>
+                  <dd>
+                    {COLLECTED_VIA[inv.collectedVia]}
+                    <div className="small muted">
+                      OMS order {inv.orderRef}: the channel pays, so nothing is due on this invoice
+                    </div>
+                  </dd>
+                </>
+              )}
+              {inv.source === 'opening' && (
+                <>
+                  <dt>Opening balance</dt>
+                  <dd>Brought forward from before Books (Accountant › Opening Balances)</dd>
+                </>
+              )}
               <dt>Reference</dt>
               <dd>{inv.referenceNo ?? '—'}</dd>
               <dt>Terms</dt>

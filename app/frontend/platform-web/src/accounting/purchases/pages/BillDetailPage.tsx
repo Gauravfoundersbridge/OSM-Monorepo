@@ -1,3 +1,4 @@
+import { formatFc, shortRate } from '../../fx/fxForm';
 import { FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -199,6 +200,26 @@ export function BillDetailPage(): JSX.Element {
           <div className="details">
             <h3>Details</h3>
             <dl>
+              {bill.currency && bill.currency !== 'INR' && (
+                <>
+                  <dt>Currency</dt>
+                  <dd>
+                    {formatFc(bill.currency, bill.fcTotalPaise)} at ₹{shortRate(bill.exchangeRate)}{' '}
+                    per {bill.currency}
+                    {bill.status === 'posted' && (
+                      <div className="small muted">
+                        Still owed {formatFc(bill.currency, bill.fcBalancePaise)}
+                      </div>
+                    )}
+                  </dd>
+                </>
+              )}
+              {bill.source === 'opening' && (
+                <>
+                  <dt>Opening balance</dt>
+                  <dd>Brought forward from before Books</dd>
+                </>
+              )}
               <dt>Reference</dt>
               <dd>{bill.referenceNo ?? '—'}</dd>
               <dt>Terms</dt>

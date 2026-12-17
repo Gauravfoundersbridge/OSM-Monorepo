@@ -81,6 +81,8 @@ export interface ContactFormState {
   gstin: string;
   pan: string;
   placeOfSupply: string;
+  /** Overseas parties only (B7): their invoices or bills are in this currency. */
+  currency: string;
   billing: Address;
   shipping: Address;
   persons: PersonRow[];
@@ -116,6 +118,7 @@ export function contactFormFrom(contact: Contact | null, kind: ContactKind): Con
     gstin: contact?.gstin ?? '',
     pan: contact?.pan ?? '',
     placeOfSupply: contact?.placeOfSupply ?? '',
+    currency: contact?.currency ?? 'INR',
     billing: { ...(contact?.billingAddress ?? {}) },
     shipping: { ...(contact?.shippingAddress ?? {}) },
     persons: (contact?.contactPersons ?? []).map((p) => ({
@@ -208,6 +211,7 @@ export function contactInput(form: ContactFormState): {
       gstin: needsGstin ? gstin : null,
       pan: pan || null,
       placeOfSupply: form.gstTreatment === 'overseas' ? '96' : form.placeOfSupply || null,
+      currency: form.gstTreatment === 'overseas' ? form.currency || 'INR' : 'INR',
       billingAddress: cleanAddress(form.billing),
       shippingAddress: cleanAddress(form.shipping),
       contactPersons,
