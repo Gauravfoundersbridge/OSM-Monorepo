@@ -25,6 +25,14 @@ describe('report choices', () => {
   it('reads the URL with defaults and drops what the report does not take', () => {
     expect(paramsFrom(new URLSearchParams(''), PL)).toEqual({ preset: 'this_month' });
     expect(paramsFrom(new URLSearchParams(''), BS)).toEqual({ preset: 'today' });
+    expect(
+      paramsFrom(new URLSearchParams('preset=last_month&accountId=a1'), {
+        ...PL,
+        options: { dates: 'today' },
+      }),
+    ).toEqual({
+      accountId: 'a1',
+    });
     expect(paramsFrom(new URLSearchParams('from=2026-11-01&to=2026-11-30&evil=1'), PL)).toEqual({
       from: '2026-11-01',
       to: '2026-11-30',

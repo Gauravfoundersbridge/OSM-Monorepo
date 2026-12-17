@@ -1656,3 +1656,21 @@ main.accounting.books-solo {
   flex-direction: column;
   gap: 6px;
 }
+.accounting .report-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+.accounting .report-table.dense th,
+.accounting .report-table.dense td {
+  font-size: 12.5px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.accounting .report-table.dense td:first-child,
+.accounting .report-table.dense th:first-child {
+  padding-left: 12px;
+}
+.accounting .report-table.dense th {
+  white-space: normal;
+  vertical-align: bottom;
+}
