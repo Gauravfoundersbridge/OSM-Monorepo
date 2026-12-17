@@ -103,8 +103,9 @@ export class ReportLibraryService {
     code: string,
     query: ReportQuery,
     format: ExportFormat,
+    windows?: Array<{ from: string; to: string }>,
   ): Promise<ReportFile> {
-    return this.render(await this.reports.run(org, code, query), format);
+    return this.render(await this.reports.run(org, code, query, undefined, { windows }), format);
   }
 
   // ------------------------------------------------------------ saved views

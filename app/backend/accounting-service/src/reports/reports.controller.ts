@@ -14,6 +14,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { AuditScope, AuditScopeOf, windowsFor } from '../audit/auditor.guard';
 import { ActorId, OrganisationId } from '../common/organisation-id.decorator';
 import { FinancialReportsService } from './financial-reports.service';
 import { ReportCatalogueEntry, REPORT_GROUPS } from './report-catalogue';
@@ -80,8 +81,11 @@ export class ReportsController {
     @OrganisationId() org: string,
     @Param('code') code: string,
     @Query() query: ReportQuery,
+    @AuditScopeOf() audit?: AuditScope,
   ): Promise<ReportResult> {
-    return this.financial.run(org, code, query);
+    return this.financial.run(org, code, query, undefined, {
+      windows: windowsFor(audit, query.entityId),
+    });
   }
 
   @Get('run/:code/export')
@@ -90,9 +94,14 @@ export class ReportsController {
     @Param('code') code: string,
     @Query() query: ReportExportQuery,
     @Res({ passthrough: true }) res: Response,
+    @AuditScopeOf() audit?: AuditScope,
   ): Promise<StreamableFile> {
     const { fileFormat, ...rest } = query;
-    return send(res, await this.library.export(org, code, rest as ReportQuery, fileFormat));
+    const windows = windowsFor(audit, query.entityId);
+    return send(
+      res,
+      await this.library.export(org, code, rest as ReportQuery, fileFormat, windows),
+    );
   }
 
   // ---------- saved views

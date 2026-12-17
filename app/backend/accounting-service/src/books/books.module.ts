@@ -90,6 +90,11 @@ import { FinancialReportsService } from '../reports/financial-reports.service';
 import { ReportLibraryService } from '../reports/report-library.service';
 import { ReportSchedulesScheduler } from '../reports/report-schedules.scheduler';
 import { REPORT_ENTITIES } from '../reports/report-views.entities';
+import { APP_GUARD } from '@nestjs/core';
+import { AuditController } from '../audit/audit.controller';
+import { AUDIT_ENTITIES } from '../audit/audit.entities';
+import { AuditService } from '../audit/audit.service';
+import { AuditorGuard } from '../audit/auditor.guard';
 import { LedgerQueryService } from '../ledger/ledger-query.service';
 import {
   JournalTemplatesController,
@@ -255,6 +260,7 @@ export const BOOKS_ENTITIES = [
   ...GST_COMPLIANCE_ENTITIES,
   ...FX_ENTITIES,
   ...REPORT_ENTITIES,
+  ...AUDIT_ENTITIES,
   ...CLOSE_ENTITIES,
   ...OPENING_ENTITIES,
   ...TALLY_ENTITIES,
@@ -281,6 +287,7 @@ export const BOOKS_ENTITIES = [
     JournalsController,
     PostingController,
     ReportsController,
+    AuditController,
     LedgerController,
     JournalTemplatesController,
     RecurringJournalsController,
@@ -336,6 +343,8 @@ export const BOOKS_ENTITIES = [
     FinancialReportsService,
     ReportLibraryService,
     ReportSchedulesScheduler,
+    AuditService,
+    { provide: APP_GUARD, useClass: AuditorGuard },
     LedgerQueryService,
     RecurringService,
     RecurringScheduler,

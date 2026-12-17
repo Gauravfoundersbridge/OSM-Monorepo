@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException } from '../common/books-errors';
 import { OrgContext } from '../common/org-context.service';
@@ -90,20 +90,29 @@ export class FinancialReportsService {
     return REPORT_CATALOGUE;
   }
 
-  run(
+  async run(
     org: string,
     code: string,
     query: ReportQuery,
     today = todayInIndia(),
+    options: RunOptions = {},
   ): Promise<ReportResult> {
     const definition = reportDefinition(code);
     if (!definition?.runnable) throw new NotFoundException(`Report ${code} not found`);
-    return this.orgContext.run(org, async (manager) => {
+    const result = await this.orgContext.run(org, async (manager) => {
       const entity = await manager.findOne(LegalEntity, {
         where: { id: query.entityId, organisationId: org },
       });
       if (!entity) throw new NotFoundException(`Legal entity ${query.entityId} not found`);
-      const ctx: Ctx = { manager, org, entity, query, today };
+      const ctx: Ctx = { manager, org, entity, query, today, limit: options.limit ?? 5000 };
+      return this.dispatch(ctx, code);
+    });
+    if (options.windows) assertInWindow(result, options.windows);
+    return result;
+  }
+
+  private dispatch(ctx: Ctx, code: string): Promise<ReportResult> {
+    {
       switch (code) {
         case 'profit_and_loss':
           return this.profitAndLoss(ctx);
@@ -145,7 +154,7 @@ export class FinancialReportsService {
           throw new NotFoundException(`Report ${code} not found`);
         }
       }
-    });
+    }
   }
 
   // ------------------------------------------------------------ periods
@@ -762,7 +771,7 @@ export class FinancialReportsService {
     } else range = { from: ctx.today, to: ctx.today };
     // Every parameter typed once, so queries may leave some unused.
     const typed =
-      'WITH _params AS (SELECT $1::uuid, $2::uuid, $3::date, $4::date, $5::uuid, $6::uuid)';
+      'WITH _params AS (SELECT $1::uuid, $2::uuid, $3::date, $4::date, $5::uuid, $6::uuid, $7::int)';
     const body = def.sql.trim();
     const sql = /^WITH\s/i.test(body) ? `${typed}, ${body.slice(5)}` : `${typed} ${body}`;
     const raw: Array<Record<string, unknown>> = await ctx.manager.query(sql, [
@@ -772,6 +781,7 @@ export class FinancialReportsService {
       range.to,
       ctx.query.accountId ?? null,
       ctx.query.partyId ?? null,
+      ctx.limit,
     ]);
     const columns = def.columns.map((c) =>
       c.kind === 'money' ? { ...c, from: range.from, to: range.to } : c,
@@ -1239,8 +1249,8 @@ export class FinancialReportsService {
             WHERE l.organisation_id = $1 AND l.entity_id = $2 AND l.account_id = ANY($3::uuid[])
               AND l.journal_date BETWEEN $4 AND $5
             ORDER BY l.journal_date, j.posted_at, j.journal_no, l.line_no
-            LIMIT 5000`,
-          [ctx.org, ctx.entity.id, ids, range.from, range.to],
+            LIMIT $6`,
+          [ctx.org, ctx.entity.id, ids, range.from, range.to, ctx.limit],
         )
       : [];
     const rows: ReportRow[] = [];
@@ -1329,8 +1339,10 @@ export class FinancialReportsService {
       checks: [],
       explain: reportDefinition(code)!.explain,
       notes:
-        lines.length >= 5000
-          ? ['Only the first 5,000 lines: choose one account or shorter dates.']
+        lines.length >= ctx.limit
+          ? [
+              `Only the first ${ctx.limit.toLocaleString('en-IN')} lines: choose one account or shorter dates.`,
+            ]
           : undefined,
       params: { ...this.baseParams(ctx), from: range.from, to: range.to },
       generatedAt: new Date().toISOString(),
@@ -1842,6 +1854,36 @@ interface Ctx {
   entity: LegalEntity;
   query: ReportQuery;
   today: string;
+  /** Most lines a long list returns. */
+  limit: number;
+}
+
+export interface RunOptions {
+  /** Most lines a long list returns (default 5,000; the auditor pack asks for more). */
+  limit?: number;
+  /** An auditor's windows: the report must stay inside one of them (Spec 3 §2). */
+  windows?: Array<{ from: string; to: string }>;
+}
+
+/**
+ * An auditor sees only the year under audit: the report's dates and every column's dates
+ * must lie inside it (a comparison with last year, or a "today" balance, is refused).
+ */
+export function assertInWindow(
+  result: ReportResult,
+  windows: Array<{ from: string; to: string }>,
+): void {
+  const dates: string[] = [result.params.from, result.params.to].filter((d): d is string => !!d);
+  for (const c of result.columns) for (const d of [c.from, c.to]) if (d) dates.push(d);
+  const inside = windows.find((w) => dates.every((d) => d >= w.from && d <= w.to));
+  if (!inside) {
+    const w = windows[0];
+    throw new ForbiddenException(
+      w
+        ? `audit.window: Your audit access covers ${shortDate(w.from)} to ${shortDate(w.to)} only`
+        : 'audit.no_access: No audit access for this company',
+    );
+  }
 }
 
 const DOCUMENT_LABELS: Record<string, string> = {
