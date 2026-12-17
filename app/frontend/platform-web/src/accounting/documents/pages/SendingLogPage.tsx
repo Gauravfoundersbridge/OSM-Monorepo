@@ -10,7 +10,7 @@ import {
   documentPath,
   MESSAGE_STATUS_LABELS,
   MESSAGE_STATUS_TONES,
-  TEMPLATE_LABELS,
+  messageKindLabel,
 } from '../documentLabels';
 import { listMessages } from '../documentsApi';
 import { MessageStatus, OutboundMessage } from '../documentTypes';
@@ -80,7 +80,7 @@ export function SendingLogPage(): JSX.Element {
                 <tr key={m.id}>
                   <td>{formatDate(m.createdAt.slice(0, 10))}</td>
                   <td>
-                    {TEMPLATE_LABELS[m.documentKind]}{' '}
+                    {messageKindLabel(m.documentKind)}{' '}
                     <Link to={documentPath(m.documentKind, m.documentId)}>
                       {m.documentNo ?? 'open'}
                     </Link>

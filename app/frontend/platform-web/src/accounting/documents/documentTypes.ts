@@ -46,7 +46,8 @@ export interface OutboundMessage {
   cc: string[];
   subject: string;
   body: string;
-  documentKind: TemplateKey;
+  /** `report`: a scheduled report (B8a); its id is the report file's. */
+  documentKind: TemplateKey | 'report';
   documentId: string;
   documentNo: string | null;
   customerId: string | null;

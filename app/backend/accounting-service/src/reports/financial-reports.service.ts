@@ -303,7 +303,11 @@ export class FinancialReportsService {
     } catch (error) {
       throw new BusinessRuleException('report.columns', (error as Error).message);
     }
-    const other = comparisonPeriod({ from: range.from, to: range.to }, compare);
+    // As of a date: "previous period" is the end of the month before; "previous year" the same date a year earlier.
+    const other =
+      compare === 'previous_period'
+        ? { from: range.to, to: dayBefore(`${range.to.slice(0, 8)}01`) }
+        : comparisonPeriod({ from: range.to, to: range.to }, compare);
     if (other) dates.push(other.to);
     const accounts = await this.accounts(ctx);
     const n = dates.length;
@@ -737,12 +741,12 @@ export class FinancialReportsService {
     ];
     if (input.total) columns.push(money('total', 'Total', input.total));
     if (input.compared) columns.push({ key: 'change', label: '% change', kind: 'percent' });
-    const rows: ReportRow[] = input.rows.map(({ values, ...row }) => {
+    const rows: ReportRow[] = input.rows.map(({ values, blank, ...row }) => {
       const cells: Record<string, Cell> = {};
-      if (row.style !== 'section') input.periods.forEach((p, i) => (cells[p.key] = values[i] ?? 0));
-      if (input.total && row.style !== 'section') cells.total = values.reduce((t, v) => t + v, 0);
-      if (input.compared && row.style !== 'section')
-        cells.change = percentChange(values[0] ?? 0, values[1] ?? 0);
+      const show = row.style !== 'section' && !blank;
+      if (show) input.periods.forEach((p, i) => (cells[p.key] = values[i] ?? 0));
+      if (input.total && show) cells.total = values.reduce((t, v) => t + v, 0);
+      if (input.compared && show) cells.change = percentChange(values[0] ?? 0, values[1] ?? 0);
       if (row.drill?.kind === 'report')
         row.drill = {
           ...row.drill,

@@ -66,8 +66,14 @@ export const DATED_EXPORTS: ExportKind[] = ['invoices', 'payments', 'credit_note
 
 export const IMPORT_LABELS: Record<ImportKind, string> = { customers: 'Customers', items: 'Items' };
 
-/** Where the screen for a sent document is. Statements open the customer. */
-export function documentPath(kind: TemplateKey, documentId: string): string {
+/** Sending-log label of a message's document kind (scheduled reports included). */
+export function messageKindLabel(kind: TemplateKey | 'report'): string {
+  return kind === 'report' ? 'Scheduled report' : TEMPLATE_LABELS[kind];
+}
+
+/** Where the screen for a sent document is. Statements open the customer; reports, the schedules. */
+export function documentPath(kind: TemplateKey | 'report', documentId: string): string {
+  if (kind === 'report') return '/accounting/reports/schedules';
   const base: Record<TemplateKey, string> = {
     invoice: '/accounting/invoices',
     reminder: '/accounting/invoices',

@@ -4,7 +4,7 @@ import {
   CHANNEL_LABELS,
   MESSAGE_STATUS_LABELS,
   MESSAGE_STATUS_TONES,
-  TEMPLATE_LABELS,
+  messageKindLabel,
 } from '../documentLabels';
 import { OutboundMessage } from '../documentTypes';
 
@@ -30,7 +30,7 @@ export function MessageModal({
           </dd>
           <dt>Document</dt>
           <dd>
-            {TEMPLATE_LABELS[m.documentKind]} {m.documentNo ?? ''}
+            {messageKindLabel(m.documentKind)} {m.documentNo ?? ''}
             {m.periodFrom && ` · ${formatDate(m.periodFrom)} to ${formatDate(m.periodTo)}`}
           </dd>
           <dt>To</dt>

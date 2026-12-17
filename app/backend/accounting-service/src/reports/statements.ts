@@ -23,6 +23,8 @@ export type Balances = Map<string, number[]>;
 
 export interface StatementRow extends Omit<ReportRow, 'cells'> {
   values: number[];
+  /** A parent account with nothing of its own: its amount is left blank (its total follows). */
+  blank?: boolean;
 }
 
 export type StatementFormat = 'standard' | 'schedule3';
@@ -82,6 +84,7 @@ function accountRows(
     let sum = mine;
     for (const kid of kids) sum = add(sum, walk(kid, depth + 1));
     const hasKidRows = rows.length > start + 1;
+    if (hasKidRows && isZero(mine)) rows[start].blank = true;
     if (hasKidRows)
       rows.push({
         key: `sub:${a.id}`,

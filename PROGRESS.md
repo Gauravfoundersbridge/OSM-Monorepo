@@ -72,6 +72,11 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
 
+### 2026-12-17 — Satyam: Accounting B8a report screens
+
+- `platform-web` `src/accounting/reports/`: Reports home, the report viewer (period presets, compare, month columns, Schedule III, drill-down, checks, Explain, saved views, Excel/PDF/CSV) and Scheduled Reports; the Reports menu lists the main statements.
+- Details and a testing guide: `docs/accounting/26-b8a-screens.md`. Branch `satyam-books-b8a-fe`.
+
 ### 2026-12-17 — Satyam: Accounting B8a reports (backend)
 
 - `accounting-service` `src/reports/`: one report shape for the viewer and exports; Profit and Loss, Balance Sheet (Zoho layout and Schedule III), Cash Flow, AR/AP ageing; compare and month columns, drill-down, checks; CSV, Excel and PDF; saved views; scheduled reports through the sending log. Migration `1766390400000-BooksReports`. No new dependency (Excel written in-house, see ADR-B020).

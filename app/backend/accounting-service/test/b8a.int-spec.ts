@@ -362,6 +362,19 @@ suite('Books B8a: statements, ageing, exports, views and schedules (PostgreSQL)'
     // Bank 5,00,000 + 1,00,000 + 5,000 − 60,000 − 30,000 = 5,15,000.
     expect(cell(bs, 'tot:bank')).toBe(515000_00);
     expect(cell(bs, 'total_assets')).toBe(cell(bs, 'total_liabilities_equities'));
+    // A parent with nothing of its own shows no amount (its "Total for" row follows).
+    expect((bs.rows as Json[]).find((r) => r.key === `acct:${account['1100']}`)?.cells).toEqual({});
+    const monthBefore = await report('balance_sheet', {
+      from: '2026-11-30',
+      to: '2026-11-30',
+      compare: 'previous_period',
+    });
+    expect(monthBefore.columns.map((c: Json) => c.label)).toEqual([
+      'Account',
+      'As of 30 Nov 2026',
+      'As of 31 Oct 2026',
+      '% change',
+    ]);
 
     const s3 = await report('balance_sheet', {
       from: '2026-11-30',

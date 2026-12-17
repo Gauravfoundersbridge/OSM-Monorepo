@@ -107,6 +107,9 @@ import { OpeningDetailPage } from './opening/pages/OpeningDetailPage';
 import { OpeningListPage } from './opening/pages/OpeningListPage';
 import { TallyImportPage } from './tally/pages/TallyImportPage';
 import { TallyPage } from './tally/pages/TallyPage';
+import { ReportsHomePage } from './reports/pages/ReportsHomePage';
+import { ReportViewerPage } from './reports/pages/ReportViewerPage';
+import { SchedulesPage } from './reports/pages/SchedulesPage';
 import './accounting.css';
 
 /** Routes under /accounting (Books, Spec 3). */
@@ -322,6 +325,9 @@ export function AccountingSection(): JSX.Element {
                 <Route path="opening-balances/:id" element={<OpeningDetailPage />} />
                 <Route path="tally" element={<TallyPage />} />
                 <Route path="tally/:id" element={<TallyImportPage />} />
+                <Route path="reports" element={<ReportsHomePage />} />
+                <Route path="reports/view/:code" element={<ReportViewerPage />} />
+                <Route path="reports/schedules" element={<SchedulesPage />} />
                 <Route path="reports/trial-balance" element={<TrialBalancePage />} />
                 <Route path="reports/general-ledger" element={<GeneralLedgerPage />} />
                 <Route path="tax/calculator" element={<TaxCalculatorPage />} />
