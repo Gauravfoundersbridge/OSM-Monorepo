@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
 import { formatDate, formatInr, todayIso } from '../../../shared/format';
@@ -8,6 +8,8 @@ import { useEntity } from '../../entityContext';
 import { saveFile } from '../../gst/useGstinPeriod';
 import { listGstRegistrations } from '../../tax/taxApi';
 import { useChart } from '../../useChart';
+import { myAudit } from '../../audit/auditApi';
+import { viewAsAuditor } from '../../audit/viewAs';
 import { ScheduleModal } from '../components/ScheduleModal';
 import {
   CatalogueEntry,
@@ -58,6 +60,27 @@ export function ReportViewerPage(): JSX.Element {
 function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
   const { entity } = useEntity();
   const [search, setSearch] = useSearchParams();
+  // An auditor starts on the year under audit (local development "view as auditor").
+  const auditor = viewAsAuditor();
+  const audit = useAsync(
+    () => (auditor ? myAudit() : Promise.resolve(null)),
+    `audit-me|${auditor ?? ''}`,
+  );
+  const window_ = audit.data?.engagements.find(
+    (e) => e.entityId === entity.id && e.status === 'active',
+  );
+  useEffect(() => {
+    if (!window_ || search.get('from') || entry.options?.dates === 'today') return;
+    const asOfReport = entry.options?.dates === 'as_of';
+    setSearch(
+      {
+        preset: 'custom',
+        from: asOfReport ? window_.yearTo : window_.yearFrom,
+        to: window_.yearTo,
+      },
+      { replace: true },
+    );
+  }, [window_, search, entry.options?.dates, setSearch]);
   const params = paramsFrom(search, entry);
   const query = { entityId: entity.id, ...params };
   const key = `${entity.id}|${entry.code}|${new URLSearchParams(params)}`;

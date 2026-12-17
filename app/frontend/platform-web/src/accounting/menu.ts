@@ -115,6 +115,7 @@ export const MENU: MenuGroup[] = [
       { to: '/accounting/close', label: 'Close Checklist', end: true },
       { to: '/accounting/close/tie-outs', label: 'Control Tie-outs' },
       { to: '/accounting/fx/revaluations', label: 'Currency Adjustments' },
+      { to: '/accounting/audit', label: 'Audit' },
     ],
   },
   {

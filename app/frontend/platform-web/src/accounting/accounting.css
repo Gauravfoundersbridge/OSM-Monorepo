@@ -1674,3 +1674,10 @@ main.accounting.books-solo {
   white-space: normal;
   vertical-align: bottom;
 }
+.accounting .auditor-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
