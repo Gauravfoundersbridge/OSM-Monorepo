@@ -102,6 +102,7 @@ import {
 } from '../recurring/recurring.controller';
 import { JournalTemplate, RecurringProfile, RecurringRun } from '../recurring/recurring.entities';
 import { RecurringScheduler } from '../recurring/recurring.scheduler';
+import { PartitionsScheduler } from '../ledger/partitions.scheduler';
 import { RecurringService } from '../recurring/recurring.service';
 import { ContactsController, ItemsController } from '../contacts/contacts.controller';
 import { Contact, Item } from '../contacts/contacts.entities';
@@ -348,6 +349,7 @@ export const BOOKS_ENTITIES = [
     LedgerQueryService,
     RecurringService,
     RecurringScheduler,
+    PartitionsScheduler,
     TaxRatesService,
     GstService,
     TdsService,
