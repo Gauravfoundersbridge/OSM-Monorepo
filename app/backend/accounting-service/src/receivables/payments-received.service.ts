@@ -1,3 +1,4 @@
+import { FxService } from '../fx/fx.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { EntityManager } from 'typeorm';
@@ -45,6 +46,7 @@ export class PaymentsReceivedService {
     private readonly numbering: NumberingService,
     private readonly sales: SalesBuilder,
     private readonly receivables: ReceivablesService,
+    private readonly fx: FxService,
   ) {}
 
   list(organisationId: string, query: ListPaymentsQuery): Promise<PaymentPage> {
@@ -135,6 +137,50 @@ export class PaymentsReceivedService {
       entity.id,
       dto.customerId,
     );
+    if (customer.currency !== 'INR') {
+      if (!customer.isCustomer)
+        throw new BusinessRuleException(
+          'payment.invalid',
+          `${customer.displayName} is not marked as a customer`,
+        );
+      const deposit = await this.receivables.moneyAccount(
+        manager,
+        organisationId,
+        entity.id,
+        dto.depositAccountId,
+      );
+      if (typeof deposit === 'string')
+        throw new BusinessRuleException('payment.invalid', `Deposit to: ${deposit}`);
+      if (dto.tdsPaise)
+        throw new BusinessRuleException(
+          'payment.invalid',
+          'TDS is not recorded on foreign payments',
+        );
+      return this.fx.receipt(
+        manager,
+        organisationId,
+        customer,
+        {
+          entityId: entity.id,
+          partyId: customer.id,
+          date: dto.paymentDate,
+          mode: dto.mode,
+          accountId: dto.depositAccountId,
+          amountPaise: dto.amountPaise,
+          fcAmountPaise: dto.fcAmountPaise ?? 0,
+          bankChargesPaise: dto.bankChargesPaise,
+          referenceNo: dto.referenceNo,
+          chequeNo: dto.chequeNo,
+          chequeDate: dto.chequeDate,
+          notes: dto.notes,
+          allocations: (dto.allocations ?? []).map((a) => ({
+            id: a.invoiceId,
+            fcPaise: a.amountPaise,
+          })),
+        },
+        actor,
+      );
+    }
     const problems: string[] = [];
     if (!customer.isCustomer) problems.push(`${customer.displayName} is not marked as a customer`);
     const charges = dto.bankChargesPaise ?? 0;

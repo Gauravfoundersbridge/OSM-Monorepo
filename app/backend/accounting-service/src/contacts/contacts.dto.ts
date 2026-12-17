@@ -68,6 +68,8 @@ class ContactFieldsDto {
   @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermsDays?: number | null;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_PAISE) creditLimitPaise?: number | null;
   @IsOptional() @IsBoolean() creditHold?: boolean;
+  /** Currency of the party's invoices or bills (B7); INR unless they trade abroad. */
+  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
   @IsOptional() @IsUUID() receivableAccountId?: string | null;
   @IsOptional() @IsUUID() payableAccountId?: string | null;
   @IsOptional()

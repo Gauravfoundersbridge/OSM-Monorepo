@@ -1,6 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { BusinessRuleException } from '../common/books-errors';
+import { BusinessRuleException, BusinessRulesException } from '../common/books-errors';
 import { sumPaise } from '../common/money';
 import { OrgContext } from '../common/org-context.service';
 import { AccountsService } from '../ledger/accounts.service';
@@ -10,8 +16,8 @@ import { dayBefore } from '../ledger/fiscal-calendar';
 import { JournalsService, mapLedgerError } from '../ledger/journals.service';
 import { PeriodsService } from '../ledger/periods.service';
 import {
-  CreatePostingRuleDto,
   EventEnvelopeDto,
+  InstallRuleInput,
   ListExceptionsQuery,
   ListRulesQuery,
   SimulateDto,
@@ -35,9 +41,33 @@ import {
   templateProblems,
 } from './template';
 
+/**
+ * Code that runs with the posting engine (B7): built-in handlers for events whose Books
+ * document owns its journal (a warehouse GRN is a Goods Received note), and writers that
+ * record the document a posted event stands for (an OMS order becomes a Books invoice).
+ * Both run inside the event's savepoint, so a failure leaves neither journal nor document.
+ */
+export interface EventDocumentsPort {
+  handles(eventType: string): boolean;
+  handle(
+    manager: EntityManager,
+    organisationId: string,
+    event: EventEnvelope,
+    actor: string,
+  ): Promise<Journal>;
+  afterPost(
+    manager: EntityManager,
+    organisationId: string,
+    event: EventEnvelope,
+    journal: Journal,
+    actor: string,
+  ): Promise<void>;
+}
+export const EVENT_DOCUMENTS = Symbol('EVENT_DOCUMENTS');
+
 export interface IngestResult {
   eventId: string;
-  outcome: 'posted' | 'exception' | 'duplicate' | 'ignored';
+  outcome: 'posted' | 'exception' | 'duplicate' | 'ignored' | 'skipped';
   journalId: string | null;
   exceptionId: string | null;
   reason?: ExceptionReason;
@@ -77,6 +107,32 @@ class PostingProblem extends Error {
   }
 }
 
+/** Defaults for `settings.*` in rule conditions; a company changes them in Posting settings. */
+export const DEFAULT_POSTING_SETTINGS = {
+  /** Website prepaid and COD revenue: at dispatch (invoice) or at delivery. */
+  revenue_recognition: 'dispatch',
+  /** Recon recoveries: as recovery income, or as a reduction of the original expense. */
+  recovery_posting: 'income',
+} as const;
+
+/**
+ * A document writer's refusal (unknown GST registration, missing invoice for a return)
+ * becomes an invalid_payload exception with the writer's message; a period or journal
+ * refusal keeps its usual mapping in `toProblem`.
+ */
+function documentProblem(error: unknown, rule?: PostingRule): unknown {
+  const mapped = mapLedgerError(error);
+  if (mapped instanceof BusinessRuleException && /^(period|journal)\./.test(mapped.code))
+    return mapped;
+  if (
+    mapped instanceof BusinessRuleException ||
+    mapped instanceof BusinessRulesException ||
+    mapped instanceof NotFoundException
+  )
+    return new PostingProblem(ExceptionReason.InvalidPayload, mapped.message, rule);
+  return error;
+}
+
 /** Suffix of events that undo an earlier one (Spec 3 §9: a reversed event reverses its journal). */
 const REVERSAL_SUFFIX = '.reversed';
 
@@ -87,7 +143,21 @@ export class PostingService {
     private readonly accounts: AccountsService,
     private readonly periods: PeriodsService,
     private readonly journals: JournalsService,
+    @Optional() @Inject(EVENT_DOCUMENTS) private readonly documents?: EventDocumentsPort,
   ) {}
+
+  /** Company posting settings, visible to rule conditions as `settings.*` (B7). */
+  async settingsOf(
+    manager: EntityManager,
+    organisationId: string,
+    entityId: string,
+  ): Promise<Record<string, unknown>> {
+    const [row] = await manager.query(
+      `SELECT posting_settings FROM books.legal_entities WHERE id = $1 AND organisation_id = $2`,
+      [entityId, organisationId],
+    );
+    return { ...DEFAULT_POSTING_SETTINGS, ...(row?.posting_settings ?? {}) };
+  }
 
   // ---------------- rules ----------------
 
@@ -115,11 +185,7 @@ export class PostingService {
    * the open-ended previous version is closed the day before the new one starts, so the
    * history keeps computing with the rule of its day.
    */
-  createRule(
-    organisationId: string,
-    dto: CreatePostingRuleDto,
-    actor: string,
-  ): Promise<PostingRule> {
+  createRule(organisationId: string, dto: InstallRuleInput, actor: string): Promise<PostingRule> {
     const problems = templateProblems(dto.template, dto.conditions);
     if (problems.length)
       throw new BusinessRuleException('posting_rule.invalid', problems.join('; '));
@@ -163,6 +229,7 @@ export class PostingService {
           effectiveFrom: dto.effectiveFrom,
           effectiveTo: null,
           isActive: true,
+          defaultKey: dto.defaultKey ?? latest?.defaultKey ?? null,
           createdBy: actor,
         }),
       );
@@ -219,8 +286,9 @@ export class PostingService {
         events = rows.map((r) => r.payload as unknown as EventEnvelope);
       }
       const results: SimulationResult[] = [];
+      const settings = await this.settingsOf(manager, organisationId, dto.entityId);
       for (const event of events) {
-        if (!matches(conditions, event)) {
+        if (!matches(conditions, { ...event, settings })) {
           results.push({
             eventId: event.id,
             ok: false,
@@ -228,6 +296,16 @@ export class PostingService {
               reason: ExceptionReason.NoRule,
               detail: 'Conditions do not match this event',
             },
+          });
+          continue;
+        }
+        if (template.noJournal) {
+          results.push({
+            eventId: event.id,
+            ok: true,
+            narration: 'Posts nothing',
+            lines: [],
+            totals: { debit: 0, credit: 0 },
           });
           continue;
         }
@@ -419,25 +497,35 @@ export class PostingService {
         await inner.query('SET CONSTRAINTS ALL DEFERRED');
         return posted;
       });
+      if (!journal) {
+        await manager.update(
+          InboxEvent,
+          { organisationId, eventId: event.id },
+          { status: InboxStatus.Skipped, processedAt: new Date() },
+        );
+        await this.resolveOpen(
+          manager,
+          organisationId,
+          event.id,
+          null,
+          actor,
+          'Rule posts nothing',
+        );
+        return { eventId: event.id, outcome: 'skipped', journalId: null, exceptionId: null };
+      }
       await manager.update(
         InboxEvent,
         { organisationId, eventId: event.id },
         { status: InboxStatus.Posted, journalId: journal.id, processedAt: new Date() },
       );
-      const open = await manager.findOne(PostingException, {
-        where: { organisationId, eventId: event.id },
-      });
-      if (open) {
-        Object.assign(open, {
-          status: ExceptionStatus.Resolved,
-          journalId: journal.id,
-          resolvedBy: actor,
-          resolvedAt: new Date(),
-          resolution: postingDate ? `Posted on ${postingDate}` : 'Posted on replay',
-          attempts: open.attempts + 1,
-        });
-        await manager.save(open);
-      }
+      await this.resolveOpen(
+        manager,
+        organisationId,
+        event.id,
+        journal.id,
+        actor,
+        postingDate ? `Posted on ${postingDate}` : 'Posted on replay',
+      );
       return { eventId: event.id, outcome: 'posted', journalId: journal.id, exceptionId: null };
     } catch (raw) {
       const problem = this.toProblem(raw);
@@ -453,14 +541,43 @@ export class PostingService {
     }
   }
 
+  private async resolveOpen(
+    manager: EntityManager,
+    organisationId: string,
+    eventId: string,
+    journalId: string | null,
+    actor: string,
+    resolution: string,
+  ): Promise<void> {
+    const open = await manager.findOne(PostingException, { where: { organisationId, eventId } });
+    if (!open) return;
+    Object.assign(open, {
+      status: ExceptionStatus.Resolved,
+      journalId,
+      resolvedBy: actor,
+      resolvedAt: new Date(),
+      resolution,
+      attempts: open.attempts + 1,
+    });
+    await manager.save(open);
+  }
+
   private async post(
     manager: EntityManager,
     organisationId: string,
     event: EventEnvelope,
     actor: string,
     postingDate?: string,
-  ): Promise<Journal> {
+  ): Promise<Journal | null> {
     const rule = await this.findRule(manager, organisationId, event);
+    if (!rule && this.documents?.handles(event.type)) {
+      try {
+        return await this.documents.handle(manager, organisationId, event, actor);
+      } catch (error) {
+        throw documentProblem(error);
+      }
+    }
+    if (rule?.template.noJournal) return null;
     if (!rule) {
       if (event.type.endsWith(REVERSAL_SUFFIX))
         return this.reverseEvent(manager, organisationId, event, actor, postingDate);
@@ -513,7 +630,7 @@ export class PostingService {
         rule,
       );
     await this.assertPeriod(manager, organisationId, event.entity_id, evaluation.journalDate, rule);
-    return this.journals.postNew(
+    const journal = await this.journals.postNew(
       manager,
       organisationId,
       {
@@ -532,6 +649,16 @@ export class PostingService {
       actor,
       { automatic: true },
     );
+    // Documents come with the §9 defaults (and the accountant's later versions of them);
+    // a rule made by hand posts its journal only.
+    if (this.documents && rule.defaultKey) {
+      try {
+        await this.documents.afterPost(manager, organisationId, event, journal, actor);
+      } catch (error) {
+        throw documentProblem(error, rule);
+      }
+    }
+    return journal;
   }
 
   /** `*.reversed` with `data.reverses_event_id`: reverse the journal that event produced. */
@@ -627,7 +754,12 @@ export class PostingService {
       .orderBy('r.priority', 'ASC')
       .addOrderBy('r.version', 'DESC')
       .getMany();
-    return candidates.find((rule) => matches(rule.conditions, event)) ?? null;
+    if (!candidates.length) return null;
+    const scope = {
+      ...event,
+      settings: await this.settingsOf(manager, organisationId, event.entity_id),
+    };
+    return candidates.find((rule) => matches(rule.conditions, scope)) ?? null;
   }
 
   private toProblem(error: unknown): PostingProblem | null {
@@ -700,7 +832,12 @@ export class PostingService {
     });
     return {
       eventId,
-      outcome: inbox.status === InboxStatus.Ignored ? 'ignored' : 'duplicate',
+      outcome:
+        inbox.status === InboxStatus.Ignored
+          ? 'ignored'
+          : inbox.status === InboxStatus.Skipped
+            ? 'skipped'
+            : 'duplicate',
       journalId: inbox.journalId,
       exceptionId: exception?.id ?? null,
       reason: exception?.status === ExceptionStatus.Open ? exception.reason : undefined,

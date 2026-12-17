@@ -1,3 +1,5 @@
+import { FxService } from '../fx/fx.service';
+import { toForeign } from '../fx/fx-rules';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException, BusinessRulesException, PG, pgCode } from '../common/books-errors';
@@ -103,6 +105,7 @@ export class BillsService {
     private readonly purchases: PurchaseBuilder,
     private readonly payables: PayablesService,
     private readonly tds: TdsService,
+    private readonly fx: FxService,
   ) {}
 
   // ---------- reads ----------
@@ -227,7 +230,28 @@ export class BillsService {
       externalRefs: dto.externalRefs ?? {},
       createdBy: actor,
     });
-    const { lines, gst } = await this.build(manager, bill, dto, true);
+    const vendor = await manager.findOne(Contact, { where: { id: dto.vendorId, organisationId } });
+    if (vendor && vendor.currency !== 'INR' && origin.source !== 'manual')
+      throw new BusinessRuleException(
+        'fx.not_supported',
+        `${vendor.displayName} deals in ${vendor.currency}; make the bill directly in ${vendor.currency}`,
+      );
+    const prepared = await this.fx.prepare(
+      manager,
+      organisationId,
+      vendor,
+      dto.billDate!,
+      dto.exchangeRate,
+      dto.lines!,
+      dto.overallDiscountPaise,
+    );
+    const { lines, gst } = await this.build(
+      manager,
+      bill,
+      { ...dto, lines: prepared.lines, overallDiscountPaise: prepared.overallDiscountPaise },
+      true,
+    );
+    this.fx.stamp(bill, lines, prepared);
     const saved = await this.saveDraft(manager, bill, lines);
     if (dto.post) return this.view(manager, await this.postIn(manager, saved, dto, actor), []);
     return this.view(manager, saved, gst.issues);
@@ -240,8 +264,36 @@ export class BillsService {
       if (bill.version !== dto.version)
         throw new ConflictException(`Bill ${bill.billNo} was changed by someone else; reload it`);
       const current = await this.lines(manager, bill);
-      const merged: BillFieldsDto = { ...dto, lines: dto.lines ?? current.map(lineToDto) };
+      const vendor = await manager.findOne(Contact, {
+        where: { id: dto.vendorId ?? bill.vendorId, organisationId },
+      });
+      const foreign = !!vendor && vendor.currency !== 'INR';
+      const wasForeign = bill.currency !== 'INR';
+      const inputs =
+        dto.lines ??
+        (foreign && wasForeign
+          ? this.fx.asForeign(current.map(lineToDto), current, bill.exchangeRate)
+          : current.map(lineToDto));
+      const keepRate = foreign && wasForeign && bill.currency === vendor!.currency && !dto.billDate;
+      const prepared = await this.fx.prepare(
+        manager,
+        organisationId,
+        vendor,
+        dto.billDate ?? bill.billDate,
+        dto.exchangeRate ?? (keepRate ? bill.exchangeRate : undefined),
+        inputs,
+        dto.overallDiscountPaise ??
+          (foreign && wasForeign
+            ? toForeign(bill.overallDiscountPaise, bill.exchangeRate)
+            : undefined),
+      );
+      const merged: BillFieldsDto = {
+        ...dto,
+        lines: prepared.lines,
+        overallDiscountPaise: prepared.overallDiscountPaise ?? dto.overallDiscountPaise,
+      };
       const { lines, gst } = await this.build(manager, bill, merged, false);
+      this.fx.stamp(bill, lines, prepared);
       return this.view(manager, await this.saveDraft(manager, bill, lines), gst.issues);
     });
   }
@@ -706,6 +758,10 @@ export class BillsService {
     if (deduction) {
       deduction.journalId = journal.id;
       await manager.save(deduction);
+    }
+    if (bill.currency !== 'INR') {
+      bill.fcTotalPaise = toForeign(bill.totalPaise, bill.exchangeRate);
+      bill.fcBalancePaise = toForeign(bill.payablePaise, bill.exchangeRate);
     }
     Object.assign(bill, {
       status: 'posted',

@@ -6,32 +6,39 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Where we are (updated 2026-12-16)
 
-| Phase | Scope                                                                             | Status                                                                 |
-| ----- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                                           |
-| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)                                 |
-| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)                                             |
-| B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)                                             |
-| B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built                                      |
-| B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)             | Done, merged (PRs #25, #26)                                            |
-| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                     | Done, in `satyam-feat` (c5e26e9)                                       |
-| B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)       | Backend and screens built (`satyam-books-b6-be`, `satyam-books-b6-fe`) |
-| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                                                      |
-| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                                                      |
+| Phase | Scope                                                                                                                   | Status                                                                 |
+| ----- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities                                                 | Done, merged                                                           |
+| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL                                               | Done, merged (BE PR #7, screens PR #8)                                 |
+| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`)                                       | Done, merged (PRs #9, #10)                                             |
+| B3    | Sales documents (five parts, ADR-B011)                                                                                  | Done, merged (PRs #11–#20)                                             |
+| B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)                                               | BE merged (PR #21), screens built                                      |
+| B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)                                                   | Done, merged (PRs #25, #26)                                            |
+| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                                                           | Done, in `satyam-feat` (c5e26e9)                                       |
+| B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)                                             | Backend and screens built (`satyam-books-b6-be`, `satyam-books-b6-fe`) |
+| B7    | Automatic postings, close, foreign currency, opening balances, Tally, one phase (`23-b7-automation-close.md`, ADR-B019) | Backend built (`satyam-books-b7-be`)                                   |
+| B8    | Reports, auditor pack, acceptance tests, performance                                                                    | —                                                                      |
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`c5e26e9`) has B0–B5 and the UI revamp (`20-books-design.md`, ADR-B017).
+- `satyam-feat` (`4af5694`) has B0–B6 and the UI revamp (`20-books-design.md`, ADR-B017).
 - **B6 backend** on **`satyam-books-b6-be`** (`21-b6-gst-compliance.md`, ADR-B018). Lead decisions: one phase; files now, GSP later.
   - GSTR-1 with JSON and the lock after filing; GSTR-3B with the set-off journal; 2B matching; ITC register; reverse-charge self-invoices; e-invoices and e-way bills (JSON, record by hand, TEST stand-in); filing calendar; TDS challans, 26Q data, 26AS; TCS register.
   - 253 unit and 115 integration tests (9 new for acceptance scenarios 3, 4, 9, 10, 11).
 - **B6 screens** on **`satyam-books-b6-fe`** (`22-b6-screens.md`, with a step-by-step testing guide): GST Filing menu (calendar, GSTR-1, GSTR-3B, 2B matching, ITC, reverse charge, e-invoices, e-way bills) and TDS Challans, 26Q, 26AS, TCS under GST & TDS. Two backend changes on `satyam-books-b6-be`: the calendar starts at the Books start date; the GSTR-3B late-fee estimate is capped.
+- **B7 backend** on **`satyam-books-b7-be`** (`23-b7-automation-close.md`, ADR-B019). Lead decisions: one phase; full foreign currency; TallyPrime XML both ways.
+  - Spec 3 §9 default rules (installable, with sample events and a "send a test event" for test companies); OMS orders become invoices and reversals credit notes; warehouse GRN events become Goods Received notes.
+  - Control tie-outs; the month-end close checklist with soft close, lock and reopen.
+  - Foreign currency: rates, USD (etc.) invoices and bills, foreign payments with realised gain or loss, month-end revaluation.
+  - Opening balances (CSV template, bill-wise, corrections); Tally masters import with mapping, ledgers and vouchers export.
+  - 328 unit and 128 integration tests (13 new for acceptance scenarios 1, 2, 7, 12, 13, 16).
+- B7 screens next on `satyam-books-b7-fe`.
 - Both team shells leave out the Books route (`20-books-design.md`).
-- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`).
+- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`), B7 34–38 (`23-b7-automation-close.md`).
 
 ## Next steps (in order)
 
-1. PR `satyam-books-b6-fe` into `satyam-feat` (the backend is merged, PR #27). Try B6 by hand with `22-b6-screens.md` (TEST mode).
+1. B7 screens on `satyam-books-b7-fe`; then PRs into `satyam-feat`, backend first. Try B6 by hand with `22-b6-screens.md` (TEST mode).
 2. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
 3. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
 4. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
@@ -54,6 +61,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-17
+
+- B7 backend on `satyam-books-b7-be` (`23-b7-automation-close.md`, ADR-B019): defaults of §9 with document writers, tie-outs, close checklist, foreign currency, opening balances, Tally.
+- Fixed on the way: undoing a revaluation cancels both days; the B6 migration test undoes until its own tables go; `ck_invoices_source` and `ck_bills_source` allow `opening`.
+- Verified: 328 unit tests, 128 integration tests in 11 suites, repo lint, typecheck and build.
 
 ### 2026-12-16 (3)
 

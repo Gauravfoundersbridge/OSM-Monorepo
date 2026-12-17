@@ -20,7 +20,8 @@ export type InvoiceStatus = 'draft' | 'posted' | 'void';
 /** What users see: from status, balance and due date. */
 export type InvoiceDisplayStatus =
   'draft' | 'unpaid' | 'overdue' | 'partially_paid' | 'paid' | 'void';
-export type InvoiceSource = 'manual' | 'recurring' | 'oms' | 'sales_order' | 'estimate' | 'challan';
+export type InvoiceSource =
+  'manual' | 'recurring' | 'oms' | 'sales_order' | 'estimate' | 'challan' | 'opening';
 
 const money = (name: string) =>
   Column({ name, type: 'bigint', transformer: paiseTransformer }) as PropertyDecorator;
@@ -57,6 +58,19 @@ export class Invoice {
   @Column({ name: 'shipping_address', type: 'jsonb', nullable: true })
   shippingAddress!: Address | null;
   @Column({ type: 'char', length: 3 }) currency!: string;
+  /** INR per unit of the currency on the document date (1 for INR), B7. */
+  @Column({ name: 'exchange_rate', type: 'numeric', precision: 18, scale: 8, default: 1 })
+  exchangeRate!: string;
+  /** In the document's currency (cents); null for INR documents. */
+  @Column({ name: 'fc_total_paise', type: 'bigint', nullable: true, transformer: paiseTransformer })
+  fcTotalPaise!: number | null;
+  @Column({
+    name: 'fc_balance_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcBalancePaise!: number | null;
   /** Sum of quantity × price, before any discount. */
   @money('subtotal_paise') subtotalPaise!: number;
   /** Line discounts. */
@@ -89,6 +103,17 @@ export class Invoice {
   @Column({ name: 'reminders_stop_reason', type: 'text', nullable: true })
   remindersStopReason!: string | null;
   @Column({ name: 'cloned_from_id', type: 'uuid', nullable: true }) clonedFromId!: string | null;
+  /**
+   * OMS orders (B7): collected by the gateway, the COD courier or the marketplace, so the
+   * money is tracked in that control account, not on the invoice (balance 0).
+   */
+  @Column({ name: 'collected_via', type: 'varchar', length: 16, nullable: true })
+  collectedVia!: 'prepaid' | 'cod' | 'marketplace' | null;
+  /** Sender's id: the OMS invoice id, or the original document id of an opening balance. */
+  @Column({ name: 'external_id', type: 'varchar', length: 128, nullable: true })
+  externalId!: string | null;
+  @Column({ name: 'order_ref', type: 'varchar', length: 64, nullable: true })
+  orderRef!: string | null;
   @Column({ name: 'journal_id', type: 'uuid', nullable: true }) journalId!: string | null;
   @Column({ name: 'posted_at', type: 'timestamptz', nullable: true }) postedAt!: Date | null;
   @Column({ name: 'posted_by', type: 'varchar', length: 128, nullable: true })
@@ -129,6 +154,21 @@ export class InvoiceLine {
   @money('cess_paise') cessPaise!: number;
   /** Taxable value plus tax charged on the line. */
   @money('amount_paise') amountPaise!: number;
+  /** Price and amount in the document's currency (cents); null for INR documents. */
+  @Column({
+    name: 'fc_unit_price_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcUnitPricePaise!: number | null;
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
   /** Income account credited for the taxable value. */
   @Column({ name: 'account_id', type: 'uuid' }) accountId!: string;
   /** The sales order or challan line it invoices (B3d). */

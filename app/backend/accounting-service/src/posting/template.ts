@@ -29,6 +29,11 @@ export interface TemplateLine {
 }
 
 export interface PostingTemplate {
+  /**
+   * The event is recorded and nothing is posted (Spec 3 §9: memo recoveries, rejected
+   * quantities, a delivery when revenue is recognised at dispatch). No lines needed.
+   */
+  noJournal?: boolean;
   narration?: string;
   /** Path to the business date; defaults to `occurred_at` in India time. */
   date?: string;
@@ -190,7 +195,7 @@ export function evaluate(
 ): Evaluation {
   const scope = event as unknown as Record<string, unknown>;
   const lines: EvaluatedLine[] = [];
-  for (const line of template.lines) {
+  for (const line of template.lines ?? []) {
     const items: unknown[] = line.foreach ? arrayAt(scope, line.foreach) : [undefined];
     for (const item of items) {
       const local = item === undefined ? scope : { ...scope, item };
@@ -251,6 +256,16 @@ function arrayAt(scope: unknown, path: string): unknown[] {
 export function templateProblems(template: unknown, conditions: unknown): string[] {
   const problems: string[] = [];
   const t = template as PostingTemplate;
+  if (t && typeof t === 'object' && t.noJournal === true) {
+    if (Array.isArray(t.lines) && t.lines.length)
+      problems.push('A rule that posts nothing has no lines');
+    if (
+      conditions !== undefined &&
+      (conditions === null || typeof conditions !== 'object' || Array.isArray(conditions))
+    )
+      problems.push('conditions must be an object of path: value');
+    return problems;
+  }
   if (!t || typeof t !== 'object' || !Array.isArray(t.lines) || t.lines.length < 2)
     return ['template.lines must be a list of at least two lines'];
   t.lines.forEach((line, i) => {

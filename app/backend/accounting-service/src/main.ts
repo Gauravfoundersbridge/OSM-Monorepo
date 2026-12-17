@@ -11,14 +11,15 @@ import { HttpExceptionFilter } from './exceptions/http-exception.filter';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   // CSV imports (B3e) send up to 1 MB of text.
-  app.useBodyParser('json', { limit: '2mb' });
+  // Tally masters XML and opening CSVs (B7) can run to several MB; still bounded.
+  app.useBodyParser('json', { limit: '25mb' });
   const config = app.get(ConfigService).getOrThrow<AppConfig>('app');
   if (config.sentryDsn) Sentry.init({ dsn: config.sentryDsn });
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new HttpExceptionFilter(config.serviceName));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   // The web app reads PDF and CSV file names from Content-Disposition (B3e).
-  app.enableCors({ exposedHeaders: ['Content-Disposition'] });
+  app.enableCors({ exposedHeaders: ['Content-Disposition', 'X-Record-Count'] });
   if (config.apiDocumentation) {
     const options = new DocumentBuilder()
       .setTitle(`${config.serviceName} API`)

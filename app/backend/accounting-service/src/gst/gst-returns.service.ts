@@ -441,6 +441,7 @@ export class GstReturnsService {
           { organisationId, reg: reg.id },
         )
         .andWhere('b.billDate BETWEEN :from AND :to', range)
+        .andWhere("b.source <> 'opening'")
         .getMany();
       const billLines = bills.length
         ? await manager.find(BillLine, {

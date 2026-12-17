@@ -164,6 +164,23 @@ import {
   TdsReturnsController,
 } from '../gst/gst-compliance.controller';
 import { GST_COMPLIANCE_ENTITIES } from '../gst/gst-compliance.entities';
+import { CloseController } from '../close/close.controller';
+import { CLOSE_ENTITIES } from '../close/close.entities';
+import { CloseService } from '../close/close.service';
+import { TieOutsService } from '../close/tie-outs.service';
+import { OpeningController } from '../opening/opening.controller';
+import { OPENING_ENTITIES } from '../opening/opening.entities';
+import { OpeningService } from '../opening/opening.service';
+import { TallyController } from '../tally/tally.controller';
+import { TALLY_ENTITIES } from '../tally/tally.entities';
+import { TallyService } from '../tally/tally.service';
+import { FxController } from '../fx/fx.controller';
+import { FX_ENTITIES } from '../fx/fx.entities';
+import { FxService } from '../fx/fx.service';
+import { AutomationController } from '../automation/automation.controller';
+import { AutomationService } from '../automation/automation.service';
+import { EventDocumentsService } from '../automation/event-documents.service';
+import { EVENT_DOCUMENTS } from '../posting/posting.service';
 import { GstReturnsService } from '../gst/gst-returns.service';
 import { GstSupport } from '../gst/gst-support.service';
 import { Gstr2bService } from '../gst/gstr2b.service';
@@ -232,6 +249,10 @@ export const BOOKS_ENTITIES = [
   LoanInstallment,
   BankActionLog,
   ...GST_COMPLIANCE_ENTITIES,
+  ...FX_ENTITIES,
+  ...CLOSE_ENTITIES,
+  ...OPENING_ENTITIES,
+  ...TALLY_ENTITIES,
 ];
 
 /**
@@ -241,7 +262,8 @@ export const BOOKS_ENTITIES = [
  * purchases: orders, goods received, bills, vendor credits, payments made, expenses, payment runs (B4),
  * banking: accounts, statement imports, matching, rules, reconciliation, transfers, loans (B5),
  * GST and compliance outputs: GSTR-1, GSTR-3B, 2B, ITC, RCM, e-invoice, e-way bill, TDS challans,
- * 26Q, 26AS, TCS (B6). Areas stay in their own folders
+ * 26Q, 26AS, TCS (B6); automatic postings from OMS, WMS and Recon, control tie-outs, period
+ * close, foreign currency, opening balances and Tally (B7). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -291,6 +313,11 @@ export const BOOKS_ENTITIES = [
     GstReturnsController,
     EInvoiceController,
     TdsReturnsController,
+    AutomationController,
+    FxController,
+    CloseController,
+    OpeningController,
+    TallyController,
   ],
   providers: [
     OrgContext,
@@ -344,6 +371,14 @@ export const BOOKS_ENTITIES = [
     Gstr2bService,
     EInvoiceService,
     TdsReturnsService,
+    AutomationService,
+    FxService,
+    CloseService,
+    TieOutsService,
+    OpeningService,
+    TallyService,
+    EventDocumentsService,
+    { provide: EVENT_DOCUMENTS, useExisting: EventDocumentsService },
   ],
   exports: [
     JournalsService,

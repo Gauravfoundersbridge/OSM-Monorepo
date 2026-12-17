@@ -54,6 +54,11 @@ export class CreatePaymentDto {
   @IsOptional() @IsInt() @Min(0) @Max(MAX_PAISE) tdsPaise?: number;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string;
   /**
+   * Foreign parties (B7): the amount in their currency. `amountPaise` is then the rupees
+   * the bank shows, and allocation amounts are in the party's currency (all of it allocated).
+   */
+  @IsOptional() @IsInt() @Min(1) @Max(MAX_PAISE) fcAmountPaise?: number;
+  /**
    * Which invoices this pays. Leave out to apply automatically, oldest due first; send an empty
    * list to keep it all as an advance.
    */

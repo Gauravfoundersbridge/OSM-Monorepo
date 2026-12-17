@@ -43,6 +43,20 @@ export class PaymentReceived {
   @Column({ name: 'cheque_no', type: 'varchar', length: 16, nullable: true })
   chequeNo!: string | null;
   @Column({ name: 'cheque_date', type: 'date', nullable: true }) chequeDate!: string | null;
+  /** Foreign payments (B7): currency, rate on the payment date, amount in that currency. */
+  @Column({ type: 'char', length: 3, default: 'INR' }) currency!: string;
+  @Column({ name: 'exchange_rate', type: 'numeric', precision: 18, scale: 8, default: 1 })
+  exchangeRate!: string;
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
+  /** Realised exchange gain (positive) or loss (negative) in paise. */
+  @Column({ name: 'fx_gain_paise', type: 'bigint', default: 0, transformer: paiseTransformer })
+  fxGainPaise!: number;
   /** Bank or cash account the money went into. */
   @Column({ name: 'deposit_account_id', type: 'uuid' }) depositAccountId!: string;
   /** What the customer sent, before bank charges. */
@@ -109,6 +123,19 @@ export class CreditNote {
   @Column({ name: 'original_invoice_date', type: 'date', nullable: true })
   originalInvoiceDate!: string | null;
   @Column({ type: 'char', length: 3 }) currency!: string;
+  /** INR per unit of the currency on the document date (1 for INR), B7. */
+  @Column({ name: 'exchange_rate', type: 'numeric', precision: 18, scale: 8, default: 1 })
+  exchangeRate!: string;
+  /** In the document's currency (cents); null for INR documents. */
+  @Column({ name: 'fc_total_paise', type: 'bigint', nullable: true, transformer: paiseTransformer })
+  fcTotalPaise!: number | null;
+  @Column({
+    name: 'fc_balance_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcBalancePaise!: number | null;
   @money('subtotal_paise') subtotalPaise!: number;
   @money('discount_paise') discountPaise!: number;
   @money('overall_discount_paise') overallDiscountPaise!: number;
@@ -125,6 +152,9 @@ export class CreditNote {
   @money('balance_paise') balancePaise!: number;
   @Column({ name: 'einvoice_required', type: 'boolean' }) einvoiceRequired!: boolean;
   @Column({ type: 'text', nullable: true }) notes!: string | null;
+  /** Sender's id of the reversal (OMS cancellation, RTO or return), B7. */
+  @Column({ name: 'external_id', type: 'varchar', length: 128, nullable: true })
+  externalId!: string | null;
   @Column({ name: 'journal_id', type: 'uuid', nullable: true }) journalId!: string | null;
   @Column({ name: 'posted_at', type: 'timestamptz', nullable: true }) postedAt!: Date | null;
   @Column({ name: 'posted_by', type: 'varchar', length: 128, nullable: true })
@@ -164,6 +194,21 @@ export class CreditNoteLine {
   @money('cess_paise') cessPaise!: number;
   @money('amount_paise') amountPaise!: number;
   /** Debited for the taxable value (Sales returns by default). */
+  /** Price and amount in the document's currency (cents); null for INR documents. */
+  @Column({
+    name: 'fc_unit_price_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcUnitPricePaise!: number | null;
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
   @Column({ name: 'account_id', type: 'uuid' }) accountId!: string;
 }
 
@@ -186,6 +231,14 @@ export class ReceivableApplication {
   @Column({ name: 'target_kind', type: 'varchar', length: 8 }) targetKind!: 'invoice' | 'refund';
   @Column({ name: 'invoice_id', type: 'uuid', nullable: true }) invoiceId!: string | null;
   @money('amount_paise') amountPaise!: number;
+  /** Foreign amount settled (B7); null for INR. */
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
   @Column({ name: 'applied_date', type: 'date' }) appliedDate!: string;
   @Column({ name: 'refund_account_id', type: 'uuid', nullable: true })
   refundAccountId!: string | null;

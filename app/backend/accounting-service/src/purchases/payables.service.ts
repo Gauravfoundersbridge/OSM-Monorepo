@@ -372,6 +372,7 @@ export class PayablesService {
       const bill = await this.lockBill(manager, doc.organisationId, a.billId!);
       bill.balancePaise += a.amountPaise;
       bill.appliedPaise -= a.amountPaise;
+      if (a.fcAmountPaise) bill.fcBalancePaise = (bill.fcBalancePaise ?? 0) + a.fcAmountPaise;
       await manager.save(bill);
       Object.assign(a, { status: 'undone', undoneAt: new Date(), undoneBy: actor });
       await manager.save(a);

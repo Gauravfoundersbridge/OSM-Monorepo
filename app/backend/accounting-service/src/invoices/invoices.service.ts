@@ -13,6 +13,8 @@ import { GstComputation } from '../tax/gst.service';
 import { SalesBuilder } from '../sales/sales-builder';
 import { WriteOffDto } from '../receivables/receivables.dto';
 import { GstSupport } from '../gst/gst-support.service';
+import { FxService } from '../fx/fx.service';
+import { toForeign } from '../fx/fx-rules';
 import { ApplicationView, ReceivablesService } from '../receivables/receivables.service';
 import { todayInIndia } from '../tax/tax-rates.service';
 import { displayStatus, dueDateFrom, invoiceJournalLines } from './invoice-rules';
@@ -75,6 +77,7 @@ export class InvoicesService {
     private readonly sales: SalesBuilder,
     private readonly receivables: ReceivablesService,
     private readonly gst: GstSupport,
+    private readonly fx: FxService,
   ) {}
 
   // ---------- reads ----------
@@ -186,7 +189,30 @@ export class InvoicesService {
       recurringProfileId: origin.recurringProfileId ?? null,
       createdBy: actor,
     });
-    const { lines, gst } = await this.build(manager, invoice, dto, true);
+    const customer = await manager.findOne(Contact, {
+      where: { id: dto.customerId, organisationId },
+    });
+    if (customer && customer.currency !== 'INR' && origin.source !== 'manual')
+      throw new BusinessRuleException(
+        'fx.not_supported',
+        `${customer.displayName} deals in ${customer.currency}; make the invoice directly in ${customer.currency}`,
+      );
+    const prepared = await this.fx.prepare(
+      manager,
+      organisationId,
+      customer,
+      dto.invoiceDate!,
+      dto.exchangeRate,
+      dto.lines!,
+      dto.overallDiscountPaise,
+    );
+    const { lines, gst } = await this.build(
+      manager,
+      invoice,
+      { ...dto, lines: prepared.lines, overallDiscountPaise: prepared.overallDiscountPaise },
+      true,
+    );
+    this.fx.stamp(invoice, lines, prepared);
     const saved = await this.saveDraft(manager, invoice, lines);
     if (dto.post)
       return this.view(
@@ -215,8 +241,38 @@ export class InvoicesService {
       if (invoice.version !== dto.version)
         throw new ConflictException(`Invoice ${id} was changed by someone else; reload it`);
       const current = await this.lines(manager, invoice);
-      const merged: InvoiceFieldsDto = { ...dto, lines: dto.lines ?? current.map(lineToDto) };
+      const customer = await manager.findOne(Contact, {
+        where: { id: dto.customerId ?? invoice.customerId, organisationId },
+      });
+      const foreign = !!customer && customer.currency !== 'INR';
+      const wasForeign = invoice.currency !== 'INR';
+      // A foreign draft is rebuilt from its prices in that currency, at the (new) rate.
+      const inputs =
+        dto.lines ??
+        (foreign && wasForeign
+          ? this.fx.asForeign(current.map(lineToDto), current, invoice.exchangeRate)
+          : current.map(lineToDto));
+      const keepRate =
+        foreign && wasForeign && invoice.currency === customer!.currency && !dto.invoiceDate;
+      const prepared = await this.fx.prepare(
+        manager,
+        organisationId,
+        customer,
+        dto.invoiceDate ?? invoice.invoiceDate,
+        dto.exchangeRate ?? (keepRate ? invoice.exchangeRate : undefined),
+        inputs,
+        dto.overallDiscountPaise ??
+          (foreign && wasForeign
+            ? toForeign(invoice.overallDiscountPaise, invoice.exchangeRate)
+            : undefined),
+      );
+      const merged: InvoiceFieldsDto = {
+        ...dto,
+        lines: prepared.lines,
+        overallDiscountPaise: prepared.overallDiscountPaise ?? dto.overallDiscountPaise,
+      };
       const { lines, gst } = await this.build(manager, invoice, merged, false);
+      this.fx.stamp(invoice, lines, prepared);
       return this.view(manager, await this.saveDraft(manager, invoice, lines), gst.issues);
     });
   }
@@ -558,6 +614,10 @@ export class InvoicesService {
       actor,
       {},
     );
+    if (invoice.currency !== 'INR') {
+      invoice.fcTotalPaise = toForeign(invoice.totalPaise, invoice.exchangeRate);
+      invoice.fcBalancePaise = invoice.fcTotalPaise;
+    }
     Object.assign(invoice, {
       status: 'posted',
       invoiceNo,
