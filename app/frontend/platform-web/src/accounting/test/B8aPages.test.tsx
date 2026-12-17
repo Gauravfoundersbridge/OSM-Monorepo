@@ -78,6 +78,14 @@ vi.mock('../reports/reportsApi', async (o) => ({
   saveSchedule: vi.fn(),
   sendScheduleNow: vi.fn(),
 }));
+vi.mock('../api', async (o) => ({
+  ...(await o<typeof import('../api')>()),
+  listAccounts: vi.fn().mockResolvedValue([
+    { id: 'hdfc', code: '1100.01', name: 'HDFC Current', accountType: 'bank', isActive: true },
+    { id: 'rent', code: '6710', name: 'Rent', accountType: 'expense', isActive: true },
+  ]),
+  accountTypes: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('../gst/useGstinPeriod', async (o) => ({
   ...(await o<typeof import('../gst/useGstinPeriod')>()),
   saveFile: vi.fn(),
@@ -185,6 +193,81 @@ describe('Report viewer', () => {
         }),
         undefined,
       ),
+    );
+  });
+});
+
+describe('B8b reports in the viewer', () => {
+  const entry = (code: string, options: api.ReportOptions): api.CatalogueEntry => ({
+    code,
+    group: 'banking',
+    name: code,
+    description: '',
+    runnable: true,
+    options,
+    explain: [],
+  });
+
+  it('a report as of today has no period; an account picker lists the bank accounts', async () => {
+    vi.mocked(api.reportCatalogue).mockResolvedValue({
+      groups: {},
+      reports: [
+        entry('customer_balances', { dates: 'today' }),
+        entry('bank_book', { dates: 'period', account: 'bank' }),
+      ],
+    });
+    vi.mocked(api.listViews).mockResolvedValue([]);
+    vi.mocked(api.runReport).mockResolvedValue({ ...PL, notes: ['Today’s balances.'], rows: [] });
+    renderWithEntity(<ReportViewerPage />, {
+      path: '/accounting/reports/view/:code',
+      route: '/accounting/reports/view/customer_balances?preset=last_month',
+    });
+    expect(await screen.findByText('Nothing to show for these choices')).toBeInTheDocument();
+    expect(api.runReport).toHaveBeenCalledWith('customer_balances', { entityId: 'ent-1' });
+    expect(screen.queryByLabelText('Period')).not.toBeInTheDocument();
+    cleanup();
+    renderWithEntity(<ReportViewerPage />, {
+      path: '/accounting/reports/view/:code',
+      route: '/accounting/reports/view/bank_book',
+    });
+    const picker = await screen.findByLabelText('Account');
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: '1100.01 HDFC Current' })).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('option', { name: '6710 Rent' })).not.toBeInTheDocument();
+    fireEvent.change(picker, { target: { value: 'hdfc' } });
+    await waitFor(() =>
+      expect(api.runReport).toHaveBeenLastCalledWith('bank_book', {
+        entityId: 'ent-1',
+        preset: 'this_month',
+        accountId: 'hdfc',
+      }),
+    );
+  });
+
+  it('the P&L switches to cash basis and shows the note', async () => {
+    setup();
+    vi.mocked(api.reportCatalogue).mockResolvedValue({
+      groups: {},
+      reports: [{ ...CATALOGUE.reports[0], options: { dates: 'period', cashBasis: true } }],
+    });
+    vi.mocked(api.runReport).mockResolvedValue({
+      ...PL,
+      basis: 'cash',
+      notes: ['Cash basis: an invoice counts when paid.'],
+    });
+    renderWithEntity(<ReportViewerPage />, {
+      path: '/accounting/reports/view/:code',
+      route: '/accounting/reports/view/profit_and_loss?accounting=cash',
+    });
+    expect(await screen.findByText('Cash basis: an invoice counts when paid.')).toBeInTheDocument();
+    expect(screen.getByText(/· Cash basis/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'accrual' } });
+    await waitFor(() =>
+      expect(api.runReport).toHaveBeenLastCalledWith('profit_and_loss', {
+        entityId: 'ent-1',
+        preset: 'this_month',
+      }),
     );
   });
 });

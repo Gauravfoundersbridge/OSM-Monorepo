@@ -63,6 +63,7 @@ export const WEEKDAYS = [
 
 /** The choices a report starts with when the URL has none. */
 export function defaultParams(entry: CatalogueEntry): Record<string, string> {
+  if (entry.options?.dates === 'today') return {};
   if (entry.options?.dates === 'as_of') return { preset: 'today' };
   return { preset: 'this_month' };
 }
@@ -80,11 +81,19 @@ export function paramsFrom(search: URLSearchParams, entry: CatalogueEntry): Reco
     'basis',
     'partyId',
     'gstRegistrationId',
+    'accountId',
+    'accounting',
   ];
   const out: Record<string, string> = {};
   for (const key of keep) {
     const value = search.get(key);
     if (value) out[key] = value;
+  }
+  if (entry.options?.dates === 'today') {
+    delete out.preset;
+    delete out.from;
+    delete out.to;
+    return out;
   }
   if (!out.preset && !(out.from && out.to)) Object.assign(out, defaultParams(entry));
   if (out.from && out.to && !out.preset) out.preset = 'custom';
@@ -112,10 +121,21 @@ export function changeParams(
   if (next.columns === 'total') delete next.columns;
   if (next.format === 'standard') delete next.format;
   if (next.showZero === 'false') delete next.showZero;
+  if (next.accounting === 'accrual') delete next.accounting;
   return next;
 }
 
 export const DOCUMENT_PATHS: Record<string, string> = {
+  journal: '/accounting/journals',
+  estimate: '/accounting/estimates',
+  sales_order: '/accounting/sales-orders',
+  challan: '/accounting/delivery-challans',
+  recurring_invoice: '/accounting/recurring-invoices',
+  expense: '/accounting/expenses',
+  payment_run: '/accounting/payment-runs',
+  purchase_order: '/accounting/purchase-orders',
+  purchase_receive: '/accounting/purchase-receives',
+  bank_transaction: '/accounting/banking',
   invoice: '/accounting/invoices',
   bill: '/accounting/bills',
   credit_note: '/accounting/credit-notes',
@@ -212,3 +232,19 @@ export function paramsSummary(params: Record<string, string>): string {
 export function reportPath(entry: CatalogueEntry): string {
   return entry.path ?? `/accounting/reports/view/${entry.code}`;
 }
+
+/** Reports laid out by account, where accounts with no amount may be shown. */
+export const SHOWS_ZERO = new Set([
+  'profit_and_loss',
+  'balance_sheet',
+  'cash_flow',
+  'pl_by_channel',
+  'movement_of_equity',
+  'bank_book',
+  'cash_book',
+]);
+
+export const ACCOUNTING_BASES = [
+  ['accrual', 'Accrual'],
+  ['cash', 'Cash'],
+] as const;

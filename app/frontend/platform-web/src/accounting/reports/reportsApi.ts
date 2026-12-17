@@ -35,7 +35,8 @@ export interface ReportResult {
   title: string;
   entityName: string;
   subtitle: string;
-  basis: 'accrual';
+  basis: 'accrual' | 'cash';
+  notes?: string[];
   columns: ReportColumn[];
   rows: ReportRow[];
   checks: Array<{ label: string; ok: boolean; detail: string }>;
@@ -45,7 +46,9 @@ export interface ReportResult {
 }
 
 export interface ReportOptions {
-  dates: 'period' | 'as_of';
+  dates: 'period' | 'as_of' | 'today';
+  account?: 'bank' | 'cash' | 'any';
+  cashBasis?: boolean;
   compare?: boolean;
   columns?: boolean;
   format?: boolean;

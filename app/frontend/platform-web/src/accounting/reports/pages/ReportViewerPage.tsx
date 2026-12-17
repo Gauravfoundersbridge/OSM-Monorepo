@@ -7,6 +7,7 @@ import { useAsync } from '../../../shared/useAsync';
 import { useEntity } from '../../entityContext';
 import { saveFile } from '../../gst/useGstinPeriod';
 import { listGstRegistrations } from '../../tax/taxApi';
+import { useChart } from '../../useChart';
 import { ScheduleModal } from '../components/ScheduleModal';
 import {
   CatalogueEntry,
@@ -21,6 +22,7 @@ import {
   runReport,
 } from '../reportsApi';
 import {
+  ACCOUNTING_BASES,
   AS_OF_PRESETS,
   BASES,
   cellText,
@@ -31,6 +33,7 @@ import {
   FORMATS,
   paramsFrom,
   PRESETS,
+  SHOWS_ZERO,
   SPLITS,
 } from '../reportsForm';
 
@@ -74,6 +77,15 @@ function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
   const [busy, setBusy] = useState<FileFormat | null>(null);
   const options = entry.options ?? { dates: 'period' as const };
   const asOf = options.dates === 'as_of';
+  const today = options.dates === 'today';
+  const chart = useChart(entity.id);
+  const accountChoices = (chart.data?.accounts ?? []).filter((a) =>
+    options.account === 'bank'
+      ? a.accountType === 'bank'
+      : options.account === 'cash'
+        ? a.accountType === 'cash'
+        : !!options.account,
+  );
   const set = (patch: Record<string, string>) =>
     setSearch(changeParams(params, patch), { replace: false });
 
@@ -95,7 +107,11 @@ function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
     <>
       <PageHeader
         title={entry.name}
-        subtitle={r ? `${r.entityName} · ${r.subtitle} · Accrual basis` : entry.description}
+        subtitle={
+          r
+            ? `${r.entityName} · ${r.subtitle} · ${r.basis === 'cash' ? 'Cash' : 'Accrual'} basis`
+            : entry.description
+        }
         actions={
           <>
             <button type="button" onClick={() => setSaving(true)}>
@@ -118,30 +134,33 @@ function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
         }
       />
       <div className="filters report-filters">
-        <label>
-          {asOf ? 'As of' : 'Period'}
-          <select
-            value={params.preset ?? 'custom'}
-            onChange={(e) =>
-              set(
-                e.target.value === 'custom'
-                  ? {
-                      preset: 'custom',
-                      from: r?.params.from ?? todayIso(),
-                      to: r?.params.to ?? todayIso(),
-                    }
-                  : { preset: e.target.value },
-              )
-            }
-          >
-            {(asOf ? AS_OF_PRESETS : PRESETS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {params.preset === 'custom' &&
+        {!today && (
+          <label>
+            {asOf ? 'As of' : 'Period'}
+            <select
+              value={params.preset ?? 'custom'}
+              onChange={(e) =>
+                set(
+                  e.target.value === 'custom'
+                    ? {
+                        preset: 'custom',
+                        from: r?.params.from ?? todayIso(),
+                        to: r?.params.to ?? todayIso(),
+                      }
+                    : { preset: e.target.value },
+                )
+              }
+            >
+              {(asOf ? AS_OF_PRESETS : PRESETS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!today &&
+          params.preset === 'custom' &&
           (asOf ? (
             <label>
               Date
@@ -223,6 +242,37 @@ function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
             </select>
           </label>
         )}
+        {options.cashBasis && (
+          <label>
+            Basis
+            <select
+              value={params.accounting ?? 'accrual'}
+              onChange={(e) => set({ accounting: e.target.value })}
+            >
+              {ACCOUNTING_BASES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {options.account && (
+          <label>
+            Account
+            <select
+              value={params.accountId ?? ''}
+              onChange={(e) => set({ accountId: e.target.value })}
+            >
+              <option value="">{options.account === 'any' ? 'All accounts' : 'All of them'}</option>
+              {accountChoices.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {options.basis && (
           <label>
             Age
@@ -273,18 +323,16 @@ function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
             </select>
           </label>
         )}
-        {entry.code !== 'ar_ageing_details' &&
-          entry.code !== 'ap_ageing_details' &&
-          !options.basis && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={params.showZero === 'true'}
-                onChange={(e) => set({ showZero: e.target.checked ? 'true' : 'false' })}
-              />
-              Show accounts with no amount
-            </label>
-          )}
+        {SHOWS_ZERO.has(entry.code) && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={params.showZero === 'true'}
+              onChange={(e) => set({ showZero: e.target.checked ? 'true' : 'false' })}
+            />
+            Show accounts with no amount
+          </label>
+        )}
         {params.partyId && (
           <button type="button" className="link" onClick={() => set({ partyId: '' })}>
             Show everyone
@@ -301,6 +349,13 @@ function Viewer({ entry }: { entry: CatalogueEntry }): JSX.Element {
       ) : r ? (
         <>
           <ReportTable report={r} params={params} />
+          {!!r.notes?.length && (
+            <ul className="report-notes small muted">
+              {r.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
           <ul className="report-checks">
             {r.checks.map((c) => (
               <li key={c.label}>
@@ -366,7 +421,7 @@ function ReportTable({
   return (
     <div className="card flush">
       <div className="table-wrap">
-        <table className="report-table">
+        <table className={report.columns.length > 7 ? 'report-table dense' : 'report-table'}>
           <thead>
             <tr>
               <th>{first.label}</th>
@@ -418,7 +473,7 @@ function Row({
         return (
           <td
             key={c.key}
-            className={`${c.kind === 'text' || c.kind === 'date' ? '' : 'num'}${negative ? ' loss' : ''} nowrap`}
+            className={`${c.kind === 'text' || c.kind === 'date' ? '' : 'num'}${negative ? ' loss' : ''}${c.kind === 'text' ? '' : ' nowrap'}`}
           >
             {link ? <Link to={link}>{text}</Link> : text}
           </td>
