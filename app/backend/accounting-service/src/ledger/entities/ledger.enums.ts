@@ -140,6 +140,8 @@ export enum JournalSource {
   Expense = 'expense',
   PurchaseReceive = 'purchase_receive',
   Bank = 'bank',
+  Gst = 'gst',
+  Tds = 'tds',
 }
 
 export enum JournalStatus {

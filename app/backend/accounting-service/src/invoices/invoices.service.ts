@@ -12,6 +12,7 @@ import { LegalEntity } from '../legal-entities/legal-entity.entity';
 import { GstComputation } from '../tax/gst.service';
 import { SalesBuilder } from '../sales/sales-builder';
 import { WriteOffDto } from '../receivables/receivables.dto';
+import { GstSupport } from '../gst/gst-support.service';
 import { ApplicationView, ReceivablesService } from '../receivables/receivables.service';
 import { todayInIndia } from '../tax/tax-rates.service';
 import { displayStatus, dueDateFrom, invoiceJournalLines } from './invoice-rules';
@@ -73,6 +74,7 @@ export class InvoicesService {
     private readonly accounts: AccountsService,
     private readonly sales: SalesBuilder,
     private readonly receivables: ReceivablesService,
+    private readonly gst: GstSupport,
   ) {}
 
   // ---------- reads ----------
@@ -290,6 +292,14 @@ export class InvoicesService {
       const invoice = await this.find(manager, organisationId, id, true);
       if (invoice.status !== 'posted')
         throw new BusinessRuleException('invoice.not_posted', `This invoice is ${invoice.status}`);
+      await this.gst.assertSalesOpen(
+        manager,
+        organisationId,
+        invoice.gstRegistrationId,
+        invoice.invoiceDate,
+        `invoice ${invoice.invoiceNo}`,
+      );
+      await this.gst.assertNoLiveEDocuments(manager, organisationId, 'invoice', invoice.id);
       if (invoice.balancePaise !== invoice.totalPaise)
         throw new BusinessRuleException(
           'invoice.has_payments',
@@ -328,6 +338,7 @@ export class InvoicesService {
       const invoice = await this.find(manager, organisationId, id, true);
       if (invoice.status !== 'posted')
         throw new BusinessRuleException('invoice.not_posted', 'Post the invoice before sending it');
+      await this.gst.assertIrnBeforeSend(manager, organisationId, invoice.id);
       invoice.sentAt = invoice.sentAt ?? new Date();
       return this.view(manager, await manager.save(invoice), []);
     });
@@ -442,6 +453,13 @@ export class InvoicesService {
   ): Promise<Invoice> {
     this.assertDraft(invoice);
     const org = invoice.organisationId;
+    await this.gst.assertSalesOpen(
+      manager,
+      org,
+      invoice.gstRegistrationId,
+      invoice.invoiceDate,
+      'an invoice',
+    );
     const customer = await manager.findOneOrFail(Contact, {
       where: { id: invoice.customerId, organisationId: org },
     });

@@ -174,6 +174,8 @@ The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend
 
 - Books screens follow the platform design (ADR-B017): colours only through tokens (`var(--accent)`…), classes under `.accounting`, sidebar entries in `accounting/menu.ts` (a new screen = a line there plus its route). Don't add a CSS library or web fonts.
 
+- GST outputs (B6): pure rules in `src/gst/*-rules.ts`; anything that would call a GSP goes through `GstAdapter` (`BOOKS_GSP_MODE=none|mock`). Integration tests set `mock`; never set it on a server customers use.
+
 ## Prompt to restart a session
 
 > I'm Satyam, building the Books (accounting) module of D2C OS in OSM-Monorepo (`app/backend/accounting-service`, branch `satyam-feat`). Read `CLAUDE.md`, `docs/accounting/PROGRESS.md`, `docs/accounting/NOTES.md`, `docs/accounting/README.md` and `docs/accounting/01-ledger-core.md`, then continue with the next step in PROGRESS.md. Specs 0–4 PDFs attached.

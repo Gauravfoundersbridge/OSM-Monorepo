@@ -26,6 +26,7 @@ import {
   UpdateCreditNoteDto,
 } from './receivables.dto';
 import { CreditNote, CreditNoteLine } from './receivables.entities';
+import { GstSupport } from '../gst/gst-support.service';
 import { ApplicationView, CreditDocument, ReceivablesService } from './receivables.service';
 
 export type CreditNoteDisplayStatus = 'draft' | 'open' | 'closed' | 'void';
@@ -73,6 +74,7 @@ export class CreditNotesService {
     private readonly numbering: NumberingService,
     private readonly sales: SalesBuilder,
     private readonly receivables: ReceivablesService,
+    private readonly gst: GstSupport,
   ) {}
 
   list(organisationId: string, query: ListCreditNotesQuery): Promise<CreditNotePage> {
@@ -231,6 +233,15 @@ export class CreditNotesService {
           'credit_note.not_posted',
           `This credit note is ${source.doc.status}`,
         );
+      const doc = source.doc as CreditNote;
+      await this.gst.assertSalesOpen(
+        manager,
+        organisationId,
+        doc.gstRegistrationId,
+        doc.creditNoteDate,
+        `credit note ${doc.creditNoteNo}`,
+      );
+      await this.gst.assertNoLiveEDocuments(manager, organisationId, 'credit_note', doc.id);
       await this.receivables.voidSource(manager, source, reason, actor);
       Object.assign(source.doc, {
         status: 'void',
@@ -368,6 +379,13 @@ export class CreditNotesService {
   ): Promise<CreditNote> {
     this.assertDraft(note);
     const org = note.organisationId;
+    await this.gst.assertSalesOpen(
+      manager,
+      org,
+      note.gstRegistrationId,
+      note.creditNoteDate,
+      'a credit note',
+    );
     const current = await this.lines(manager, note);
     const { lines, gst } = await this.build(
       manager,

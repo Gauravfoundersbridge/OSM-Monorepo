@@ -14,30 +14,34 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
 | B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built      |
 | B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)             | Done, merged (PRs #25, #26)            |
-| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                     | Built on `satyam-books-ui-revamp`      |
-| B6    | GST outputs (e-invoice, e-way bill, GSTR-1/3B, 2B)                                | —                                      |
+| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                     | Done, in `satyam-feat` (c5e26e9)       |
+| B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)       | Backend built (`satyam-books-b6-be`)   |
 | B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
 | B8    | Reports, auditor pack, acceptance tests, performance                              | —                                      |
 
 ## Exactly where it stopped
 
-- `satyam-feat` (`2c4eb0d`) has B0–B5 complete (B5 backend PR #25, screens PR #26).
-- **Books UI revamp** on **`satyam-books-ui-revamp`** (from `satyam-feat`; `20-books-design.md`, ADR-B017): Books restyled to the client design the team adopted on 14 Dec (Orders/Warehouse): card sidebar with groups and icon rail, context bar, breadcrumb, pill controls, status pills with dots, KPI tiles. Screens only, no new dependencies. To commit, push and PR into `satyam-feat`.
-- Both team shells (`nisha-feat` PlatformShell, `gaurav-feat` AppShell) leave out the Books route; what the merge needs is in `20-books-design.md`.
-- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending.
+- `satyam-feat` (`c5e26e9`) has B0–B5 and the UI revamp (`20-books-design.md`, ADR-B017).
+- **B6 backend** on **`satyam-books-b6-be`** (`21-b6-gst-compliance.md`, ADR-B018). Lead decisions: one phase; files now, GSP later.
+  - GSTR-1 with JSON and the lock after filing; GSTR-3B with the set-off journal; 2B matching; ITC register; reverse-charge self-invoices; e-invoices and e-way bills (JSON, record by hand, TEST stand-in); filing calendar; TDS challans, 26Q data, 26AS; TCS register.
+  - 253 unit and 115 integration tests (9 new for acceptance scenarios 3, 4, 9, 10, 11).
+- B6 screens next on `satyam-books-b6-fe`.
+- Both team shells leave out the Books route (`20-books-design.md`).
+- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`).
 
 ## Next steps (in order)
 
-1. PR `satyam-books-ui-revamp` into `satyam-feat`; tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
-2. Newbie walkthrough of B5 for Satyam (Glow Labs story), then plan B6 (GST outputs) for approval.
-3. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
-4. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
+1. B6 screens; then PRs into `satyam-feat`, backend first.
+2. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
+3. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
+4. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
+5. When the Points-to-Align responses arrive: one batch of fixes (`SESSION-HANDOFF.md` §6).
 
 ## Open questions
 
 Satyam is the lead (decides project questions); the client is the CA (tax and business questions).
 
-1. Lead: GSP provider — decided to choose when B6 starts (mock until then). Account-aggregator TSP still open: B5 imports CSV only until then.
+1. Lead: GSP provider — still open; B6 works with files (ADR-B018). Account-aggregator TSP still open: B5 imports CSV only until then.
 2. Team (FYI from B3e): `npm audit` already lists advisories in packages the whole repo uses (NestJS, Sentry, multer, bull, typeorm, react-router…). B3e adds none (the list is the same before and after). Worth a shared upgrade pass. Real email/WhatsApp delivery waits for the platform notification service.
 3. Lead: permissions/approval chains: auth-service has no tokens/permissions yet (B-14).
 4. Do OMS/WMS/Recon events carry document dates (e.g. `invoice_date`) explicitly?
@@ -50,6 +54,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-16 (2)
+
+- B6 backend on `satyam-books-b6-be` (`21-b6-gst-compliance.md`, ADR-B018), cut from `satyam-feat` after the UI revamp.
+- Found and fixed: IRP error codes did not fit a 16-character column; B5's migration test assumed banking was the last migration.
+- Verified: 253 unit tests, 115 integration tests, repo lint, typecheck and build.
 
 ### 2026-12-16
 

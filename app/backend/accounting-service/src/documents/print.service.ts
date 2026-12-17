@@ -1,3 +1,4 @@
+import { EInvoice } from '../gst/gst-compliance.entities';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { OrgContext } from '../common/org-context.service';
@@ -141,8 +142,29 @@ export class PrintService {
       terms: inv.terms,
       footnote: treatmentNote(inv.gstTreatment),
       watermark: inv.status === 'draft' ? 'DRAFT' : inv.status === 'void' ? 'VOID' : null,
+      einvoice: await this.einvoice(manager, org, 'invoice', inv.id),
     };
     return { definition: documentPdf(doc), documentNo: number };
+  }
+
+  private async einvoice(
+    manager: EntityManager,
+    org: string,
+    kind: 'invoice' | 'credit_note',
+    id: string,
+  ): Promise<PrintDocument['einvoice']> {
+    const e = await manager.findOne(EInvoice, {
+      where: { organisationId: org, documentKind: kind, documentId: id, status: 'generated' },
+    });
+    if (!e?.irn || !e.ackNo || !e.ackDate) return null;
+    const at = new Date(e.ackDate.getTime() + 5.5 * 3600 * 1000).toISOString();
+    return {
+      irn: e.irn,
+      ackNo: e.ackNo,
+      ackDate: `${formatDateIn(at.slice(0, 10))} ${at.slice(11, 16)}`,
+      signedQr: e.signedQr,
+      test: e.source === 'test',
+    };
   }
 
   private async creditNote(manager: EntityManager, org: string, id: string) {
@@ -185,6 +207,7 @@ export class PrintService {
       },
       notes: cn.notes,
       watermark: cn.status === 'draft' ? 'DRAFT' : cn.status === 'void' ? 'VOID' : null,
+      einvoice: await this.einvoice(manager, org, 'credit_note', cn.id),
     };
     return { definition: documentPdf(doc), documentNo: number };
   }

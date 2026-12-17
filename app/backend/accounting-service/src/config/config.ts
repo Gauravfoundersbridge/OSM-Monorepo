@@ -27,6 +27,20 @@ export interface AppConfig {
   postgresDatabase: string;
   /** Daily recurring-journal run (Books). */
   booksSchedulerEnabled: boolean;
+  /**
+   * GST Suvidha Provider for IRNs and e-way bills (Books B6). `none` until a GSP is chosen:
+   * the JSON is downloaded for the government's bulk tools and the numbers recorded by hand.
+   * `mock` gives TEST numbers for demos and tests and is refused in production.
+   */
+  booksGspMode: 'none' | 'mock';
+}
+
+function readGspMode(): 'none' | 'mock' {
+  const mode = process.env.BOOKS_GSP_MODE ?? 'none';
+  if (mode !== 'none' && mode !== 'mock') throw new Error('BOOKS_GSP_MODE must be none or mock');
+  if (mode === 'mock' && process.env.NODE_ENV === 'production')
+    throw new Error('BOOKS_GSP_MODE=mock is not allowed in production');
+  return mode;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -65,4 +79,5 @@ export const appConfig = registerAs('app', (): AppConfig => ({
   postgresPassword: process.env.POSTGRES_PASSWORD ?? 'replace-me',
   postgresDatabase: process.env.POSTGRES_DATABASE ?? 'oms',
   booksSchedulerEnabled: process.env.BOOKS_SCHEDULER_ENABLED !== 'false',
+  booksGspMode: readGspMode(),
 }));

@@ -50,6 +50,14 @@ export class GstRegistration {
   /** Round invoice totals to the rupee (difference to round-off). */
   @Column({ name: 'round_off', type: 'boolean' }) roundOff!: boolean;
   @Column({ type: 'jsonb', nullable: true }) address!: GstAddress | null;
+  /** GSTR-3B: claim ITC only for bills matched in GSTR-2B (B6). */
+  @Column({ name: 'itc_strict', type: 'boolean', default: true }) itcStrict!: boolean;
+  /** Connection to a GST Suvidha Provider (none chosen yet: files are used). */
+  @Column({ name: 'gsp_status', type: 'varchar', length: 16, default: 'not_connected' })
+  gspStatus!: 'not_connected' | 'connected' | 'expired';
+  /** GST portal user name; the password and OTP are never stored. */
+  @Column({ name: 'portal_username', type: 'varchar', length: 60, nullable: true })
+  portalUsername!: string | null;
   @Column({ name: 'is_active', type: 'boolean' }) isActive!: boolean;
   @Column({ name: 'created_by', type: 'varchar', length: 128 }) createdBy!: string;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;

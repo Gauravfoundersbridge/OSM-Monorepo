@@ -18,6 +18,7 @@ export const DEFAULT_SERIES: ReadonlyArray<
   { docType: 'vendor_credit', prefix: 'VC', padding: 5, reset: 'fy' },
   { docType: 'payment_made', prefix: 'PAY', padding: 5, reset: 'fy' },
   { docType: 'payment_run', prefix: 'PRUN', padding: 5, reset: 'fy' },
+  { docType: 'rcm_self_invoice', prefix: 'SI', padding: 5, reset: 'fy' },
 ];
 
 /** "JV/26-27/000042" for yearly series, "JV000042" for never-reset ones. */

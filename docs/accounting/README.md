@@ -8,17 +8,17 @@ Module spec: **D2C OS Build Spec 3 — Books: Accounting** (client document, 7 D
 
 Follows Spec 3 §18, adapted to this repo's service architecture. Each phase ships its backend with tests; screens in `platform-web` `/accounting` follow each backend phase.
 
-| Phase | Scope                                                                                                                                                                                           | Status                                  |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| B0    | Foundation inside accounting-service: `books` schema, migrations, organisation context + row-level security, paise money, gapless numbering, Books-local legal entities                         | **Done** (9 Dec)                        |
-| B1    | Ledger core: D2C chart of accounts, balanced immutable journals, periods and locks, posting engine (versioned rules, exceptions, replay, simulation), trial balance and general ledger          | **Done** (9 Dec)                        |
-| B2    | Tax engine: GST (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess), TDS with thresholds and certificates, TCS 206C(1H), versioned rate tables, unit-test suite for Founders Bridge | **Done** (10 Dec)                       |
-| B3    | Sales: contacts and items, invoices (manual and OMS-sourced), credit notes, payments received, estimates, sales orders, challans, recurring, reminders, statements, PDFs                        | **Done** (10 Dec, PRs #11–#20)          |
-| B4    | Purchases: POs, bills with three-way match and landed cost, vendor credits, expenses, payments made, payment runs with bank files, TDS deduction, documents inbox (OCR)                         | Backend built (10 Dec); OCR inbox later |
-| B5    | Banking: accounts, statement parsers (HDFC, ICICI first), rules, matching, reconciliation, transfers, loans                                                                                     | **Done** (13 Dec)                       |
-| B6    | GST outputs: `GstAdapter` (mock until a GSP is chosen), e-invoice, e-way bill, GSTR-1 JSON, GSTR-3B workings, 2B reconciliation, ITC register, RCM, TDS challans and 26Q, 26AS                  |                                         |
-| B7    | Automatic postings: every Spec 3 §9 default rule against fixture events, control tie-outs, close checklist, FX revaluation, opening balances, Tally import/export                               |                                         |
-| B8    | Report catalogue (§16), auditor pack, acceptance scenarios (§17), 10-million-line performance test, parity sign-off                                                                             |                                         |
+| Phase | Scope                                                                                                                                                                                           | Status                                            |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| B0    | Foundation inside accounting-service: `books` schema, migrations, organisation context + row-level security, paise money, gapless numbering, Books-local legal entities                         | **Done** (9 Dec)                                  |
+| B1    | Ledger core: D2C chart of accounts, balanced immutable journals, periods and locks, posting engine (versioned rules, exceptions, replay, simulation), trial balance and general ledger          | **Done** (9 Dec)                                  |
+| B2    | Tax engine: GST (intra/inter, B2B/B2C, SEZ, export with/without LUT, RCM, cess), TDS with thresholds and certificates, TCS 206C(1H), versioned rate tables, unit-test suite for Founders Bridge | **Done** (10 Dec)                                 |
+| B3    | Sales: contacts and items, invoices (manual and OMS-sourced), credit notes, payments received, estimates, sales orders, challans, recurring, reminders, statements, PDFs                        | **Done** (10 Dec, PRs #11–#20)                    |
+| B4    | Purchases: POs, bills with three-way match and landed cost, vendor credits, expenses, payments made, payment runs with bank files, TDS deduction, documents inbox (OCR)                         | Backend built (10 Dec); OCR inbox later           |
+| B5    | Banking: accounts, statement parsers (HDFC, ICICI first), rules, matching, reconciliation, transfers, loans                                                                                     | **Done** (13 Dec)                                 |
+| B6    | GST outputs: `GstAdapter` (mock until a GSP is chosen), e-invoice, e-way bill, GSTR-1 JSON, GSTR-3B workings, 2B reconciliation, ITC register, RCM, TDS challans and 26Q, 26AS                  | Backend built (16 Dec), `21-b6-gst-compliance.md` |
+| B7    | Automatic postings: every Spec 3 §9 default rule against fixture events, control tie-outs, close checklist, FX revaluation, opening balances, Tally import/export                               |                                                   |
+| B8    | Report catalogue (§16), auditor pack, acceptance scenarios (§17), 10-million-line performance test, parity sign-off                                                                             |                                                   |
 
 ## Decisions (record of where the build differs from the spec text)
 
@@ -61,9 +61,11 @@ Follows Spec 3 §18, adapted to this repo's service architecture. Each phase shi
 
 **ADR-B017 — Books in the platform design, as Warehouse's twin.** Books' screens use the client design the team adopted on 14 Dec (Orders and Warehouse): the same card sidebar with collapsible groups and icon rail, context bar, breadcrumb, pill controls, dotted status pills and KPI tiles, with Warehouse's class names. Colours come only from the platform tokens, declared with zero weight (`:where(:root)`) so the shared theme, dark mode included, overrides them after the merge. No CSS library and no web fonts (Inter/system), and everything stays scoped under `.accounting`. Books keeps its own frame until it is mounted in the platform shell; `20-books-design.md` lists what the shell merge needs.
 
+**ADR-B018 — GST outputs as files until a GSP is chosen.** One phase (lead decision 16 Dec). The GSTR-1 JSON is downloaded for the portal and the 2B JSON uploaded from it; IRNs and e-way bills are recorded by hand from the government's bulk tools. Everything that will call a GSP goes through one `GstAdapter`, whose `mock` mode (TEST numbers, printed as not valid, refused in production) serves demos and tests. Filing GSTR-1 locks that GSTIN's sales documents of the period, and filing is refused if anything changed since it was prepared. ITC is claimed from GSTR-2B by default (strict, per GSTIN), and filing GSTR-3B posts one set-off journal (output tax, credit used, reverse-charge tax, interest and fee, cash from the bank). TDS challans pay deductions of one section and quarter, and 26Q leaves Books as data files for the return utility.
+
 ## Open questions
 
-1. Which GSP (ClearTax, Masters India, IRIS) and which account-aggregator TSP? Needed by B5/B6; mocks until then.
+1. Which GSP (ClearTax, Masters India, IRIS) and which account-aggregator TSP? Until then B6 works with files (ADR-B018) and B5 with CSV statements.
 2. ~~New dependencies for B3e~~ — decided: pdfmake and papaparse (ADR-B014).
 3. Approval chains and permissions: Spec 3 relies on platform approval chains and permission codes; auth (B-14) has neither yet. Books will add `@RequirePermission` checks once tokens carry permissions; until then manual entries into soft-closed periods are simply refused.
 4. Who sends `occurred_at` business dates: confirm OMS/WMS/Recon events carry the document date (`invoice_date`) explicitly; rules fall back to `occurred_at` in India time.
