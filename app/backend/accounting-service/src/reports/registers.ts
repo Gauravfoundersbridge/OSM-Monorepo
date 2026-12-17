@@ -7,7 +7,8 @@ import { ReportColumn } from './report-model';
  * adds a Total row over the money columns.
  *
  * Every query takes $1 organisation, $2 company, $3 from, $4 to (as-of reports: both the
- * date), $5 an optional account, $6 an optional customer or vendor. Columns besides the
+ * date), $5 an optional account, $6 an optional customer or vendor, $7 the most lines a
+ * long list returns (5,000 on screen; more in the auditor pack). Columns besides the
  * report's own may steer the row: `_kind` + `_id` open a document, `_account` the ledger,
  * `_party` the customer's or vendor's detail report, `_style` and `_level` its look.
  */
@@ -882,8 +883,8 @@ export const REGISTERS: RegisterDef[] = [
         JOIN books.accounts a ON a.id = l.account_id
        WHERE ${ORG('l')} AND ${PERIOD('l.journal_date')} AND ${ACCOUNT_FILTER('l.account_id')} AND ${PARTY_FILTER('l.party_id')}
        ORDER BY l.journal_date, j.posted_at, j.journal_no, l.line_no
-       LIMIT 5000`,
-    note: 'At most 5,000 lines: choose an account or shorter dates for more.',
+       LIMIT $7`,
+    note: 'On screen at most 5,000 lines: choose an account or shorter dates for more (the auditor pack has them all).',
   },
   {
     code: 'day_book',
@@ -904,7 +905,7 @@ export const REGISTERS: RegisterDef[] = [
         FROM books.journals j
        WHERE ${ORG('j')} AND j.status <> 'draft' AND ${PERIOD('j.journal_date')}
        ORDER BY j.journal_date, j.posted_at, j.journal_no
-       LIMIT 5000`,
+       LIMIT $7`,
     note: 'Every posted entry of the days chosen, in order (at most 5,000).',
   },
   {
@@ -933,7 +934,7 @@ export const REGISTERS: RegisterDef[] = [
           JOIN books.accounts a ON a.id = l.account_id
          WHERE ${ORG('j')} AND ${PERIOD('j.journal_date')}) x
        ORDER BY d, no, line
-       LIMIT 8000`,
+       LIMIT $7 * 2`,
   },
   {
     code: 'automatic_postings_by_rule',
@@ -997,7 +998,7 @@ export const REGISTERS: RegisterDef[] = [
           FROM books.period_events e JOIN books.periods p ON p.id = e.period_id
          WHERE ${ORG('p')} AND (e.at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $3 AND $4
       ) x ORDER BY t
-      LIMIT 5000`,
+      LIMIT $7`,
     note: 'Who posted, reversed or voided what, and who closed or reopened which month. Days are by when it was done, not the entry’s date.',
   },
   {
