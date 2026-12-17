@@ -1,3 +1,4 @@
+import { FxService } from '../fx/fx.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException, BusinessRulesException } from '../common/books-errors';
@@ -52,6 +53,7 @@ export class PaymentsMadeService {
     private readonly numbering: NumberingService,
     private readonly purchases: PurchaseBuilder,
     private readonly payables: PayablesService,
+    private readonly fx: FxService,
   ) {}
 
   list(organisationId: string, query: ListPaymentsMadeQuery): Promise<PaymentMadePage> {
@@ -120,6 +122,40 @@ export class PaymentsMadeService {
   ): Promise<PaymentMade> {
     const problems: string[] = [];
     const vendor = await this.payables.vendor(manager, organisationId, dto.entityId, dto.vendorId);
+    if (vendor.currency !== 'INR') {
+      const paidFrom = await this.paidThroughAccount(
+        manager,
+        organisationId,
+        dto.entityId,
+        dto.paidThroughAccountId,
+      );
+      if (typeof paidFrom === 'string')
+        throw new BusinessRuleException('payment_made.invalid', paidFrom);
+      return this.fx.payment(
+        manager,
+        organisationId,
+        vendor,
+        {
+          entityId: dto.entityId,
+          partyId: vendor.id,
+          date: dto.paymentDate,
+          mode: dto.mode,
+          accountId: dto.paidThroughAccountId,
+          amountPaise: dto.amountPaise,
+          fcAmountPaise: dto.fcAmountPaise ?? 0,
+          bankChargesPaise: dto.bankChargesPaise,
+          referenceNo: dto.referenceNo,
+          chequeNo: dto.chequeNo,
+          notes: dto.notes,
+          allocations: (dto.allocations ?? []).map((a) => ({
+            id: a.billId,
+            fcPaise: a.amountPaise,
+          })),
+        },
+        actor,
+        paymentRunId,
+      );
+    }
     const account = await this.paidThroughAccount(
       manager,
       organisationId,

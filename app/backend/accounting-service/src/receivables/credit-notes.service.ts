@@ -1,3 +1,4 @@
+import { assertRupeeParty } from '../fx/fx-guard';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException, BusinessRulesException } from '../common/books-errors';
@@ -144,6 +145,12 @@ export class CreditNotesService {
       if (!dto.creditNoteDate) problems.push('Enter the credit note date');
       if (!dto.reason) problems.push('Choose a reason');
       if (problems.length) throw new BusinessRulesException('credit_note.invalid', problems);
+      await assertRupeeParty(
+        manager,
+        organisationId,
+        { contactId: dto.customerId, invoiceId: dto.invoiceId },
+        'credit notes',
+      );
       const entity = await manager.findOne(LegalEntity, {
         where: { id: dto.entityId, organisationId },
       });

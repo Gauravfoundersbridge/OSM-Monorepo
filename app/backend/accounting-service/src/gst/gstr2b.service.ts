@@ -258,6 +258,7 @@ export class Gstr2bService {
         gstRegistrationId: reg.id,
         status: 'posted',
         vendorGstin: In([...new Set(gstins)]),
+        source: Not('opening' as const),
       },
     });
     const lines = bills.length
@@ -370,6 +371,7 @@ export class Gstr2bService {
         reg: reg.id,
       })
       .andWhere('b.vendorGstin IS NOT NULL AND NOT b.reverseCharge AND b.itcPaise > 0')
+      .andWhere("b.source <> 'opening'")
       .andWhere('b.billDate BETWEEN :from AND :to', { from, to })
       .orderBy('b.billDate')
       .getMany();
@@ -556,6 +558,7 @@ export class Gstr2bService {
           `b.organisationId = :organisationId AND b.gstRegistrationId = :reg AND b.status = 'posted'`,
           { organisationId, reg: reg.id },
         )
+        .andWhere("b.source <> 'opening'")
         .andWhere('b.billDate BETWEEN :from AND :to', { from, to })
         .orderBy('b.billDate')
         .getMany();
@@ -875,6 +878,7 @@ export class Gstr2bService {
         `b.organisationId = :organisationId AND b.gstRegistrationId = :reg AND b.status = 'posted' AND b.reverseCharge`,
         { organisationId, reg: reg.id },
       )
+      .andWhere("b.source <> 'opening'")
       .andWhere('b.billDate BETWEEN :from AND :to', { from, to })
       .getMany();
     const lines = bills.length

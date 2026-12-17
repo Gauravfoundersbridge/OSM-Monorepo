@@ -28,7 +28,7 @@ const quantity = (name = 'quantity') =>
   }) as PropertyDecorator;
 
 export type PurchaseSource = 'manual' | 'wms' | 'import';
-export type BillSource = 'manual' | 'purchase_order' | 'wms' | 'import';
+export type BillSource = 'manual' | 'purchase_order' | 'wms' | 'import' | 'opening';
 
 /** Three-way match tolerances (Settings → Purchases). */
 @Entity({ schema: 'books', name: 'purchase_settings' })
@@ -65,6 +65,20 @@ abstract class PurchaseDocument {
   @Column({ name: 'supply_type', type: 'varchar', length: 8, nullable: true })
   supplyType!: 'intra' | 'inter' | null;
   @Column({ type: 'char', length: 3 }) currency!: string;
+  /** INR per unit of the currency on the document date (1 for INR), B7. */
+  @Column({ name: 'exchange_rate', type: 'numeric', precision: 18, scale: 8, default: 1 })
+  exchangeRate!: string;
+  /** In the document's currency (cents); null for INR documents. */
+  @Column({ name: 'fc_total_paise', type: 'bigint', nullable: true, transformer: paiseTransformer })
+  fcTotalPaise!: number | null;
+  /** Still owed in the document's currency (bills, vendor credits). */
+  @Column({
+    name: 'fc_balance_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcBalancePaise!: number | null;
   @money('subtotal_paise') subtotalPaise!: number;
   @money('discount_paise') discountPaise!: number;
   @money('overall_discount_paise') overallDiscountPaise!: number;
@@ -109,6 +123,21 @@ export abstract class PurchaseLine {
   @money('itc_paise') itcPaise!: number;
   /** Blocked credit, CGST Act s.17(5): the tax becomes part of the cost. */
   @Column({ name: 'itc_blocked', type: 'boolean' }) itcBlocked!: boolean;
+  /** Price and amount in the document's currency (cents); null for INR documents. */
+  @Column({
+    name: 'fc_unit_price_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcUnitPricePaise!: number | null;
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
   /** Expense, inventory or asset account debited (credited on a vendor credit). */
   @Column({ name: 'account_id', type: 'uuid' }) accountId!: string;
   /** Ids in other modules, e.g. { "wms.poLineId": "…" }. */
@@ -347,6 +376,20 @@ export class PaymentMade {
   referenceNo!: string | null;
   @Column({ name: 'cheque_no', type: 'varchar', length: 16, nullable: true })
   chequeNo!: string | null;
+  /** Foreign payments (B7): currency, rate on the payment date, amount in that currency. */
+  @Column({ type: 'char', length: 3, default: 'INR' }) currency!: string;
+  @Column({ name: 'exchange_rate', type: 'numeric', precision: 18, scale: 8, default: 1 })
+  exchangeRate!: string;
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
+  /** Realised exchange gain (positive) or loss (negative) in paise. */
+  @Column({ name: 'fx_gain_paise', type: 'bigint', default: 0, transformer: paiseTransformer })
+  fxGainPaise!: number;
   /** Bank, cash or credit card account the money left from. */
   @Column({ name: 'paid_through_account_id', type: 'uuid' }) paidThroughAccountId!: string;
   /** What the vendor gets. */
@@ -389,6 +432,14 @@ export class PayableApplication {
   @Column({ name: 'target_kind', type: 'varchar', length: 8 }) targetKind!: 'bill' | 'refund';
   @Column({ name: 'bill_id', type: 'uuid', nullable: true }) billId!: string | null;
   @money('amount_paise') amountPaise!: number;
+  /** Foreign amount settled (B7); null for INR. */
+  @Column({
+    name: 'fc_amount_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: paiseTransformer,
+  })
+  fcAmountPaise!: number | null;
   @Column({ name: 'applied_date', type: 'date' }) appliedDate!: string;
   @Column({ name: 'refund_account_id', type: 'uuid', nullable: true })
   refundAccountId!: string | null;

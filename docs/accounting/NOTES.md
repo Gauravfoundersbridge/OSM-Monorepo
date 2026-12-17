@@ -176,6 +176,8 @@ The web app reads the API URL from `VITE_ACCOUNTING_API_BASE_URL` (`app/frontend
 
 - GST outputs (B6): pure rules in `src/gst/*-rules.ts`; anything that would call a GSP goes through `GstAdapter` (`BOOKS_GSP_MODE=none|mock`). Integration tests set `mock`; never set it on a server customers use.
 
+- Automatic postings (B7): default rules in `src/automation/default-rules.ts`, every rule has a sample in `event-contracts.ts` and is tested against it; documents behind events in `event-documents.service.ts` (only for rules with a `default_key`). Foreign documents: rupee columns stay the truth, `fc_*` columns are the party's currency; never put foreign amounts in `*_paise` columns. Opening invoices and bills have `source = 'opening'` and are left out of every GST query. Raw SQL dates: cast `::text` (Windows runs in IST).
+
 ## Prompt to restart a session
 
 > I'm Satyam, building the Books (accounting) module of D2C OS in OSM-Monorepo (`app/backend/accounting-service`, branch `satyam-feat`). Read `CLAUDE.md`, `docs/accounting/PROGRESS.md`, `docs/accounting/NOTES.md`, `docs/accounting/README.md` and `docs/accounting/01-ledger-core.md`, then continue with the next step in PROGRESS.md. Specs 0–4 PDFs attached.

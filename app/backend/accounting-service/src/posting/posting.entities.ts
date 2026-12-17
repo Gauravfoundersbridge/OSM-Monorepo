@@ -23,6 +23,9 @@ export class PostingRule {
   @Column({ name: 'effective_from', type: 'date' }) effectiveFrom!: string;
   @Column({ name: 'effective_to', type: 'date', nullable: true }) effectiveTo!: string | null;
   @Column({ name: 'is_active', type: 'boolean' }) isActive!: boolean;
+  /** Spec 3 §9 default it was installed from (B7); kept on later versions. */
+  @Column({ name: 'default_key', type: 'varchar', length: 64, nullable: true })
+  defaultKey!: string | null;
   @Column({ name: 'created_by', type: 'varchar', length: 128 }) createdBy!: string;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
@@ -32,6 +35,8 @@ export enum InboxStatus {
   Posted = 'posted',
   Exception = 'exception',
   Ignored = 'ignored',
+  /** A rule matched that posts nothing (memo recovery, delivery under dispatch recognition). */
+  Skipped = 'skipped',
 }
 
 /** Every event Books receives, kept for idempotency, audit and replay. */

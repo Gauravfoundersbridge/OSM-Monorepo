@@ -55,6 +55,8 @@ export class InvoiceFieldsDto {
   @IsOptional() @IsIn(GST_TREATMENTS) gstTreatment?: GstTreatment;
   /** Default: the customer's shipping state, else their place of supply, else ours. */
   @IsOptional() @Matches(/^\d{2}$/) placeOfSupply?: string;
+  /** Foreign customers (B7): INR per unit on the invoice date; default the day's saved rate. */
+  @IsOptional() @Matches(/^\d{1,10}(\.\d{1,8})?$/) exchangeRate?: string;
   @IsOptional() @IsBoolean() reverseCharge?: boolean;
   /** Discount on the whole invoice, before tax (spread over the lines). */
   @IsOptional() @IsInt() @Min(0) @Max(MAX_PAISE) overallDiscountPaise?: number;

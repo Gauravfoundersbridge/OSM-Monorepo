@@ -52,6 +52,9 @@ export class CreatePostingRuleDto {
   @IsDateString({ strict: true }) @Matches(DATE) effectiveFrom!: string;
 }
 
+/** Internal: the B7 installer saves rules with the default they came from. */
+export type InstallRuleInput = CreatePostingRuleDto & { defaultKey?: string };
+
 export class ListRulesQuery {
   @IsUUID() entityId!: string;
   @IsOptional() @IsString() @MaxLength(96) eventType?: string;

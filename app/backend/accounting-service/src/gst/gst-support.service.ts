@@ -137,6 +137,8 @@ export class GstSupport {
         reg: registration.id,
       })
       .andWhere('i.invoiceNo IS NOT NULL AND i.invoiceDate BETWEEN :from AND :to', { from, to })
+      // Opening balances (B7) are balances brought forward, not supplies of the period.
+      .andWhere("i.source <> 'opening'")
       .orderBy('i.invoiceDate')
       .addOrderBy('i.invoiceNo')
       .getMany();

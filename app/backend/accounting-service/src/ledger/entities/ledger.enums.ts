@@ -142,6 +142,8 @@ export enum JournalSource {
   Bank = 'bank',
   Gst = 'gst',
   Tds = 'tds',
+  /** Month-end revaluation of foreign balances (B7). */
+  Fx = 'fx',
 }
 
 export enum JournalStatus {

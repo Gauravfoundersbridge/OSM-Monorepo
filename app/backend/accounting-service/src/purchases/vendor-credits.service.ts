@@ -1,3 +1,4 @@
+import { assertRupeeParty } from '../fx/fx-guard';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException, BusinessRulesException } from '../common/books-errors';
@@ -105,6 +106,12 @@ export class VendorCreditsService {
     actor: string,
   ): Promise<VendorCreditView> {
     return this.run(organisationId, async (manager) => {
+      await assertRupeeParty(
+        manager,
+        organisationId,
+        { contactId: dto.vendorId, billId: dto.billId },
+        'vendor credits',
+      );
       const credit = manager.create(VendorCredit, {
         organisationId,
         entityId: dto.entityId,

@@ -191,6 +191,8 @@ export class BillFieldsDto extends PurchaseHeaderDto {
   @IsOptional() @IsString() @Length(1, 64) billNo?: string;
   @IsOptional() @Matches(DATE, DATE_MSG) billDate?: string;
   @IsOptional() @Matches(DATE, DATE_MSG) dueDate?: string;
+  /** Foreign vendors (B7): INR per unit on the bill date; default the day's saved rate. */
+  @IsOptional() @Matches(/^\d{1,10}(\.\d{1,8})?$/) exchangeRate?: string;
   @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermsDays?: number | null;
   @IsOptional() @IsUUID() purchaseOrderId?: string | null;
   /** TDS section; default: the vendor's. `null` = no TDS on this bill. */
@@ -298,6 +300,11 @@ export class CreatePaymentMadeDto {
   /** Our bank's charges, on top. */
   @IsOptional() @IsInt() @Min(0) @Max(MAX_PAISE) bankChargesPaise?: number;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string;
+  /**
+   * Foreign parties (B7): the amount in their currency. `amountPaise` is then the rupees
+   * the bank shows, and allocation amounts are in the party's currency (all of it allocated).
+   */
+  @IsOptional() @IsInt() @Min(1) @Max(MAX_PAISE) fcAmountPaise?: number;
   /** Which bills it pays. Leave out to pay the oldest first; an empty list keeps it as an advance. */
   @IsOptional()
   @IsArray()

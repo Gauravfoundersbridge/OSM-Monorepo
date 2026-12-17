@@ -497,6 +497,7 @@ export class ReceivablesService {
     for (const a of apps.filter((x) => x.status === 'active')) {
       const invoice = await this.lockInvoice(manager, doc.organisationId, a.invoiceId!);
       invoice.balancePaise += a.amountPaise;
+      if (a.fcAmountPaise) invoice.fcBalancePaise = (invoice.fcBalancePaise ?? 0) + a.fcAmountPaise;
       await manager.save(invoice);
       Object.assign(a, { status: 'undone', undoneAt: new Date(), undoneBy: actor });
       await manager.save(a);

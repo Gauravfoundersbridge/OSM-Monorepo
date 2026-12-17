@@ -5,6 +5,7 @@ import { OrgContext } from '../common/org-context.service';
 import { Account } from '../ledger/entities/account.entity';
 import { AccountType } from '../ledger/entities/ledger.enums';
 import { LegalEntity } from '../legal-entities/legal-entity.entity';
+import { CURRENCIES } from '../fx/fx-rules';
 import { normaliseContact } from './contact-rules';
 import { Contact } from './contacts.entities';
 import { CreateContactDto, ListContactsQuery, UpdateContactDto } from './contacts.dto';
@@ -129,7 +130,7 @@ export class ContactsService {
       paymentTermsDays: dto.paymentTermsDays ?? null,
       creditLimitPaise: dto.creditLimitPaise ?? null,
       creditHold: dto.creditHold ?? false,
-      currency: 'INR',
+      currency: dto.currency ?? 'INR',
       receivableAccountId: dto.receivableAccountId ?? null,
       payableAccountId: dto.payableAccountId ?? null,
       deducteeKind: dto.deducteeKind ?? null,
@@ -159,6 +160,18 @@ export class ContactsService {
       const target = contact as unknown as Record<string, unknown>;
       const input = dto as unknown as Record<string, unknown>;
       for (const field of FIELDS) if (input[field] !== undefined) target[field] = input[field];
+      if (dto.currency !== undefined && dto.currency !== contact.currency) {
+        const [used] = await manager.query(
+          `SELECT 1 FROM books.journal_lines WHERE organisation_id = $1 AND party_id = $2 LIMIT 1`,
+          [organisationId, contact.id],
+        );
+        if (used)
+          throw new BusinessRuleException(
+            'contact.currency_in_use',
+            `${contact.displayName} has transactions in ${contact.currency}; make a new contact for ${dto.currency}`,
+          );
+        contact.currency = dto.currency;
+      }
       if (dto.isActive !== undefined) contact.isActive = dto.isActive;
       // A changed GSTIN or treatment re-derives the place of supply unless one was given.
       if ((dto.gstin !== undefined || dto.gstTreatment) && dto.placeOfSupply === undefined)
@@ -188,6 +201,10 @@ export class ContactsService {
   private async validate(manager: EntityManager, contact: Contact): Promise<void> {
     const { contact: normal, problems } = normaliseContact(contact);
     Object.assign(contact, normal);
+    if (contact.currency !== 'INR' && !CURRENCIES[contact.currency])
+      problems.push(`${contact.currency} is not a currency Books handles`);
+    if (contact.currency !== 'INR' && contact.gstin)
+      problems.push('A party with a GSTIN is in India: its documents are in INR');
     if (contact.receivableAccountId)
       problems.push(
         ...(await this.checkAccount(
