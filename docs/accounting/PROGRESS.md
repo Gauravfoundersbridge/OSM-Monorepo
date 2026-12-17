@@ -38,13 +38,14 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
   - CSV, Excel and PDF exports; saved views; scheduled reports through the sending log.
   - 349 unit and 137 integration tests (9 new for scenario 15).
 - **B8a screens** on **`satyam-books-b8a-fe`** (`26-b8a-screens.md`, with a step-by-step testing guide): Reports home (all reports by group, search, saved views), the report viewer (choices in the URL, drill-down to the ledger and documents, checks, Explain, Save view, Schedule, Excel/PDF/CSV) and Scheduled Reports. Two backend changes on `satyam-books-b8a-be`: blank parent amounts; balance sheet compares with the month before.
+- **B8b** on **`satyam-books-b8b-be`** and **`satyam-books-b8b-fe`** (`27-b8b-reports.md`, with a testing guide): the rest of the Spec 3 §16 catalogue — 47 registers (sales, receivables, purchases, banking, accountant, GST, TDS, inventory) and computed reports (cash-basis P&L, P&L by channel, ratios, movement of equity, bank and cash book, bank reconciliation statement, trial balance by period, GST liability, GSTR-9 pack). 351 unit and 142 integration tests; every report runs in the integration test with its checks tied.
 - Both team shells leave out the Books route (`20-books-design.md`).
-- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`), B7 34–38 (`23-b7-automation-close.md`), B8a 39–41 (`25-b8a-reports.md`).
+- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`), B7 34–38 (`23-b7-automation-close.md`), B8a 39–41 (`25-b8a-reports.md`), B8b 42–44 (`27-b8b-reports.md`).
 
 ## Next steps (in order)
 
-1. PRs for B8a into `satyam-feat`, backend first. Try B8a with `26-b8a-screens.md`. Try B6 and B7 by hand with `22-b6-screens.md` and `24-b7-screens.md` (test company).
-2. B8b (rest of the report catalogue), B8c (auditor pack), B8d (acceptance and performance).
+1. PRs for B8a and B8b into `satyam-feat`, each backend first. Try them with `26-b8a-screens.md` and `27-b8b-reports.md`. Try B6 and B7 by hand with `22-b6-screens.md` and `24-b7-screens.md` (test company).
+2. B8c (auditor pack and auditor access), then B8d (acceptance scenarios and performance).
 3. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
 4. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
 5. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
@@ -67,6 +68,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-17 (5)
+
+- B8b on `satyam-books-b8b-be` and `satyam-books-b8b-fe` (`27-b8b-reports.md`).
+- Found by the browser run and fixed: wide registers scrolled sideways (compact columns, wrapping text, empty Cess column left out); one-account bank book showed an "All accounts" total. A catalogue code clash (`fx_gain_loss`) found by the run-every-report test.
+- Verified: 351 unit tests, 142 integration tests in 13 suites, 169 web tests, lint, typecheck, build.
 
 ### 2026-12-17 (4)
 

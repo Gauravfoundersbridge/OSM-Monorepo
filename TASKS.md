@@ -57,7 +57,8 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B7 screens (`docs/accounting/24-b7-screens.md`)
   - [x] B8a backend: report viewer, P&L, balance sheet, cash flow, AR/AP ageing, exports, views, schedules (`docs/accounting/25-b8a-reports.md`)
   - [x] B8a screens (`docs/accounting/26-b8a-screens.md`)
-  - [ ] B8b rest of the report catalogue · [ ] B8c auditor pack · [ ] B8d acceptance and performance
+  - [x] B8b rest of the report catalogue (`docs/accounting/27-b8b-reports.md`)
+  - [ ] B8c auditor pack · [ ] B8d acceptance and performance
   - [ ] B6 with a GSP (when one is chosen)
   - [x] Books screens in the platform design of 14 Dec (`docs/accounting/20-books-design.md`)
   - [ ] Mount Books in the platform shell (route, `modules.ts`, shared files) — with Gaurav/Nisha

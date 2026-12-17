@@ -7,7 +7,9 @@ import { dayBefore, fiscalYearFor } from '../ledger/fiscal-calendar';
 import { LegalEntity } from '../legal-entities/legal-entity.entity';
 import { todayInIndia } from '../tax/tax-rates.service';
 import { ageItems, AgeingBasis, bucketsFor, OpenItemInput, summarise } from './ageing';
+import { GST_STATES } from '../tax/gstin';
 import { ReportCatalogueEntry, REPORT_CATALOGUE, reportDefinition } from './report-catalogue';
+import { RegisterDef, registerOf } from './registers';
 import {
   Cell,
   percentChange,
@@ -19,6 +21,7 @@ import {
 import {
   asOfDates,
   ColumnSplit,
+  daysBetween,
   comparisonPeriod,
   DateRange,
   rangeLabel,
@@ -35,6 +38,7 @@ import {
   Balances,
   cashFlow,
   profitAndLoss,
+  retainedEarningsAccount,
   StatementRow,
 } from './statements';
 
@@ -117,8 +121,29 @@ export class FinancialReportsService {
           return this.ageing(ctx, 'payable', 'details');
         case 'trial_balance':
           return this.trialBalance(ctx);
-        default:
+        case 'movement_of_equity':
+          return this.movementOfEquity(ctx);
+        case 'business_ratios':
+          return this.ratios(ctx);
+        case 'pl_by_channel':
+          return this.profitByChannel(ctx);
+        case 'bank_book':
+          return this.book(ctx, 'bank');
+        case 'cash_book':
+          return this.book(ctx, 'cash');
+        case 'bank_reconciliation_statement':
+          return this.bankReconciliation(ctx);
+        case 'trial_balance_by_period':
+          return this.trialBalanceByPeriod(ctx);
+        case 'gst_liability':
+          return this.gstLiability(ctx);
+        case 'gstr9_pack':
+          return this.gstr9(ctx);
+        default: {
+          const register = registerOf(code);
+          if (register) return this.register(ctx, register);
           throw new NotFoundException(`Report ${code} not found`);
+        }
       }
     });
   }
@@ -234,7 +259,15 @@ export class FinancialReportsService {
       gstRegistrationId: ctx.query.gstRegistrationId,
     };
     const filtered = Object.values(filters).some(Boolean);
-    const balances = await this.sums(ctx, periods, { filters });
+    const cash = ctx.query.accounting === 'cash';
+    if (cash && filtered)
+      throw new BusinessRuleException(
+        'report.cash_filter',
+        'Cash basis is for the whole company: clear the GSTIN filter',
+      );
+    const balances = cash
+      ? await this.cashSums(ctx, periods)
+      : await this.sums(ctx, periods, { filters });
     const format = ctx.query.format ?? 'standard';
     const built = profitAndLoss(
       accounts.filter(isPl),
@@ -246,6 +279,7 @@ export class FinancialReportsService {
 
     const checks: ReportCheck[] = [];
     if (
+      !cash &&
       !filtered &&
       !compared &&
       ctx.query.columns !== 'month' &&
@@ -283,6 +317,12 @@ export class FinancialReportsService {
       checks,
       params: { ...this.baseParams(ctx), from: range.from, to: range.to, format },
       total: periods.length > 1 && !compared ? range : undefined,
+      basis: cash ? 'cash' : 'accrual',
+      notes: cash
+        ? [
+            'Cash basis: an invoice’s income counts when the customer pays it, in proportion to the amount paid (a bill’s cost when you pay it). Entries not from invoices, bills or credit notes count on their date. Orders collected by a gateway, COD courier or marketplace count on the invoice date.',
+          ]
+        : undefined,
     });
   }
 
@@ -711,6 +751,1029 @@ export class FinancialReportsService {
     };
   }
 
+  // ------------------------------------------------------------ B8b: registers
+
+  private async register(ctx: Ctx, def: RegisterDef): Promise<ReportResult> {
+    let range: DateRange;
+    if (def.dates === 'period') range = this.range(ctx, 'this_month');
+    else if (def.dates === 'as_of') {
+      const to = this.range(ctx, 'today').to;
+      range = { from: to, to };
+    } else range = { from: ctx.today, to: ctx.today };
+    // Every parameter typed once, so queries may leave some unused.
+    const typed =
+      'WITH _params AS (SELECT $1::uuid, $2::uuid, $3::date, $4::date, $5::uuid, $6::uuid)';
+    const body = def.sql.trim();
+    const sql = /^WITH\s/i.test(body) ? `${typed}, ${body.slice(5)}` : `${typed} ${body}`;
+    const raw: Array<Record<string, unknown>> = await ctx.manager.query(sql, [
+      ctx.org,
+      ctx.entity.id,
+      range.from,
+      range.to,
+      ctx.query.accountId ?? null,
+      ctx.query.partyId ?? null,
+    ]);
+    const columns = def.columns.map((c) =>
+      c.kind === 'money' ? { ...c, from: range.from, to: range.to } : c,
+    );
+    const stateText = (code: unknown) =>
+      typeof code === 'string' && GST_STATES[code]
+        ? `${code} · ${GST_STATES[code]}`
+        : (code as string | null);
+    const rows: ReportRow[] = raw.map((r, n) => {
+      const cells: Record<string, Cell> = {};
+      for (const c of columns.slice(1)) {
+        const v = r[c.key];
+        cells[c.key] =
+          v === null || v === undefined
+            ? null
+            : c.kind === 'money' || c.kind === 'number'
+              ? Number(v)
+              : def.stateKeys?.includes(c.key)
+                ? stateText(v)
+                : String(v);
+      }
+      const kind = r._kind as string | null;
+      const id = r._id as string | null;
+      const account = r._account as string | null;
+      const party = r._party as string | null;
+      return {
+        key: `r${n}`,
+        label: String((def.stateKeys?.includes('label') ? stateText(r.label) : r.label) ?? '—'),
+        level: Number(r._level ?? 0),
+        style: ((r._style as string) ??
+          (party || account ? 'account' : 'detail')) as ReportRow['style'],
+        cells,
+        drill:
+          kind && id
+            ? { kind: 'document', documentKind: kind, id }
+            : account
+              ? { kind: 'ledger', accountId: account }
+              : party && def.partyReport
+                ? { kind: 'report', code: def.partyReport, params: { partyId: party } }
+                : undefined,
+      };
+    });
+    const checks: ReportCheck[] = [];
+    if (!def.noTotal && rows.length) {
+      const total: Record<string, Cell> = {};
+      for (const c of columns.slice(1))
+        if (c.kind === 'money' && !def.noSum?.includes(c.key))
+          total[c.key] = rows.reduce((t, row) => t + (Number(row.cells[c.key]) || 0), 0);
+      rows.push({ key: 'total', label: 'Total', level: 0, style: 'grand_total', cells: total });
+      if (def.control && !ctx.query.partyId) {
+        const [row] = await ctx.manager.query(
+          `SELECT COALESCE(sum(l.debit_base_paise - l.credit_base_paise), 0)::bigint AS net
+             FROM books.journal_lines l
+             JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft'
+             JOIN books.accounts a ON a.id = l.account_id AND a.account_type = $3
+            WHERE l.organisation_id = $1 AND l.entity_id = $2 AND l.journal_date <= $4`,
+          [ctx.org, ctx.entity.id, def.control, range.to],
+        );
+        const balance = Number(row.net) * (def.control === 'accounts_payable' ? -1 : 1);
+        const closing = Number(total.closing ?? 0);
+        checks.push({
+          label: `Equals the ${def.control === 'accounts_payable' ? 'accounts payable' : 'accounts receivable'} balance`,
+          ok: closing === balance,
+          detail: `On ${shortDate(range.to)}: ${rupeesText(balance)}`,
+        });
+      }
+    }
+    // Cess is rare: its column is left out when nothing has any.
+    const shown = columns.filter(
+      (c) => c.key !== 'cess' || rows.some((r) => Number(r.cells.cess ?? 0) !== 0),
+    );
+    const definition = reportDefinition(def.code)!;
+    return {
+      code: def.code,
+      title: definition.name,
+      entityName: ctx.entity.legalName,
+      subtitle:
+        def.dates === 'period'
+          ? rangeLabel(range)
+          : def.dates === 'as_of'
+            ? `As of ${shortDate(range.to)}`
+            : `Today, ${shortDate(range.to)}`,
+      basis: 'accrual',
+      columns: shown,
+      rows,
+      checks,
+      explain: definition.explain,
+      notes: def.note ? [def.note] : undefined,
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  // ------------------------------------------------------------ B8b: cash basis
+
+  /**
+   * P&L account sums on cash basis, one range per column: an invoice's (bill's) income
+   * (cost) counts in proportion to what was paid on it in the range; a credit note's
+   * (vendor credit's) as it is refunded; everything else on its own date. Voided documents
+   * and their reversals count nothing.
+   */
+  private async cashSums(ctx: Ctx, ranges: DateRange[]): Promise<Balances> {
+    const out: Balances = new Map();
+    for (const [i, r] of ranges.entries()) {
+      const rows: Array<{ account_id: string; net: string }> = await ctx.manager.query(
+        `WITH docs AS (
+           SELECT j.id, j.status, j.journal_date, j.source_kind, j.source_id, j.reversal_of_id,
+                  o.source_kind AS orig_kind
+             FROM books.journals j LEFT JOIN books.journals o ON o.id = j.reversal_of_id
+            WHERE j.organisation_id = $1 AND j.entity_id = $2 AND j.status <> 'draft'),
+         f AS (
+           SELECT d.id, CASE
+             WHEN d.orig_kind IN ('invoice', 'bill', 'credit_note', 'vendor_credit') THEN 0
+             WHEN d.source_kind IN ('invoice', 'bill', 'credit_note', 'vendor_credit') AND d.status = 'reversed' THEN 0
+             WHEN d.source_kind = 'invoice' THEN (
+               SELECT CASE WHEN i.collected_via IS NOT NULL THEN (CASE WHEN d.journal_date BETWEEN $3 AND $4 THEN 1 ELSE 0 END)
+                           ELSE COALESCE((SELECT sum(a.amount_paise) FROM books.receivable_applications a
+                                           WHERE a.invoice_id = i.id AND a.status = 'active' AND a.source_kind = 'payment'
+                                             AND a.applied_date BETWEEN $3 AND $4), 0)::numeric / NULLIF(i.total_paise, 0) END
+                 FROM books.invoices i WHERE i.id::text = d.source_id)
+             WHEN d.source_kind = 'credit_note' THEN (
+               SELECT COALESCE((SELECT sum(a.amount_paise) FROM books.receivable_applications a
+                                 WHERE a.credit_note_id = n.id AND a.status = 'active' AND a.target_kind = 'refund'
+                                   AND a.applied_date BETWEEN $3 AND $4), 0)::numeric / NULLIF(n.total_paise, 0)
+                 FROM books.credit_notes n WHERE n.id::text = d.source_id)
+             WHEN d.source_kind = 'bill' THEN (
+               SELECT COALESCE((SELECT sum(a.amount_paise) FROM books.payable_applications a
+                                 WHERE a.bill_id = b.id AND a.status = 'active' AND a.source_kind = 'payment'
+                                   AND a.applied_date BETWEEN $3 AND $4), 0)::numeric / NULLIF(b.payable_paise, 0)
+                 FROM books.bills b WHERE b.id::text = d.source_id)
+             WHEN d.source_kind = 'vendor_credit' THEN (
+               SELECT COALESCE((SELECT sum(a.amount_paise) FROM books.payable_applications a
+                                 WHERE a.vendor_credit_id = v.id AND a.status = 'active' AND a.target_kind = 'refund'
+                                   AND a.applied_date BETWEEN $3 AND $4), 0)::numeric / NULLIF(v.total_paise, 0)
+                 FROM books.vendor_credits v WHERE v.id::text = d.source_id)
+             WHEN d.journal_date BETWEEN $3 AND $4 THEN 1 ELSE 0 END AS factor
+           FROM docs d)
+         SELECT l.account_id, round(sum((l.debit_base_paise - l.credit_base_paise) * f.factor))::bigint AS net
+           FROM books.journal_lines l
+           JOIN f ON f.id = l.journal_id AND COALESCE(f.factor, 0) <> 0
+           JOIN books.accounts a ON a.id = l.account_id
+              AND a.account_type IN ('income', 'other_income', 'cost_of_goods_sold', 'expense', 'other_expense')
+          WHERE l.organisation_id = $1
+          GROUP BY l.account_id`,
+        [ctx.org, ctx.entity.id, r.from, r.to],
+      );
+      for (const row of rows) {
+        const values = out.get(row.account_id) ?? ranges.map(() => 0);
+        values[i] = Number(row.net);
+        out.set(row.account_id, values);
+      }
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ B8b: equity, ratios, channels
+
+  private async movementOfEquity(ctx: Ctx): Promise<ReportResult> {
+    const range = this.range(ctx, 'this_fy');
+    const accounts = await this.accounts(ctx);
+    const sums = await this.sums(ctx, [
+      { from: null, to: dayBefore(range.from) },
+      { from: range.from, to: range.to },
+    ]);
+    const credits = await this.sideSums(ctx, range);
+    const retained = retainedEarningsAccount(accounts.filter((a) => !isPl(a)));
+    const profitBefore = this.profitOf(accounts, sums, 2)[0];
+    const profit = this.profitOf(accounts, sums, 2)[1];
+    const columns: ReportColumn[] = [
+      { key: 'label', label: 'Equity', kind: 'text' },
+      money('opening', `On ${shortDate(dayBefore(range.from))}`),
+      money('profit', 'Profit for the period', range),
+      money('added', 'Added', range),
+      money('reduced', 'Taken out', range),
+      money('closing', `On ${shortDate(range.to)}`),
+    ];
+    const rows: ReportRow[] = [];
+    const total = { opening: 0, profit: 0, added: 0, reduced: 0, closing: 0 };
+    const equity = accounts.filter((a) => a.type === AccountType.Equity);
+    const list = retained ? equity : [...equity, null];
+    for (const a of list) {
+      const isRetained = a === null || a.id === retained?.id;
+      const before = a ? -(sums.get(a.id)?.[0] ?? 0) : 0;
+      const side = a ? (credits.get(a.id) ?? { debit: 0, credit: 0 }) : { debit: 0, credit: 0 };
+      const opening = before + (isRetained ? profitBefore : 0);
+      const p = isRetained ? profit : 0;
+      const closing = opening + p + side.credit - side.debit;
+      if (!opening && !p && !side.credit && !side.debit && ctx.query.showZero !== 'true') continue;
+      rows.push({
+        key: a ? `acct:${a.id}` : 'retained_earnings',
+        label: a
+          ? isRetained
+            ? `${a.name} and surplus`
+            : a.name
+          : 'Retained earnings and surplus',
+        accountCode: a?.code,
+        level: 0,
+        style: 'account',
+        cells: { opening, profit: p, added: side.credit, reduced: side.debit, closing },
+        drill: a ? { kind: 'ledger', accountId: a.id } : undefined,
+        formula: isRetained
+          ? 'Earlier profit kept in the business, plus this period’s profit'
+          : undefined,
+      });
+      total.opening += opening;
+      total.profit += p;
+      total.added += side.credit;
+      total.reduced += side.debit;
+      total.closing += closing;
+    }
+    rows.push({
+      key: 'total',
+      label: 'Total equity',
+      level: 0,
+      style: 'grand_total',
+      cells: { ...total },
+    });
+    return {
+      code: 'movement_of_equity',
+      title: reportDefinition('movement_of_equity')!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: rangeLabel(range),
+      basis: 'accrual',
+      columns,
+      rows,
+      checks: [],
+      explain: reportDefinition('movement_of_equity')!.explain,
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  /** Debits and credits per account in a range (both sides, not netted). */
+  private async sideSums(
+    ctx: Ctx,
+    range: DateRange,
+  ): Promise<Map<string, { debit: number; credit: number }>> {
+    const rows: Array<{ account_id: string; d: string; c: string }> = await ctx.manager.query(
+      `SELECT l.account_id, sum(l.debit_base_paise)::bigint AS d, sum(l.credit_base_paise)::bigint AS c
+         FROM books.journal_lines l JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft'
+        WHERE l.organisation_id = $1 AND l.entity_id = $2 AND l.journal_date BETWEEN $3 AND $4
+        GROUP BY l.account_id`,
+      [ctx.org, ctx.entity.id, range.from, range.to],
+    );
+    return new Map(rows.map((r) => [r.account_id, { debit: Number(r.d), credit: Number(r.c) }]));
+  }
+
+  private async ratios(ctx: Ctx): Promise<ReportResult> {
+    const range = this.range(ctx, 'this_fy');
+    const end = range.to < ctx.today ? range.to : ctx.today;
+    const accounts = await this.accounts(ctx);
+    const pl = await this.sums(ctx, [{ from: range.from, to: end }]);
+    const bs = await this.sums(ctx, [{ from: null, to: end }]);
+    const sumTypes = (b: Balances, types: AccountType[], sign = 1) =>
+      accounts
+        .filter((a) => types.includes(a.type))
+        .reduce((t, a) => t + sign * (b.get(a.id)?.[0] ?? 0), 0);
+    const T = AccountType;
+    const revenue = sumTypes(pl, [T.Income], -1);
+    const cogs = sumTypes(pl, [T.CostOfGoodsSold]);
+    const opex = sumTypes(pl, [T.Expense]);
+    const other = sumTypes(pl, [T.OtherIncome], -1) - sumTypes(pl, [T.OtherExpense]);
+    const gross = revenue - cogs;
+    const operating = gross - opex;
+    const net = operating + other;
+    const stock = sumTypes(bs, [T.Stock]);
+    const receivables = sumTypes(bs, [T.AccountsReceivable]);
+    const currentAssets = sumTypes(bs, [
+      T.Cash,
+      T.Bank,
+      T.AccountsReceivable,
+      T.OtherCurrentAsset,
+      T.InputTax,
+      T.PaymentClearing,
+      T.Stock,
+    ]);
+    const currentLiabilities = sumTypes(
+      bs,
+      [T.AccountsPayable, T.CreditCard, T.OtherCurrentLiability, T.OutputTax, T.TdsPayable],
+      -1,
+    );
+    const payables = sumTypes(bs, [T.AccountsPayable], -1);
+    const debt = sumTypes(bs, [T.LongTermLiability, T.NonCurrentLiability, T.OtherLiability], -1);
+    const equity = sumTypes(bs, [T.Equity], -1) + this.profitOf(accounts, bs, 1)[0];
+    const days = daysBetween(range.from, end) + 1;
+    const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—');
+    const times = (a: number, b: number) => (b ? `${(a / b).toFixed(2)} : 1` : '—');
+    const inDays = (a: number, b: number) => (b ? `${Math.round((a / b) * days)} days` : '—');
+    const line = (
+      key: string,
+      label: string,
+      value: string,
+      formula: string,
+      level = 1,
+    ): ReportRow => ({
+      key,
+      label,
+      level,
+      style: 'account',
+      cells: { value, formula },
+    });
+    const head = (key: string, label: string): ReportRow => ({
+      key,
+      label,
+      level: 0,
+      style: 'section',
+      cells: {},
+    });
+    const rows: ReportRow[] = [
+      head('sec:profit', 'Profitability'),
+      line(
+        'gross_margin',
+        'Gross profit margin',
+        pct(gross, revenue),
+        'Gross profit ÷ operating income',
+      ),
+      line(
+        'operating_margin',
+        'Operating profit margin',
+        pct(operating, revenue),
+        'Operating profit ÷ operating income',
+      ),
+      line('net_margin', 'Net profit margin', pct(net, revenue), 'Net profit ÷ operating income'),
+      line(
+        'roe',
+        'Return on equity',
+        pct(net, equity),
+        'Net profit ÷ equity at the end (not annualised)',
+      ),
+      head('sec:liquidity', 'Paying the bills'),
+      line(
+        'current',
+        'Current ratio',
+        times(currentAssets, currentLiabilities),
+        'Current assets ÷ current liabilities (above 1 is comfortable)',
+      ),
+      line(
+        'quick',
+        'Quick ratio',
+        times(currentAssets - stock, currentLiabilities),
+        '(Current assets − stock) ÷ current liabilities',
+      ),
+      line('debt_equity', 'Debt to equity', times(debt, equity), 'Long-term borrowings ÷ equity'),
+      head('sec:working', 'Working capital'),
+      line(
+        'dso',
+        'Days to collect from customers',
+        inDays(receivables, revenue),
+        `Accounts receivable ÷ income × ${days} days`,
+      ),
+      line(
+        'dpo',
+        'Days to pay vendors',
+        inDays(payables, cogs + opex),
+        `Accounts payable ÷ (cost of goods sold + expenses) × ${days} days`,
+      ),
+      line(
+        'dio',
+        'Days of stock',
+        inDays(stock, cogs),
+        `Stock ÷ cost of goods sold × ${days} days`,
+      ),
+    ];
+    return {
+      code: 'business_ratios',
+      title: reportDefinition('business_ratios')!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: `${rangeLabel({ from: range.from, to: end })} · balances on ${shortDate(end)}`,
+      basis: 'accrual',
+      columns: [
+        { key: 'label', label: 'Ratio', kind: 'text' },
+        { key: 'value', label: 'Value', kind: 'text' },
+        { key: 'formula', label: 'How it is worked out', kind: 'text' },
+      ],
+      rows,
+      checks: [],
+      explain: reportDefinition('business_ratios')!.explain,
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  private async profitByChannel(ctx: Ctx): Promise<ReportResult> {
+    const range = this.range(ctx, 'this_month');
+    const accounts = await this.accounts(ctx);
+    const raw: Array<{ account_id: string; channel: string; net: string }> =
+      await ctx.manager.query(
+        `SELECT l.account_id,
+              COALESCE(NULLIF(l.dimensions->>'channel', ''),
+                       CASE WHEN a.system_key LIKE 'sales_revenue.%' THEN substr(a.system_key, 15) END,
+                       CASE WHEN p.system_key LIKE 'sales_revenue.%' THEN substr(p.system_key, 15) END,
+                       'none') AS channel,
+              sum(l.debit_base_paise - l.credit_base_paise)::bigint AS net
+         FROM books.journal_lines l
+         JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft'
+         JOIN books.accounts a ON a.id = l.account_id
+              AND a.account_type IN ('income', 'other_income', 'cost_of_goods_sold', 'expense', 'other_expense')
+         LEFT JOIN books.accounts p ON p.id = a.parent_id
+        WHERE l.organisation_id = $1 AND l.entity_id = $2 AND l.journal_date BETWEEN $3 AND $4
+        GROUP BY 1, 2`,
+        [ctx.org, ctx.entity.id, range.from, range.to],
+      );
+    const known = ['website', 'marketplace', 'b2b', 'quick_commerce'];
+    const found = [...new Set(raw.map((r) => r.channel))].sort(
+      (a, b) => (known.indexOf(a) + 1 || 99) - (known.indexOf(b) + 1 || 99) || a.localeCompare(b),
+    );
+    if (!found.length) found.push('none');
+    const balances: Balances = new Map();
+    for (const r of raw) {
+      const values = balances.get(r.account_id) ?? found.map(() => 0);
+      values[found.indexOf(r.channel)] += Number(r.net);
+      balances.set(r.account_id, values);
+    }
+    const built = profitAndLoss(
+      accounts.filter(isPl),
+      balances,
+      found.length,
+      'standard',
+      ctx.query.showZero === 'true',
+    );
+    const LABELS: Record<string, string> = {
+      website: 'Website',
+      marketplace: 'Marketplaces',
+      b2b: 'B2B',
+      quick_commerce: 'Quick commerce',
+      none: 'Not by channel',
+    };
+    const periods = found.map((c, i) => ({
+      key: `c${i}`,
+      label: LABELS[c] ?? c.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase()),
+      ...range,
+    }));
+    return this.result(ctx, 'pl_by_channel', {
+      subtitle: rangeLabel(range),
+      periods,
+      compared: false,
+      rows: built.rows,
+      checks: [],
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      total: found.length > 1 ? range : undefined,
+      notes: [
+        'Sales go to a channel by their sales account (Sales - Website, Sales - Marketplaces…). Costs and fees appear under a channel only when the event that posted them names it; the rest are under “Not by channel”.',
+      ],
+    });
+  }
+
+  // ------------------------------------------------------------ B8b: bank and cash book, BRS
+
+  private async book(ctx: Ctx, kind: 'bank' | 'cash'): Promise<ReportResult> {
+    const range = this.range(ctx, 'this_month');
+    const accounts = (await this.accounts(ctx)).filter(
+      (a) =>
+        a.type === (kind === 'bank' ? AccountType.Bank : AccountType.Cash) &&
+        (!ctx.query.accountId || a.id === ctx.query.accountId),
+    );
+    const ids = accounts.map((a) => a.id);
+    const opening = await this.sums(ctx, [{ from: null, to: dayBefore(range.from) }]);
+    const lines: Array<Record<string, string | null>> = ids.length
+      ? await ctx.manager.query(
+          `SELECT l.account_id, j.id AS journal_id, j.journal_no, l.journal_date::text AS date,
+                  COALESCE(l.description, j.narration, initcap(replace(j.source_kind::text, '_', ' '))) AS description,
+                  (SELECT c.display_name FROM books.contacts c WHERE c.id = l.party_id) AS party,
+                  l.debit_base_paise::bigint AS receipt, l.credit_base_paise::bigint AS payment
+             FROM books.journal_lines l JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft'
+            WHERE l.organisation_id = $1 AND l.entity_id = $2 AND l.account_id = ANY($3::uuid[])
+              AND l.journal_date BETWEEN $4 AND $5
+            ORDER BY l.journal_date, j.posted_at, j.journal_no, l.line_no
+            LIMIT 5000`,
+          [ctx.org, ctx.entity.id, ids, range.from, range.to],
+        )
+      : [];
+    const rows: ReportRow[] = [];
+    let totalIn = 0;
+    let totalOut = 0;
+    for (const a of accounts) {
+      const mine = lines.filter((l) => l.account_id === a.id);
+      let balance = opening.get(a.id)?.[0] ?? 0;
+      if (!mine.length && !balance && ctx.query.showZero !== 'true') continue;
+      rows.push({
+        key: `sec:${a.id}`,
+        label: `${a.code} ${a.name}`,
+        level: 0,
+        style: 'section',
+        cells: {},
+      });
+      rows.push({
+        key: `open:${a.id}`,
+        label: 'Opening balance',
+        level: 1,
+        style: 'account',
+        cells: { balance },
+      });
+      let inflow = 0;
+      let outflow = 0;
+      for (const l of mine) {
+        const receipt = Number(l.receipt);
+        const payment = Number(l.payment);
+        balance += receipt - payment;
+        inflow += receipt;
+        outflow += payment;
+        rows.push({
+          key: `line:${rows.length}`,
+          label: [l.description, l.party].filter(Boolean).join(' · '),
+          level: 1,
+          style: 'detail',
+          cells: {
+            date: l.date,
+            entry: l.journal_no,
+            receipt: receipt || null,
+            payment: payment || null,
+            balance,
+          },
+          drill: { kind: 'document', documentKind: 'journal', id: l.journal_id as string },
+        });
+      }
+      rows.push({
+        key: `close:${a.id}`,
+        label: 'Closing balance',
+        level: 1,
+        style: 'total',
+        cells: { receipt: inflow, payment: outflow, balance },
+        drill: { kind: 'ledger', accountId: a.id },
+      });
+      totalIn += inflow;
+      totalOut += outflow;
+    }
+    const code = kind === 'bank' ? 'bank_book' : 'cash_book';
+    return {
+      code,
+      title: reportDefinition(code)!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: rangeLabel(range),
+      basis: 'accrual',
+      columns: [
+        { key: 'label', label: 'Description', kind: 'text' },
+        { key: 'date', label: 'Date', kind: 'date' },
+        { key: 'entry', label: 'Entry', kind: 'text' },
+        money('receipt', 'Receipts', range),
+        money('payment', 'Payments', range),
+        money('balance', 'Balance', range),
+      ],
+      rows:
+        rows.filter((r) => r.style === 'section').length > 1
+          ? [
+              ...rows,
+              {
+                key: 'total',
+                label: 'All accounts',
+                level: 0,
+                style: 'grand_total',
+                cells: { receipt: totalIn, payment: totalOut },
+              },
+            ]
+          : rows,
+      checks: [],
+      explain: reportDefinition(code)!.explain,
+      notes:
+        lines.length >= 5000
+          ? ['Only the first 5,000 lines: choose one account or shorter dates.']
+          : undefined,
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  private async bankReconciliation(ctx: Ctx): Promise<ReportResult> {
+    const asOf = this.range(ctx, 'today').to;
+    const banks: Array<{
+      id: string;
+      account_id: string;
+      name: string;
+      opening_journal_id: string | null;
+    }> = await ctx.manager.query(
+      `SELECT id, account_id, name, opening_journal_id FROM books.bank_accounts
+          WHERE organisation_id = $1 AND entity_id = $2 AND ($3::uuid IS NULL OR account_id = $3::uuid) ORDER BY name`,
+      [ctx.org, ctx.entity.id, ctx.query.accountId ?? null],
+    );
+    const rows: ReportRow[] = [];
+    const checks: ReportCheck[] = [];
+    for (const b of banks) {
+      const [book] = await ctx.manager.query(
+        `SELECT COALESCE(sum(l.debit_base_paise - l.credit_base_paise), 0)::bigint AS net
+           FROM books.journal_lines l JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft'
+          WHERE l.organisation_id = $1 AND l.account_id = $2 AND l.journal_date <= $3`,
+        [ctx.org, b.account_id, asOf],
+      );
+      // Entries not yet in the bank on the date: not cleared against a statement line by then
+      // (opening balances count as cleared).
+      const open: Array<Record<string, string | null>> = await ctx.manager.query(
+        `SELECT j.id AS journal_id, j.journal_no, l.journal_date::text AS date,
+                COALESCE(l.description, j.narration) AS description,
+                l.debit_base_paise::bigint AS receipt, l.credit_base_paise::bigint AS payment
+           FROM books.journal_lines l JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft'
+          WHERE l.organisation_id = $1 AND l.account_id = $2 AND l.journal_date <= $3
+            AND j.type <> 'opening' AND j.id IS DISTINCT FROM $4::uuid
+            AND NOT EXISTS (
+              SELECT 1 FROM books.bank_clearings c JOIN books.bank_transactions t ON t.id = c.bank_transaction_id
+               WHERE c.journal_line_id = l.id AND t.txn_date <= $3)
+          ORDER BY l.journal_date`,
+        [ctx.org, b.account_id, asOf, b.opening_journal_id],
+      );
+      const [statement] = await ctx.manager.query(
+        `SELECT balance_paise::bigint AS balance, txn_date::text AS date FROM books.bank_transactions
+          WHERE organisation_id = $1 AND bank_account_id = $2 AND txn_date <= $3 AND balance_paise IS NOT NULL
+          ORDER BY txn_date DESC, created_at DESC LIMIT 1`,
+        [ctx.org, b.id, asOf],
+      );
+      const books = Number(book.net);
+      const notPaid = open.filter((o) => Number(o.payment) > 0);
+      const notCredited = open.filter((o) => Number(o.receipt) > 0);
+      const add = notPaid.reduce((t, o) => t + Number(o.payment), 0);
+      const less = notCredited.reduce((t, o) => t + Number(o.receipt), 0);
+      const bank = books + add - less;
+      const item = (o: Record<string, string | null>, amount: number): ReportRow => ({
+        key: `item:${rows.length}`,
+        label: `${o.journal_no} · ${o.description ?? ''}`,
+        level: 2,
+        style: 'detail',
+        cells: { date: o.date, amount },
+        drill: { kind: 'document', documentKind: 'journal', id: o.journal_id as string },
+      });
+      rows.push(
+        { key: `sec:${b.id}`, label: b.name, level: 0, style: 'section', cells: {} },
+        {
+          key: `books:${b.id}`,
+          label: 'Balance as per Books',
+          level: 1,
+          style: 'account',
+          cells: { amount: books },
+          drill: { kind: 'ledger', accountId: b.account_id },
+        },
+        {
+          key: `add:${b.id}`,
+          label: 'Add: payments made but not yet out of the bank',
+          level: 1,
+          style: 'subtotal',
+          cells: { amount: add },
+        },
+        ...notPaid.map((o) => item(o, Number(o.payment))),
+        {
+          key: `less:${b.id}`,
+          label: 'Less: deposits not yet credited by the bank',
+          level: 1,
+          style: 'subtotal',
+          cells: { amount: -less },
+        },
+        ...notCredited.map((o) => item(o, -Number(o.receipt))),
+        {
+          key: `bank:${b.id}`,
+          label: 'Balance as per bank (worked out)',
+          level: 1,
+          style: 'total',
+          cells: { amount: bank },
+        },
+      );
+      if (statement) {
+        const actual = Number(statement.balance);
+        rows.push({
+          key: `stmt:${b.id}`,
+          label: `Balance on the bank statement (${shortDate(statement.date)})`,
+          level: 1,
+          style: 'account',
+          cells: { amount: actual },
+        });
+        checks.push({
+          label: `${b.name}: worked-out balance equals the statement`,
+          ok: actual === bank,
+          detail:
+            actual === bank
+              ? 'Reconciled'
+              : `Difference ${rupeesText(bank - actual)}: import the latest statement and match its lines`,
+        });
+      }
+    }
+    return {
+      code: 'bank_reconciliation_statement',
+      title: reportDefinition('bank_reconciliation_statement')!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: `As of ${shortDate(asOf)}`,
+      basis: 'accrual',
+      columns: [
+        { key: 'label', label: 'Bank account', kind: 'text' },
+        { key: 'date', label: 'Date', kind: 'date' },
+        money('amount', 'Amount', {
+          from: fiscalYearFor(asOf, ctx.entity.fyStartMonth).start,
+          to: asOf,
+        }),
+      ],
+      rows,
+      checks,
+      explain: reportDefinition('bank_reconciliation_statement')!.explain,
+      params: { ...this.baseParams(ctx), from: asOf, to: asOf },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  // ------------------------------------------------------------ B8b: TB by period, GST
+
+  private async trialBalanceByPeriod(ctx: Ctx): Promise<ReportResult> {
+    const range = this.range(ctx, 'this_fy');
+    let periods: ReportColumnPeriod[];
+    try {
+      periods = splitRange(
+        range,
+        ctx.query.columns === 'quarter' ? 'quarter' : 'month',
+        ctx.entity.fyStartMonth,
+      );
+    } catch (error) {
+      throw new BusinessRuleException('report.columns', (error as Error).message);
+    }
+    const accounts = await this.accounts(ctx);
+    const sums = await this.sums(ctx, periods);
+    const rows: ReportRow[] = [];
+    const totals = periods.map(() => 0);
+    for (const a of accounts) {
+      const values = sums.get(a.id);
+      if (!values || values.every((v) => v === 0)) continue;
+      const cells: Record<string, Cell> = {};
+      periods.forEach((p, i) => (cells[p.key] = values[i]));
+      cells.total = values.reduce((t, v) => t + v, 0);
+      values.forEach((v, i) => (totals[i] += v));
+      rows.push({
+        key: `acct:${a.id}`,
+        label: a.name,
+        accountCode: a.code,
+        level: 0,
+        style: 'account',
+        cells,
+        drill: { kind: 'ledger', accountId: a.id },
+      });
+    }
+    const totalCells: Record<string, Cell> = { total: totals.reduce((t, v) => t + v, 0) };
+    periods.forEach((p, i) => (totalCells[p.key] = totals[i]));
+    rows.push({
+      key: 'total',
+      label: 'Total (debits less credits)',
+      level: 0,
+      style: 'grand_total',
+      cells: totalCells,
+    });
+    return {
+      code: 'trial_balance_by_period',
+      title: reportDefinition('trial_balance_by_period')!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: rangeLabel(range),
+      basis: 'accrual',
+      columns: [
+        { key: 'label', label: 'Account', kind: 'text' },
+        ...periods.map((p) => money(p.key, p.label, p)),
+        money('total', 'Total', range),
+      ],
+      rows,
+      checks: [
+        {
+          label: 'Every month balances',
+          ok: totals.every((t) => t === 0),
+          detail: 'Debits less credits is zero in each column',
+        },
+      ],
+      explain: reportDefinition('trial_balance_by_period')!.explain,
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  private async gstLiability(ctx: Ctx): Promise<ReportResult> {
+    const range = this.range(ctx, 'this_fy');
+    const months = splitRange(range, 'month', ctx.entity.fyStartMonth);
+    const raw: Array<{ m: string; k: string; net: string }> = await ctx.manager.query(
+      `SELECT to_char(l.journal_date, 'YYYY-MM') AS m,
+              CASE WHEN a.system_key LIKE 'output_gst.rcm%' OR p.system_key = 'output_gst.rcm' THEN 'rcm'
+                   WHEN a.system_key LIKE 'input_gst.rcm%' OR p.system_key = 'input_gst.rcm' THEN 'itc_rcm'
+                   WHEN a.account_type = 'output_tax' THEN 'output' ELSE 'itc' END AS k,
+              sum(l.credit_base_paise - l.debit_base_paise)::bigint AS net
+         FROM books.journal_lines l
+         JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft' AND j.source_kind <> 'gst'
+         JOIN books.accounts a ON a.id = l.account_id
+              AND (a.account_type = 'output_tax' OR a.system_key LIKE 'input_gst%')
+         LEFT JOIN books.accounts p ON p.id = a.parent_id
+        WHERE l.organisation_id = $1 AND l.entity_id = $2 AND l.journal_date BETWEEN $3 AND $4
+        GROUP BY 1, 2`,
+      [ctx.org, ctx.entity.id, range.from, range.to],
+    );
+    const filed: Array<{
+      period: string;
+      status: string;
+      arn: string | null;
+      filed_on: string | null;
+    }> = await ctx.manager.query(
+      `SELECT period, status, arn, filed_on::text FROM books.gst_returns
+          WHERE organisation_id = $1 AND entity_id = $2 AND return_type = 'gstr3b' AND period_from BETWEEN $3 AND $4`,
+      [ctx.org, ctx.entity.id, range.from, range.to],
+    );
+    const rows: ReportRow[] = [];
+    const total = { output: 0, rcm: 0, itc: 0, net: 0 };
+    for (const m of months) {
+      const key = m.from.slice(0, 7);
+      const of = (k: string) =>
+        raw.filter((r) => r.m === key && r.k === k).reduce((t, r) => t + Number(r.net), 0);
+      const output = of('output');
+      const rcm = of('rcm');
+      const itc = -(of('itc') + of('itc_rcm'));
+      const net = output + rcm - itc;
+      const period = `${key.slice(5, 7)}${key.slice(0, 4)}`;
+      const returns = filed.filter((f) => f.period === period);
+      const status = returns.length
+        ? returns.every((f) => f.status === 'filed')
+          ? `Filed ${returns
+              .map((f) => f.arn ?? '')
+              .filter(Boolean)
+              .join(', ')}`.trim()
+          : 'Prepared, not filed'
+        : 'Not prepared';
+      rows.push({
+        key: `m:${key}`,
+        label: m.label,
+        level: 0,
+        style: 'account',
+        cells: { output, rcm, itc, net, status },
+      });
+      total.output += output;
+      total.rcm += rcm;
+      total.itc += itc;
+      total.net += net;
+    }
+    rows.push({
+      key: 'total',
+      label: 'Total',
+      level: 0,
+      style: 'grand_total',
+      cells: { ...total },
+    });
+    return {
+      code: 'gst_liability',
+      title: reportDefinition('gst_liability')!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: rangeLabel(range),
+      basis: 'accrual',
+      columns: [
+        { key: 'label', label: 'Month', kind: 'text' },
+        money('output', 'Output GST'),
+        money('rcm', 'Reverse charge GST'),
+        money('itc', 'Input tax credit'),
+        money('net', 'GST to pay (before set-off rules)'),
+        { key: 'status', label: 'GSTR-3B', kind: 'text' },
+      ],
+      rows,
+      checks: [],
+      explain: reportDefinition('gst_liability')!.explain,
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  private async gstr9(ctx: Ctx): Promise<ReportResult> {
+    const range = this.range(ctx, 'last_fy');
+    const [out, cn, itc] = await Promise.all([
+      ctx.manager.query(
+        `SELECT COALESCE(gstr1_table, 'other') AS t, count(*)::int AS n, sum(taxable_paise)::bigint AS taxable,
+                sum(cgst_paise)::bigint AS cgst, sum(sgst_paise)::bigint AS sgst, sum(igst_paise)::bigint AS igst, sum(cess_paise)::bigint AS cess
+           FROM books.invoices WHERE organisation_id = $1 AND entity_id = $2 AND status = 'posted' AND source <> 'opening'
+            AND invoice_date BETWEEN $3 AND $4 GROUP BY 1 ORDER BY 1`,
+        [ctx.org, ctx.entity.id, range.from, range.to],
+      ),
+      ctx.manager.query(
+        `SELECT count(*)::int AS n, COALESCE(sum(taxable_paise), 0)::bigint AS taxable, COALESCE(sum(cgst_paise), 0)::bigint AS cgst,
+                COALESCE(sum(sgst_paise), 0)::bigint AS sgst, COALESCE(sum(igst_paise), 0)::bigint AS igst, COALESCE(sum(cess_paise), 0)::bigint AS cess
+           FROM books.credit_notes WHERE organisation_id = $1 AND entity_id = $2 AND status = 'posted'
+            AND credit_note_date BETWEEN $3 AND $4`,
+        [ctx.org, ctx.entity.id, range.from, range.to],
+      ),
+      ctx.manager.query(
+        `SELECT 'Bills' AS t, COALESCE(sum(taxable_paise), 0)::bigint AS taxable, COALESCE(sum(itc_paise), 0)::bigint AS itc,
+                COALESCE(sum(cgst_paise + sgst_paise + igst_paise + cess_paise) FILTER (WHERE reverse_charge), 0)::bigint AS rcm
+           FROM books.bills WHERE organisation_id = $1 AND entity_id = $2 AND status = 'posted' AND source <> 'opening'
+            AND bill_date BETWEEN $3 AND $4
+         UNION ALL
+         SELECT 'Expenses', COALESCE(sum(amount_paise), 0)::bigint, COALESCE(sum(itc_paise), 0)::bigint,
+                COALESCE(sum(cgst_paise + sgst_paise + igst_paise + cess_paise) FILTER (WHERE reverse_charge), 0)::bigint
+           FROM books.expenses WHERE organisation_id = $1 AND entity_id = $2 AND status = 'posted'
+            AND expense_date BETWEEN $3 AND $4`,
+        [ctx.org, ctx.entity.id, range.from, range.to],
+      ),
+    ]);
+    const TABLES: Record<string, string> = {
+      b2b: 'B2B (to registered customers)',
+      b2cl: 'B2C large (inter-state, over ₹1 lakh)',
+      b2cs: 'B2C small',
+      exp: 'Exports',
+      sez: 'Supplies to SEZ',
+      de: 'Deemed exports',
+      other: 'Not classified',
+    };
+    const n = (v: unknown) => Number(v ?? 0);
+    const rows: ReportRow[] = [
+      {
+        key: 'sec:out',
+        label: 'Outward supplies (tables 4 and 5)',
+        level: 0,
+        style: 'section',
+        cells: {},
+      },
+    ];
+    const sum = { taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0 };
+    for (const r of out as Array<Record<string, unknown>>) {
+      const cells = {
+        count: n(r.n),
+        taxable: n(r.taxable),
+        cgst: n(r.cgst),
+        sgst: n(r.sgst),
+        igst: n(r.igst),
+        cess: n(r.cess),
+      };
+      (Object.keys(sum) as Array<keyof typeof sum>).forEach((k) => (sum[k] += cells[k]));
+      rows.push({
+        key: `out:${r.t}`,
+        label: TABLES[String(r.t)] ?? String(r.t).toUpperCase(),
+        level: 1,
+        style: 'account',
+        cells,
+      });
+    }
+    const c = (cn as Array<Record<string, unknown>>)[0];
+    rows.push({
+      key: 'credit_notes',
+      label: 'Less: credit notes (table 4I)',
+      level: 1,
+      style: 'account',
+      cells: {
+        count: n(c.n),
+        taxable: -n(c.taxable),
+        cgst: -n(c.cgst),
+        sgst: -n(c.sgst),
+        igst: -n(c.igst),
+        cess: -n(c.cess),
+      },
+    });
+    rows.push({
+      key: 'net_out',
+      label: 'Net outward supplies',
+      level: 0,
+      style: 'total',
+      cells: {
+        taxable: sum.taxable - n(c.taxable),
+        cgst: sum.cgst - n(c.cgst),
+        sgst: sum.sgst - n(c.sgst),
+        igst: sum.igst - n(c.igst),
+        cess: sum.cess - n(c.cess),
+      },
+    });
+    rows.push({
+      key: 'sec:itc',
+      label: 'Input tax credit (table 6)',
+      level: 0,
+      style: 'section',
+      cells: {},
+    });
+    let itcTotal = 0;
+    for (const r of itc as Array<Record<string, unknown>>) {
+      itcTotal += n(r.itc);
+      rows.push({
+        key: `itc:${r.t}`,
+        label: `${r.t}${n(r.rcm) ? ` (reverse charge GST ${rupeesText(n(r.rcm))})` : ''}`,
+        level: 1,
+        style: 'account',
+        cells: { taxable: n(r.taxable), itc: n(r.itc) },
+      });
+    }
+    rows.push({
+      key: 'itc_total',
+      label: 'Input tax credit claimed in Books',
+      level: 0,
+      style: 'total',
+      cells: { itc: itcTotal },
+    });
+    return {
+      code: 'gstr9_pack',
+      title: reportDefinition('gstr9_pack')!.name,
+      entityName: ctx.entity.legalName,
+      subtitle: rangeLabel(range),
+      basis: 'accrual',
+      columns: [
+        { key: 'label', label: 'Item', kind: 'text' },
+        { key: 'count', label: 'Documents', kind: 'number' },
+        money('taxable', 'Taxable value'),
+        money('cgst', 'CGST'),
+        money('sgst', 'SGST'),
+        money('igst', 'IGST'),
+        money('cess', 'Cess'),
+        money('itc', 'ITC'),
+      ],
+      rows,
+      checks: [],
+      explain: reportDefinition('gstr9_pack')!.explain,
+      notes: [
+        'A working pack for the CA to fill GSTR-9: Books’ own figures for the year. Tables 8A (ITC as per GSTR-2B), 9 (tax paid) and 10–14 come from the GST portal and the year’s GSTR-3B returns. HSN summaries: see the two HSN reports.',
+      ],
+      params: { ...this.baseParams(ctx), from: range.from, to: range.to },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   // ------------------------------------------------------------ shared
 
   private baseParams(ctx: Ctx): Record<string, string> {
@@ -732,6 +1795,8 @@ export class FinancialReportsService {
       params: Record<string, string>;
       /** A Total column after month or quarter columns (P&L). */
       total?: DateRange;
+      basis?: 'accrual' | 'cash';
+      notes?: string[];
     },
   ): ReportResult {
     const definition = reportDefinition(code)!;
@@ -759,7 +1824,8 @@ export class FinancialReportsService {
       title: definition.name,
       entityName: ctx.entity.legalName,
       subtitle: input.subtitle,
-      basis: 'accrual',
+      basis: input.basis ?? 'accrual',
+      notes: input.notes,
       columns,
       rows,
       checks: input.checks,

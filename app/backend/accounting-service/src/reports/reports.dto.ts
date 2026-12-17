@@ -59,6 +59,9 @@ export class ReportQuery {
   @IsOptional() @IsIn(['true', 'false']) showZero?: 'true' | 'false';
   @IsOptional() @IsIn(['due_date', 'invoice_date']) basis?: 'due_date' | 'invoice_date';
   @IsOptional() @IsUUID() partyId?: string;
+  @IsOptional() @IsUUID() accountId?: string;
+  /** Profit and loss on cash basis (income and costs when paid). */
+  @IsOptional() @IsIn(['accrual', 'cash']) accounting?: 'accrual' | 'cash';
   @IsOptional() @IsUUID() locationId?: string;
   @IsOptional() @IsUUID() costCentreId?: string;
   @IsOptional() @IsUUID() gstRegistrationId?: string;
