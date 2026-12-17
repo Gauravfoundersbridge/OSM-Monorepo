@@ -86,6 +86,10 @@ import { InboxEvent, PostingException, PostingRule } from '../posting/posting.en
 import { PostingService } from '../posting/posting.service';
 import { ReportsController } from '../reports/reports.controller';
 import { ReportsService } from '../reports/reports.service';
+import { FinancialReportsService } from '../reports/financial-reports.service';
+import { ReportLibraryService } from '../reports/report-library.service';
+import { ReportSchedulesScheduler } from '../reports/report-schedules.scheduler';
+import { REPORT_ENTITIES } from '../reports/report-views.entities';
 import { LedgerQueryService } from '../ledger/ledger-query.service';
 import {
   JournalTemplatesController,
@@ -250,6 +254,7 @@ export const BOOKS_ENTITIES = [
   BankActionLog,
   ...GST_COMPLIANCE_ENTITIES,
   ...FX_ENTITIES,
+  ...REPORT_ENTITIES,
   ...CLOSE_ENTITIES,
   ...OPENING_ENTITIES,
   ...TALLY_ENTITIES,
@@ -328,6 +333,9 @@ export const BOOKS_ENTITIES = [
     JournalsService,
     PostingService,
     ReportsService,
+    FinancialReportsService,
+    ReportLibraryService,
+    ReportSchedulesScheduler,
     LedgerQueryService,
     RecurringService,
     RecurringScheduler,

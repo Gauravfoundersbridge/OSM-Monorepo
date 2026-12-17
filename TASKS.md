@@ -55,6 +55,9 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B6 screens (`docs/accounting/22-b6-screens.md`)
   - [x] B7 backend: §9 default rules with OMS invoices and credit notes, tie-outs, close checklist, foreign currency, opening balances, Tally (`docs/accounting/23-b7-automation-close.md`)
   - [x] B7 screens (`docs/accounting/24-b7-screens.md`)
+  - [x] B8a backend: report viewer, P&L, balance sheet, cash flow, AR/AP ageing, exports, views, schedules (`docs/accounting/25-b8a-reports.md`)
+  - [ ] B8a screens
+  - [ ] B8b rest of the report catalogue · [ ] B8c auditor pack · [ ] B8d acceptance and performance
   - [ ] B6 with a GSP (when one is chosen)
   - [x] Books screens in the platform design of 14 Dec (`docs/accounting/20-books-design.md`)
   - [ ] Mount Books in the platform shell (route, `modules.ts`, shared files) — with Gaurav/Nisha

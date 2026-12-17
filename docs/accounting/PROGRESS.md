@@ -17,7 +17,7 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 | UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                                                           | Done, in `satyam-feat` (c5e26e9)                                       |
 | B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)                                             | Backend and screens built (`satyam-books-b6-be`, `satyam-books-b6-fe`) |
 | B7    | Automatic postings, close, foreign currency, opening balances, Tally, one phase (`23-b7-automation-close.md`, ADR-B019) | Backend and screens built (`satyam-books-b7-be`, `satyam-books-b7-fe`) |
-| B8    | Reports, auditor pack, acceptance tests, performance                                                                    | —                                                                      |
+| B8    | Reports, auditor pack, acceptance tests, performance, in four parts (`25-b8a-reports.md`, ADR-B020)                     | B8a backend built (`satyam-books-b8a-be`)                              |
 
 ## Exactly where it stopped
 
@@ -33,13 +33,18 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
   - Opening balances (CSV template, bill-wise, corrections); Tally masters import with mapping, ledgers and vouchers export.
   - 328 unit and 128 integration tests (13 new for acceptance scenarios 1, 2, 7, 12, 13, 16).
 - **B7 screens** on **`satyam-books-b7-fe`** (`24-b7-screens.md`, with a step-by-step testing guide): Automatic Postings, Opening Balances, Exchange Rates, Tally Import and Export under Accountant; new Month-End Close group (Close Checklist, Control Tie-outs, Currency Adjustments); currency on contacts, foreign invoices, bills and payments.
+- **B8a backend** on **`satyam-books-b8a-be`** (`25-b8a-reports.md`, ADR-B020). Lead decisions: B8 in four parts; Excel exports (written by Books, no new dependency).
+  - One report shape for the viewer and the exports; Profit and Loss and Balance Sheet (Zoho layout and Schedule III), Cash Flow (indirect), AR and AP ageing (summary and details) tied to the control accounts; compare, month and quarter columns, drill-down, Explain, checks.
+  - CSV, Excel and PDF exports; saved views; scheduled reports through the sending log.
+  - 349 unit and 137 integration tests (9 new for scenario 15).
+- B8a screens next on `satyam-books-b8a-fe`.
 - Both team shells leave out the Books route (`20-books-design.md`).
-- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`), B7 34–38 (`23-b7-automation-close.md`).
+- 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`), B7 34–38 (`23-b7-automation-close.md`), B8a 39–41 (`25-b8a-reports.md`).
 
 ## Next steps (in order)
 
-1. PRs for B7 into `satyam-feat`, backend first. Try B6 and B7 by hand with `22-b6-screens.md` and `24-b7-screens.md` (test company).
-2. B8: reports, auditor pack, acceptance tests, performance.
+1. B8a screens on `satyam-books-b8a-fe`; then PRs into `satyam-feat`, backend first. Try B6 and B7 by hand with `22-b6-screens.md` and `24-b7-screens.md` (test company).
+2. B8b (rest of the report catalogue), B8c (auditor pack), B8d (acceptance and performance).
 3. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
 4. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
 5. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
@@ -62,6 +67,13 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-17 (3)
+
+- B8a backend on `satyam-books-b8a-be` (`25-b8a-reports.md`, ADR-B020): report viewer shape, P&L, balance sheet, cash flow, AR/AP ageing, exports, saved views, scheduled reports.
+- `exceljs` (approved) not added: its zip readers carry open advisories; Books writes .xlsx itself.
+- The B7 integration test now undoes later migrations first (as the GST one does).
+- Verified: 349 unit tests, 137 integration tests in 12 suites, lint, prettier, typecheck.
 
 ### 2026-12-17 (2)
 
