@@ -222,7 +222,9 @@ suite('Books B7: automatic postings, FX, opening balances, Tally, close (Postgre
       (await db.query(`SELECT to_regclass('books.close_checklists') IS NOT NULL AS e`))[0]
         .e as boolean;
     expect(await exists()).toBe(true);
-    await db.undoLastMigration();
+    // Later migrations are undone first, until B7's own tables go.
+    for (let i = 0; i < BOOKS_MIGRATIONS.length && (await exists()); i++)
+      await db.undoLastMigration();
     expect(await exists()).toBe(false);
     await db.runMigrations();
     expect(await exists()).toBe(true);
