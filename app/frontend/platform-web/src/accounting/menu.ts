@@ -101,7 +101,20 @@ export const MENU: MenuGroup[] = [
       { to: '/accounting/templates', label: 'Journal Templates' },
       { to: '/accounting/accounts', label: 'Chart of Accounts' },
       { to: '/accounting/periods', label: 'Periods and Locks' },
+      { to: '/accounting/automation', label: 'Automatic Postings' },
       { to: '/accounting/exceptions', label: 'Posting Exceptions' },
+      { to: '/accounting/opening-balances', label: 'Opening Balances' },
+      { to: '/accounting/fx/rates', label: 'Exchange Rates' },
+      { to: '/accounting/tally', label: 'Tally Import and Export' },
+    ],
+  },
+  {
+    key: 'close',
+    heading: 'Month-End Close',
+    links: [
+      { to: '/accounting/close', label: 'Close Checklist', end: true },
+      { to: '/accounting/close/tie-outs', label: 'Control Tie-outs' },
+      { to: '/accounting/fx/revaluations', label: 'Currency Adjustments' },
     ],
   },
   {

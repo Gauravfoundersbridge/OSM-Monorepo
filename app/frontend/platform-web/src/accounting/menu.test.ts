@@ -10,6 +10,9 @@ describe('Books menu', () => {
     expect(linkFor('/accounting')?.link.label).toBe('Dashboard');
     // The longest match wins: TDS Limits, not TDS Register.
     expect(linkFor('/accounting/tax/tds/thresholds')?.link.label).toBe('TDS Limits by Vendor');
+    expect(linkFor('/accounting/close/tie-outs')?.link.label).toBe('Control Tie-outs');
+    expect(linkFor(`/accounting/close/${ID}`)?.link.label).toBe('Close Checklist');
+    expect(linkFor('/accounting/fx/revaluations')?.group?.heading).toBe('Month-End Close');
   });
   it('breadcrumb: Books › group › screen › record', () => {
     expect(crumbsFor('/accounting/bills')).toEqual([

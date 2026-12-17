@@ -1,3 +1,4 @@
+import { isRate, shortRate } from '../fx/fxForm';
 import { BadgeTone } from '../../shared/ui';
 import { paiseToInput, parseRupees } from '../../shared/format';
 import { GstTreatment as ContactTreatment, Item } from '../contacts/contactTypes';
@@ -52,6 +53,8 @@ export interface InvoiceFormState {
   overallDiscount: string;
   customerNotes: string;
   terms: string;
+  /** Foreign customers (B7): INR per unit; blank = the saved rate of the day. */
+  exchangeRate: string;
   rows: InvoiceRow[];
 }
 
@@ -99,16 +102,35 @@ export function invoiceFormFrom(invoice: InvoiceView | null, today: string): Inv
     referenceNo: invoice?.referenceNo ?? '',
     placeOfSupply: '',
     overallDiscount: invoice?.overallDiscountPaise
-      ? paiseToInput(invoice.overallDiscountPaise)
+      ? paiseToInput(
+          foreignRate(invoice)
+            ? toMinor(invoice.overallDiscountPaise, foreignRate(invoice)!)
+            : invoice.overallDiscountPaise,
+        )
       : '',
     customerNotes: invoice?.customerNotes ?? '',
     terms: invoice?.terms ?? '',
-    rows: invoice?.lines.length ? rowsFromLines(invoice.lines) : [blankRow()],
+    exchangeRate: foreignRate(invoice) ? shortRate(invoice!.exchangeRate) : '',
+    rows: invoice?.lines.length ? rowsFromLines(invoice.lines, foreignRate(invoice)) : [blankRow()],
   };
 }
 
-/** Saved lines → editable rows. */
-export function rowsFromLines(lines: InvoiceLine[]): InvoiceRow[] {
+/** The rate of a foreign document, else null. */
+export function foreignRate(
+  doc: { currency?: string; exchangeRate?: string } | null,
+): string | null {
+  return doc && doc.currency && doc.currency !== 'INR' && doc.exchangeRate
+    ? doc.exchangeRate
+    : null;
+}
+
+/** Rupees back to the document's currency (for editing a foreign draft). */
+function toMinor(paise: number, rate: string): number {
+  return Math.round(paise / Number(rate));
+}
+
+/** Saved lines → editable rows (a foreign document's prices in its currency). */
+export function rowsFromLines(lines: InvoiceLine[], rate: string | null = null): InvoiceRow[] {
   return lines.map((l) => ({
     key: nextKey++,
     itemId: l.itemId ?? '',
@@ -117,8 +139,13 @@ export function rowsFromLines(lines: InvoiceLine[]): InvoiceRow[] {
     isService: l.isService,
     quantity: String(l.quantity),
     unit: l.unit ?? '',
-    price: paiseToInput(l.unitPricePaise) || '0',
-    discount: l.discountPaise ? paiseToInput(l.discountPaise) : '',
+    price:
+      paiseToInput(
+        rate ? (l.fcUnitPricePaise ?? toMinor(l.unitPricePaise, rate)) : l.unitPricePaise,
+      ) || '0',
+    discount: l.discountPaise
+      ? paiseToInput(rate ? toMinor(l.discountPaise, rate) : l.discountPaise)
+      : '',
     taxCode: l.taxCode,
     accountId: l.accountId,
     sourceLineId: l.sourceLineId ?? undefined,
@@ -253,7 +280,10 @@ export function salesLinesInput(
 /**
  * Form → API input with every problem listed, plus the lines for the GST preview.
  */
-export function invoiceInput(form: InvoiceFormState): {
+export function invoiceInput(
+  form: InvoiceFormState,
+  foreign = false,
+): {
   input: InvoiceInput | null;
   preview: GstLineInput[];
   problems: string[];
@@ -265,6 +295,8 @@ export function invoiceInput(form: InvoiceFormState): {
     problems.push('Due date is before the invoice date');
   const built = salesLinesInput(form.rows, form.overallDiscount);
   problems.push(...built.problems);
+  if (foreign && form.exchangeRate.trim() && !isRate(form.exchangeRate))
+    problems.push('Exchange rate must be a number above zero, up to 8 decimals');
   if (problems.length) return { input: null, preview: built.preview, problems };
 
   return {
@@ -279,6 +311,7 @@ export function invoiceInput(form: InvoiceFormState): {
       overallDiscountPaise: built.overallPaise,
       customerNotes: form.customerNotes.trim() || null,
       terms: form.terms.trim() || null,
+      ...(foreign && form.exchangeRate.trim() ? { exchangeRate: form.exchangeRate.trim() } : {}),
       lines: built.lines,
     },
     preview: built.preview,

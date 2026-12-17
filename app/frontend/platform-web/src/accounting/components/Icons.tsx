@@ -66,6 +66,13 @@ export const ReturnIcon = ({ size = 18 }: P) =>
     <path key="b" d="M14 3.5v5h5" />,
     <path key="c" d="m9 14 2 2 4-4" />,
   ]);
+/** Month-end close: a calendar with a tick. */
+export const CloseIcon = ({ size = 18 }: P) =>
+  svg(size, [
+    <rect key="a" x="3.5" y="5" width="17" height="15.5" rx="2" />,
+    <path key="b" d="M3.5 10h17M8 3v4M16 3v4" />,
+    <path key="c" d="m9 15 2 2 4-4" />,
+  ]);
 /** Accountant: a ledger with columns. */
 export const LedgerIcon = ({ size = 18 }: P) =>
   svg(size, [

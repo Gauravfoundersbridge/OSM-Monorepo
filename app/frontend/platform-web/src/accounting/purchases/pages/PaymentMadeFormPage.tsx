@@ -1,3 +1,4 @@
+import { ForeignSettlementForm } from '../../fx/components/ForeignSettlementForm';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -141,6 +142,43 @@ function PaymentMadeForm({
 
   const vendor = vendors.find((v) => v.id === form.vendorId);
   const { summary } = built;
+  const partyPicker = (
+    <label>
+      Vendor*
+      <select
+        value={form.vendorId}
+        onChange={(e) =>
+          setForm((f) => ({
+            ...f,
+            vendorId: e.target.value,
+            allocations: {},
+            allocationsTouched: false,
+          }))
+        }
+      >
+        <option value="">Select a vendor</option>
+        {vendors
+          .filter((v) => v.isActive || v.id === form.vendorId)
+          .map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.displayName}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+  // A party in another currency (B7) pays through the foreign settlement form.
+  const chosenParty = vendors.find((c) => c.id === form.vendorId);
+  if (chosenParty && chosenParty.currency && chosenParty.currency !== 'INR')
+    return (
+      <ForeignSettlementForm
+        direction="payment"
+        party={chosenParty}
+        accounts={accounts}
+        partyPicker={partyPicker}
+      />
+    );
+
   return (
     <form onSubmit={save}>
       <PageHeader
@@ -160,29 +198,7 @@ function PaymentMadeForm({
       <ErrorList errors={errors} />
       <section className="card">
         <div className="grid">
-          <label>
-            Vendor*
-            <select
-              value={form.vendorId}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  vendorId: e.target.value,
-                  allocations: {},
-                  allocationsTouched: false,
-                }))
-              }
-            >
-              <option value="">Select a vendor</option>
-              {vendors
-                .filter((v) => v.isActive || v.id === form.vendorId)
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.displayName}
-                  </option>
-                ))}
-            </select>
-          </label>
+          {partyPicker}
           <label>
             Amount paid ₹*
             <input

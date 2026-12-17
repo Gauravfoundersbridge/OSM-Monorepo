@@ -16,6 +16,7 @@ import {
   PercentIcon,
   ReceiptIcon,
   ReturnIcon,
+  CloseIcon,
 } from './Icons';
 
 const ICONS: Record<string, (p: { size?: number }) => JSX.Element> = {
@@ -27,6 +28,7 @@ const ICONS: Record<string, (p: { size?: number }) => JSX.Element> = {
   tax: PercentIcon,
   gst: ReturnIcon,
   accountant: LedgerIcon,
+  close: CloseIcon,
   documents: MailIcon,
   reports: ChartIcon,
 };

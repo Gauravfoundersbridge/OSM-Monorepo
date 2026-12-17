@@ -1,3 +1,4 @@
+import { isRate, toPaise } from '../../fx/fxForm';
 import { FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -94,7 +95,25 @@ function BillForm({
     registrations.find((r) => r.isPrimary) ??
     registrations[0];
   const header = purchaseGstHeader(vendor, registration.stateCode, form.reverseCharge);
-  const built = useMemo(() => billInput(form), [form]);
+  // Foreign vendors (B7): prices typed in their currency, GST worked out in rupees.
+  const currency = vendor?.currency && vendor.currency !== 'INR' ? vendor.currency : null;
+  const rateOk = !!currency && isRate(form.exchangeRate);
+  const built = useMemo(() => {
+    const b = billInput(form, !!currency);
+    if (!currency) return b;
+    return {
+      ...b,
+      preview: rateOk
+        ? b.preview.map((l) => ({
+            ...l,
+            taxableValuePaise:
+              l.taxableValuePaise === undefined
+                ? undefined
+                : toPaise(l.taxableValuePaise, form.exchangeRate),
+          }))
+        : [],
+    };
+  }, [form, currency, rateOk]);
   const gst = useGstPreview({
     entityId: entity.id,
     gstRegistrationId: registration.id,
@@ -132,7 +151,7 @@ function BillForm({
   };
 
   async function save(post: boolean) {
-    const { input, problems } = billInput(form);
+    const { input, problems } = billInput(form, !!currency);
     setErrors(problems);
     if (!input) return window.scrollTo?.(0, 0);
     setBusy(true);
@@ -221,6 +240,18 @@ function BillForm({
               onChange={(e) => set('billDate', e.target.value)}
             />
           </label>
+          {currency && (
+            <label>
+              Exchange rate (₹ per 1 {currency})
+              <input
+                inputMode="decimal"
+                className="num"
+                value={form.exchangeRate}
+                placeholder="Saved rate of the day"
+                onChange={(e) => set('exchangeRate', e.target.value)}
+              />
+            </label>
+          )}
           <label>
             Terms
             <select value={form.termsDays} onChange={(e) => set('termsDays', e.target.value)}>
@@ -291,6 +322,15 @@ function BillForm({
         )}
       </section>
 
+      {currency && (
+        <p className="notice">
+          {vendor?.displayName} deals in {currency}: type rates and discounts in {currency}. Books
+          converts them to rupees at the exchange rate
+          {rateOk ? ` (₹${form.exchangeRate} per ${currency})` : ''} and works out GST in rupees.
+          {!rateOk &&
+            ' Type the rate to see the GST preview; left blank, the saved rate of the day is used.'}
+        </p>
+      )}
       <PurchaseLinesTable
         rows={form.rows}
         items={items}
@@ -318,7 +358,7 @@ function BillForm({
           emptyText="Choose a vendor and fill a line to see the tax and total."
         >
           <label className="pair-even">
-            Overall discount ₹
+            Overall discount {currency ?? '₹'}
             <input
               className="num"
               inputMode="decimal"

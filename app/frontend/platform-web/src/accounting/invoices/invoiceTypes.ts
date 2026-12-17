@@ -29,6 +29,9 @@ export interface InvoiceLine {
   cessPaise: number;
   amountPaise: number;
   accountId: string;
+  /** Foreign invoices (B7): price and amount in the customer's currency. */
+  fcUnitPricePaise?: number | null;
+  fcAmountPaise?: number | null;
   /** The sales order or challan line it invoices (B3d). */
   sourceLineId?: string | null;
 }
@@ -65,6 +68,14 @@ export interface Invoice {
   roundOffPaise: number;
   totalPaise: number;
   balancePaise: number;
+  /** B7: INR unless the customer deals in another currency. */
+  currency: string;
+  exchangeRate: string;
+  fcTotalPaise: number | null;
+  fcBalancePaise: number | null;
+  /** OMS orders: collected through the gateway, the COD courier or the marketplace. */
+  collectedVia?: 'prepaid' | 'cod' | 'marketplace' | null;
+  orderRef?: string | null;
   einvoiceRequired: boolean;
   ewayBillRequired: boolean;
   customerNotes: string | null;
@@ -128,5 +139,7 @@ export interface InvoiceInput {
   overallDiscountPaise?: number;
   customerNotes?: string | null;
   terms?: string | null;
+  /** Foreign customers: INR per unit; default the saved rate of the day. */
+  exchangeRate?: string;
   lines?: InvoiceLineInput[];
 }

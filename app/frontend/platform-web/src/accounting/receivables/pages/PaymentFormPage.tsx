@@ -1,3 +1,4 @@
+import { ForeignSettlementForm } from '../../fx/components/ForeignSettlementForm';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessages } from '../../../shared/errors';
@@ -137,6 +138,43 @@ function PaymentForm({ customers, accounts, customerId, invoiceId }: Setup): JSX
 
   const customer = customers.find((c) => c.id === form.customerId);
   const { summary } = built;
+  const partyPicker = (
+    <label>
+      Customer*
+      <select
+        value={form.customerId}
+        onChange={(e) =>
+          setForm((f) => ({
+            ...f,
+            customerId: e.target.value,
+            allocations: {},
+            allocationsTouched: false,
+          }))
+        }
+      >
+        <option value="">Select a customer</option>
+        {customers
+          .filter((c) => c.isActive || c.id === form.customerId)
+          .map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.displayName}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+  // A party in another currency (B7) pays through the foreign settlement form.
+  const chosenParty = customers.find((c) => c.id === form.customerId);
+  if (chosenParty && chosenParty.currency && chosenParty.currency !== 'INR')
+    return (
+      <ForeignSettlementForm
+        direction="receipt"
+        party={chosenParty}
+        accounts={accounts}
+        partyPicker={partyPicker}
+      />
+    );
+
   return (
     <form onSubmit={save}>
       <PageHeader
@@ -157,29 +195,7 @@ function PaymentForm({ customers, accounts, customerId, invoiceId }: Setup): JSX
 
       <section className="card">
         <div className="grid">
-          <label>
-            Customer*
-            <select
-              value={form.customerId}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  customerId: e.target.value,
-                  allocations: {},
-                  allocationsTouched: false,
-                }))
-              }
-            >
-              <option value="">Select a customer</option>
-              {customers
-                .filter((c) => c.isActive || c.id === form.customerId)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.displayName}
-                  </option>
-                ))}
-            </select>
-          </label>
+          {partyPicker}
           <label>
             Amount received ₹*
             <input
