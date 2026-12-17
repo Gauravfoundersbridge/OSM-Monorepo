@@ -72,6 +72,11 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
 
+### 2026-12-17 — Satyam: Accounting B8b report catalogue
+
+- `accounting-service` `src/reports/`: 47 registers and the computed reports of Spec 3 §16 (cash-basis P&L, P&L by channel, ratios, movement of equity, bank and cash book, bank reconciliation, trial balance by period, GST liability, GSTR-9 pack); `platform-web` viewer: account picker, cash basis, notes, compact registers. No new tables or dependencies.
+- Details and a testing guide: `docs/accounting/27-b8b-reports.md`. Branches `satyam-books-b8b-be`, `satyam-books-b8b-fe`.
+
 ### 2026-12-17 — Satyam: Accounting B8a report screens
 
 - `platform-web` `src/accounting/reports/`: Reports home, the report viewer (period presets, compare, month columns, Schedule III, drill-down, checks, Explain, saved views, Excel/PDF/CSV) and Scheduled Reports; the Reports menu lists the main statements.

@@ -49,7 +49,9 @@ export interface ReportResult {
   entityName: string;
   /** "Nov 2026", "As of 30 Nov 2026"… */
   subtitle: string;
-  basis: 'accrual';
+  basis: 'accrual' | 'cash';
+  /** Notes shown under the table (where a number comes from, what is left out). */
+  notes?: string[];
   columns: ReportColumn[];
   rows: ReportRow[];
   checks: ReportCheck[];
