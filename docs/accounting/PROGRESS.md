@@ -6,18 +6,18 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 
 ## Where we are (updated 2026-12-16)
 
-| Phase | Scope                                                                             | Status                                 |
-| ----- | --------------------------------------------------------------------------------- | -------------------------------------- |
-| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                           |
-| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8) |
-| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)             |
-| B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)             |
-| B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built      |
-| B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)             | Done, merged (PRs #25, #26)            |
-| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                     | Done, in `satyam-feat` (c5e26e9)       |
-| B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)       | Backend built (`satyam-books-b6-be`)   |
-| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                      |
-| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                      |
+| Phase | Scope                                                                             | Status                                                                 |
+| ----- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| B0    | Foundation: `books` schema, RLS, paise money, numbering, legal entities           | Done, merged                                                           |
+| B1    | Ledger core: chart of accounts, journals, periods, posting engine, TB, GL         | Done, merged (BE PR #7, screens PR #8)                                 |
+| B2    | Tax engine: GST, TDS, TCS, GST registrations (`04-b2-tax.md`, `05-b2-screens.md`) | Done, merged (PRs #9, #10)                                             |
+| B3    | Sales documents (five parts, ADR-B011)                                            | Done, merged (PRs #11–#20)                                             |
+| B4    | Purchases, one phase (`16-b4-purchases.md`, `17-b4-screens.md`, ADR-B015)         | BE merged (PR #21), screens built                                      |
+| B5    | Banking, one phase (`18-b5-banking.md`, `19-b5-screens.md`, ADR-B016)             | Done, merged (PRs #25, #26)                                            |
+| UI    | Books in the platform design (`20-books-design.md`, ADR-B017)                     | Done, in `satyam-feat` (c5e26e9)                                       |
+| B6    | GST and compliance outputs, one phase (`21-b6-gst-compliance.md`, ADR-B018)       | Backend and screens built (`satyam-books-b6-be`, `satyam-books-b6-fe`) |
+| B7    | Automatic postings from OMS/WMS/Recon, close, opening balances, Tally             | —                                                                      |
+| B8    | Reports, auditor pack, acceptance tests, performance                              | —                                                                      |
 
 ## Exactly where it stopped
 
@@ -25,13 +25,13 @@ Owner: Satyam · Branch: `satyam-feat` · Service: `app/backend/accounting-servi
 - **B6 backend** on **`satyam-books-b6-be`** (`21-b6-gst-compliance.md`, ADR-B018). Lead decisions: one phase; files now, GSP later.
   - GSTR-1 with JSON and the lock after filing; GSTR-3B with the set-off journal; 2B matching; ITC register; reverse-charge self-invoices; e-invoices and e-way bills (JSON, record by hand, TEST stand-in); filing calendar; TDS challans, 26Q data, 26AS; TCS register.
   - 253 unit and 115 integration tests (9 new for acceptance scenarios 3, 4, 9, 10, 11).
-- B6 screens next on `satyam-books-b6-fe`.
+- **B6 screens** on **`satyam-books-b6-fe`** (`22-b6-screens.md`, with a step-by-step testing guide): GST Filing menu (calendar, GSTR-1, GSTR-3B, 2B matching, ITC, reverse charge, e-invoices, e-way bills) and TDS Challans, 26Q, 26AS, TCS under GST & TDS. Two backend changes on `satyam-books-b6-be`: the calendar starts at the Books start date; the GSTR-3B late-fee estimate is capped.
 - Both team shells leave out the Books route (`20-books-design.md`).
 - 29 points for the client (CA) sent as `Accounting Module Points to Align.xlsx`; responses pending. B6 adds questions 30–33 (`21-b6-gst-compliance.md`).
 
 ## Next steps (in order)
 
-1. B6 screens; then PRs into `satyam-feat`, backend first.
+1. PR `satyam-books-b6-fe` into `satyam-feat` (the backend is merged, PR #27). Try B6 by hand with `22-b6-screens.md` (TEST mode).
 2. Tell Gaurav and Nisha what the shell needs for Books (`20-books-design.md`, "Merging with the team's shell").
 3. Before the first live filing: upload one real GSTR-1 JSON in the offline tool, one IRP and one e-way bill JSON in the bulk tools, and load the 26Q CSVs in the RPU, to confirm the schemas.
 4. Ask the client for one real HDFC and one ICICI CSV export (any month, amounts can be masked) to confirm the layouts.
@@ -54,6 +54,12 @@ Satyam is the lead (decides project questions); the client is the CA (tax and bu
 11. CA (B5): which banks and cards does the client use (parsers beyond HDFC/ICICI)? Is a gateway payout (Razorpay settlement) booked against a clearing account per gateway — to agree with Recon in step 3?
 
 ## Session log
+
+### 2026-12-16 (3)
+
+- B6 screens on `satyam-books-b6-fe` (`22-b6-screens.md`).
+- Found by the browser run and fixed: dates wrapping; e-invoice and e-way bill tables scrolling sideways; the filing calendar showing months before the Books start date as late; an uncapped late-fee estimate (backend, on `satyam-books-b6-be`).
+- Verified: 146 web tests, 253 backend unit tests, the B6 integration tests, repo lint, typecheck, tests and build.
 
 ### 2026-12-16 (2)
 

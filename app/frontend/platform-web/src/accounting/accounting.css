@@ -664,6 +664,31 @@ main.accounting.books-solo {
   color: var(--text-2);
   font-weight: 500;
 }
+/* Short context beside the filters (e.g. "Monthly filer"). */
+.accounting .filters .filters-note {
+  align-self: center;
+  padding-top: 18px;
+}
+/* A file picker shown as a button (upload GSTR-2B, 26AS). */
+.accounting label.button {
+  flex-direction: row;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.accounting label.button.primary {
+  color: #fff;
+}
+.accounting .notice ol {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.accounting details.card > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 /* Bulk actions: the dark bar of the Orders list. */
 .accounting .bulk {
   display: flex;
@@ -927,6 +952,9 @@ main.accounting.books-solo {
   overflow-x: auto;
   margin: 0;
   padding: 0;
+}
+.accounting .nowrap {
+  white-space: nowrap;
 }
 .accounting .clip {
   max-width: 280px;
@@ -1485,4 +1513,17 @@ main.accounting.books-solo {
   .accounting .grid.templates {
     grid-template-columns: 1fr;
   }
+}
+
+/* Several actions on one row: stack them so the table never scrolls sideways. */
+.accounting .row-actions.stack > * {
+  display: table;
+  margin: 0 0 6px auto;
+}
+.accounting .row-actions.stack > *:last-child {
+  margin-bottom: 0;
+}
+.accounting .status-note {
+  min-width: 220px;
+  max-width: 280px;
 }

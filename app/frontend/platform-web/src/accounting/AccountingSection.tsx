@@ -78,6 +78,18 @@ import { RecurringPage } from './pages/RecurringPage';
 import { SetupPage } from './pages/SetupPage';
 import { TemplatesPage } from './pages/TemplatesPage';
 import { TrialBalancePage } from './pages/TrialBalancePage';
+import { EInvoicesPage } from './gst/pages/EInvoicesPage';
+import { EwayBillsPage } from './gst/pages/EwayBillsPage';
+import { FilingCalendarPage } from './gst/pages/FilingCalendarPage';
+import { Form26asPage } from './gst/pages/Form26asPage';
+import { Form26qPage } from './gst/pages/Form26qPage';
+import { Gstr1Page } from './gst/pages/Gstr1Page';
+import { Gstr2bPage } from './gst/pages/Gstr2bPage';
+import { Gstr3bPage } from './gst/pages/Gstr3bPage';
+import { ItcRegisterPage } from './gst/pages/ItcRegisterPage';
+import { RcmPage } from './gst/pages/RcmPage';
+import { TcsRegisterPage } from './gst/pages/TcsRegisterPage';
+import { TdsChallansPage } from './gst/pages/TdsChallansPage';
 import { GstRegistrationsPage } from './tax/pages/GstRegistrationsPage';
 import { TaxCalculatorPage } from './tax/pages/TaxCalculatorPage';
 import { TaxRatesPage } from './tax/pages/TaxRatesPage';
@@ -299,6 +311,18 @@ export function AccountingSection(): JSX.Element {
                 <Route path="tax/tds/thresholds" element={<TdsThresholdsPage />} />
                 <Route path="tax/tds/certificates" element={<TdsCertificatesPage />} />
                 <Route path="tax/tds/settings" element={<TdsSettingsPage />} />
+                <Route path="tax/tds/challans" element={<TdsChallansPage />} />
+                <Route path="tax/tds/26q" element={<Form26qPage />} />
+                <Route path="tax/tds/26as" element={<Form26asPage />} />
+                <Route path="tax/tcs" element={<TcsRegisterPage />} />
+                <Route path="gst" element={<FilingCalendarPage />} />
+                <Route path="gst/gstr1" element={<Gstr1Page />} />
+                <Route path="gst/gstr3b" element={<Gstr3bPage />} />
+                <Route path="gst/gstr2b" element={<Gstr2bPage />} />
+                <Route path="gst/itc" element={<ItcRegisterPage />} />
+                <Route path="gst/rcm" element={<RcmPage />} />
+                <Route path="gst/einvoices" element={<EInvoicesPage />} />
+                <Route path="gst/eway-bills" element={<EwayBillsPage />} />
               </Routes>
             </div>
           </main>
