@@ -23,6 +23,7 @@ import {
 } from '../invoicesApi';
 import { InvoiceView } from '../invoiceTypes';
 import { useEntity } from '../../entityContext';
+import { EInvoiceStatus } from '../../gst/components/EInvoiceStatus';
 import { ApplicationsTable, ReasonModal } from '../../receivables/components/ReceivableParts';
 import { customerCredits, writeOffInvoice } from '../../receivables/receivablesApi';
 import { DocumentButtons } from '../../documents/components/DocumentButtons';
@@ -300,7 +301,13 @@ export function InvoiceDetailPage(): JSX.Element {
               {inv.einvoiceRequired && (
                 <>
                   <dt>E-invoice</dt>
-                  <dd>IRN needed (generated from B6)</dd>
+                  <dd>
+                    {inv.status === 'posted' ? (
+                      <EInvoiceStatus kind="invoice" id={inv.id} date={inv.invoiceDate} />
+                    ) : (
+                      'IRN needed once posted'
+                    )}
+                  </dd>
                 </>
               )}
             </dl>

@@ -151,6 +151,8 @@ interface FormState {
   lutValidFrom: string;
   lutValidTo: string;
   roundOff: boolean;
+  itcStrict: boolean;
+  portalUsername: string;
   line1: string;
   city: string;
   pincode: string;
@@ -173,6 +175,8 @@ function initialForm(r: GstRegistration | null, entityName: string): FormState {
     lutValidFrom: r?.lutValidFrom ?? '',
     lutValidTo: r?.lutValidTo ?? '',
     roundOff: r?.roundOff ?? true,
+    itcStrict: r?.itcStrict ?? true,
+    portalUsername: r?.portalUsername ?? '',
     line1: r?.address?.line1 ?? '',
     city: r?.address?.city ?? '',
     pincode: r?.address?.pincode ?? '',
@@ -245,6 +249,8 @@ function RegistrationForm({
       lutValidFrom: optional(form.lutValidFrom),
       lutValidTo: optional(form.lutValidTo),
       roundOff: form.roundOff,
+      itcStrict: form.itcStrict,
+      portalUsername: optional(form.portalUsername.trim()),
       address,
       isActive: form.isActive,
     };
@@ -396,6 +402,29 @@ function RegistrationForm({
               onChange={(e) => set('roundOff', e.target.checked)}
             />
             Round invoice totals to the rupee
+          </label>
+        </div>
+
+        <h3>Returns</h3>
+        <div className="grid">
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={form.itcStrict}
+              onChange={(e) => set('itcStrict', e.target.checked)}
+            />
+            Claim ITC in GSTR-3B only for bills the vendor reported (in GSTR-2B)
+          </label>
+          <label>
+            GST portal user name
+            <input
+              value={form.portalUsername}
+              onChange={(e) => set('portalUsername', e.target.value)}
+              autoComplete="off"
+            />
+            <span className="muted small">
+              For the GSP connection later. Books never stores the password or OTP.
+            </span>
           </label>
         </div>
 

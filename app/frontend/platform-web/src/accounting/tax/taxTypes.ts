@@ -55,9 +55,15 @@ export interface GstRegistration {
   roundOff: boolean;
   address: GstAddress | null;
   isActive: boolean;
+  /** GSTR-3B: claim ITC only for bills matched in GSTR-2B (B6). */
+  itcStrict: boolean;
+  gspStatus: 'not_connected' | 'connected' | 'expired';
+  portalUsername: string | null;
 }
 
-export type GstRegistrationInput = Partial<Omit<GstRegistration, 'id' | 'entityId' | 'stateCode'>>;
+export type GstRegistrationInput = Partial<
+  Omit<GstRegistration, 'id' | 'entityId' | 'stateCode' | 'gspStatus'>
+>;
 
 export interface TaxRate {
   id: string;

@@ -59,6 +59,13 @@ export const PercentIcon = ({ size = 18 }: P) =>
     <circle key="b" cx="7" cy="7" r="2.5" />,
     <circle key="c" cx="17" cy="17" r="2.5" />,
   ]);
+/** GST returns: a filed document with a tick. */
+export const ReturnIcon = ({ size = 18 }: P) =>
+  svg(size, [
+    <path key="a" d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />,
+    <path key="b" d="M14 3.5v5h5" />,
+    <path key="c" d="m9 14 2 2 4-4" />,
+  ]);
 /** Accountant: a ledger with columns. */
 export const LedgerIcon = ({ size = 18 }: P) =>
   svg(size, [
