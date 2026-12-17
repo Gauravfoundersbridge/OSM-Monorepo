@@ -155,6 +155,18 @@ import {
 } from '../tax/tax.entities';
 import { TaxRatesService } from '../tax/tax-rates.service';
 import { TdsService } from '../tax/tds.service';
+import { TdsReturnsService } from '../tax/tds-returns.service';
+import { EInvoiceService } from '../gst/einvoice.service';
+import { GstAdapter } from '../gst/gst-adapter';
+import {
+  EInvoiceController,
+  GstReturnsController,
+  TdsReturnsController,
+} from '../gst/gst-compliance.controller';
+import { GST_COMPLIANCE_ENTITIES } from '../gst/gst-compliance.entities';
+import { GstReturnsService } from '../gst/gst-returns.service';
+import { GstSupport } from '../gst/gst-support.service';
+import { Gstr2bService } from '../gst/gstr2b.service';
 
 /** Every `books.*` table, for TypeORM and the CLI data source. */
 export const BOOKS_ENTITIES = [
@@ -219,6 +231,7 @@ export const BOOKS_ENTITIES = [
   Loan,
   LoanInstallment,
   BankActionLog,
+  ...GST_COMPLIANCE_ENTITIES,
 ];
 
 /**
@@ -226,7 +239,9 @@ export const BOOKS_ENTITIES = [
  * payments received and credit notes (B3c), estimates, sales orders, challans and
  * recurring invoices (B3d), PDFs, statements, sending, reminders, import/export (B3e),
  * purchases: orders, goods received, bills, vendor credits, payments made, expenses, payment runs (B4),
- * banking: accounts, statement imports, matching, rules, reconciliation, transfers, loans (B5). Areas stay in their own folders
+ * banking: accounts, statement imports, matching, rules, reconciliation, transfers, loans (B5),
+ * GST and compliance outputs: GSTR-1, GSTR-3B, 2B, ITC, RCM, e-invoice, e-way bill, TDS challans,
+ * 26Q, 26AS, TCS (B6). Areas stay in their own folders
  * (legal-entities, ledger, posting, recurring, reports); later phases add tax, sales, purchases,
  * banking, gst and close next to them.
  */
@@ -273,6 +288,9 @@ export const BOOKS_ENTITIES = [
     BankTransfersController,
     LoansController,
     BankingSettingsController,
+    GstReturnsController,
+    EInvoiceController,
+    TdsReturnsController,
   ],
   providers: [
     OrgContext,
@@ -320,6 +338,12 @@ export const BOOKS_ENTITIES = [
     BankTransactionsService,
     BankReconciliationsService,
     LoansService,
+    GstAdapter,
+    GstSupport,
+    GstReturnsService,
+    Gstr2bService,
+    EInvoiceService,
+    TdsReturnsService,
   ],
   exports: [
     JournalsService,

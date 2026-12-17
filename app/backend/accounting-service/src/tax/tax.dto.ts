@@ -66,6 +66,10 @@ class GstRegistrationFields {
   @IsOptional() @IsBoolean() roundOff?: boolean;
   @IsOptional() @ValidateNested() @Type(() => GstAddressDto) address?: GstAddressDto;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** GSTR-3B: claim ITC only for bills matched in GSTR-2B (default on). */
+  @IsOptional() @IsBoolean() itcStrict?: boolean;
+  /** GST portal user name (never the password or OTP). */
+  @IsOptional() @IsString() @MaxLength(60) portalUsername?: string | null;
 }
 
 export class CreateGstRegistrationDto extends GstRegistrationFields {

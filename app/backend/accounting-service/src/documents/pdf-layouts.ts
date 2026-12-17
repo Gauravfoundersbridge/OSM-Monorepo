@@ -80,6 +80,14 @@ export interface PrintDocument {
   footnote?: string | null;
   /** Draft or void watermark. */
   watermark?: string | null;
+  /** E-invoice details printed under the header (B6). */
+  einvoice?: {
+    irn: string;
+    ackNo: string;
+    ackDate: string;
+    signedQr: string | null;
+    test: boolean;
+  } | null;
 }
 
 const money = (paise: number) =>
@@ -137,6 +145,38 @@ function partyBlock(heading: string, party: PrintParty) {
 }
 
 /** Invoice, credit note, estimate, sales order or delivery challan. */
+/** IRN, acknowledgement and the signed QR (CGST rule 48(4)); a TEST IRN says so in red. */
+function einvoiceBlock(e: NonNullable<PrintDocument['einvoice']>): Record<string, unknown> {
+  return {
+    columns: [
+      {
+        width: '*',
+        stack: [
+          ...(e.test
+            ? [
+                {
+                  text: 'TEST IRN — NOT VALID, DO NOT SEND',
+                  bold: true,
+                  color: '#b42318',
+                  margin: [0, 0, 0, 2],
+                },
+              ]
+            : []),
+          { text: 'IRN', style: 'label' },
+          { text: e.irn, style: 'small' },
+          {
+            text: `Ack No: ${e.ackNo}    Ack Date: ${e.ackDate}`,
+            style: 'small',
+            margin: [0, 2, 0, 0],
+          },
+        ],
+      },
+      ...(e.signedQr ? [{ width: 84, qr: e.signedQr, fit: 84, alignment: 'right' }] : []),
+    ],
+    margin: [0, 6, 0, 0],
+  };
+}
+
 export function documentPdf(doc: PrintDocument): Record<string, unknown> {
   const intra = doc.totals.cgstPaise > 0 || doc.totals.sgstPaise > 0;
   const hasCess = doc.lines.some((l) => l.cessPaise > 0);
@@ -237,6 +277,7 @@ export function documentPdf(doc: PrintDocument): Record<string, unknown> {
           },
         ],
       },
+      ...(doc.einvoice ? [einvoiceBlock(doc.einvoice)] : []),
       {
         canvas: [{ type: 'line', x1: 0, y1: 6, x2: 523, y2: 6, lineWidth: 0.5 }],
         margin: [0, 0, 0, 8],

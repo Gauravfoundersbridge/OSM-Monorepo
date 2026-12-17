@@ -92,6 +92,9 @@ export class GstService {
         roundOff: dto.roundOff ?? true,
         address: dto.address ?? null,
         isActive: dto.isActive ?? true,
+        itcStrict: dto.itcStrict ?? true,
+        gspStatus: 'not_connected',
+        portalUsername: dto.portalUsername ?? null,
         createdBy: actor,
       });
       this.assertConsistent(registration);
@@ -130,6 +133,8 @@ export class GstService {
         'roundOff',
         'address',
         'isActive',
+        'itcStrict',
+        'portalUsername',
       ] as const;
       const target = registration as unknown as Record<string, unknown>;
       const input = dto as unknown as Record<string, unknown>;

@@ -1,3 +1,4 @@
+import { GstSupport } from '../gst/gst-support.service';
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { BusinessRuleException, BusinessRulesException } from '../common/books-errors';
@@ -86,6 +87,7 @@ export class MessagingService {
   constructor(
     private readonly orgContext: OrgContext,
     @Inject(MESSAGE_SENDER) private readonly sender: MessageSender,
+    private readonly gst: GstSupport,
   ) {}
 
   // ---------- templates ----------
@@ -198,6 +200,9 @@ export class MessagingService {
     input: SendInput & { reminderRuleId?: string },
     actor: string,
   ): Promise<OutboundMessage> {
+    // Reminders go out for invoices already with the customer; a first send needs the IRN.
+    if (input.documentKind === 'invoice' && input.documentId && !input.reminderRuleId)
+      await this.gst.assertIrnBeforeSend(manager, org, input.documentId);
     const facts = await this.facts(manager, org, input);
     const template = await this.templateFor(manager, org, input.entityId, input.documentKind);
     const rendered = renderTemplate(template, facts.values);

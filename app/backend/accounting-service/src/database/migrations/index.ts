@@ -8,6 +8,7 @@ import { BooksSalesDocuments1765872000000 } from './1765872000000-BooksSalesDocu
 import { BooksMessaging1765958400000 } from './1765958400000-BooksMessaging';
 import { BooksPurchases1766044800000 } from './1766044800000-BooksPurchases';
 import { BooksBanking1766131200000 } from './1766131200000-BooksBanking';
+import { BooksGstCompliance1766217600000 } from './1766217600000-BooksGstCompliance';
 
 /** Every Books migration in order; used by the CLI data source and the integration tests. */
 export const BOOKS_MIGRATIONS = [
@@ -21,4 +22,5 @@ export const BOOKS_MIGRATIONS = [
   BooksMessaging1765958400000,
   BooksPurchases1766044800000,
   BooksBanking1766131200000,
+  BooksGstCompliance1766217600000,
 ];
