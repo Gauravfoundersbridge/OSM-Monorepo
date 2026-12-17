@@ -72,6 +72,11 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 - **G-P8** (PR #4): platform-web `/orders` (recent orders), `/orders/new` (create form with live totals), `/orders/:id` (detail + cancel). Web sends `x-organisation-id` from `ORGANISATION_ID` (env.js) / `VITE_ORGANISATION_ID`, default dev tenant `00000000-0000-4000-8000-000000000001`. Basic styling; will be restyled to the new design.
 - Local run: order-management-service needs `.env` (copy `.env.example`; `AUTH_DISABLED=true`) and the migration applied (`npm run build -w order-management-service && npm run migration:run -w order-management-service`).
 
+### 2026-12-17 — Satyam: Accounting B8d acceptance and performance
+
+- `accounting-service`: `journal_lines` partitioned by month; per-account daily totals kept as journals post and read by the trial balance and statements (Spec 3 §17: under 3 s at 10 million lines); acceptance scenarios 5, 6 and a tenant-leak sweep of every Books endpoint. New migration `BooksPerformance`; no new dependencies; no screen changes. Scenario 14 and roles wait for B-14.
+- Details, scenario table and a testing guide: `docs/accounting/29-b8d-acceptance-performance.md`. Branch `satyam-books-b8d-be`.
+
 ### 2026-12-17 — Satyam: Accounting B8c auditor pack and access
 
 - `accounting-service` `src/audit/`: auditor engagements (one company, one year, read-only), a global guard with an allow-list and date window, and the auditor pack (ZIP of 26 Excel reports with a contents sheet); new tables `audit_engagements`, `auditor_packs`. `platform-web`: Month-End Close → Audit, auditor banner. No new dependencies. Auditor logins wait for B-14.

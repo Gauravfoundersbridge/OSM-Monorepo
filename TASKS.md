@@ -59,7 +59,8 @@ Scope to confirm with client before building; customisations come in step 2.
   - [x] B8a screens (`docs/accounting/26-b8a-screens.md`)
   - [x] B8b rest of the report catalogue (`docs/accounting/27-b8b-reports.md`)
   - [x] B8c auditor pack and auditor access (`docs/accounting/28-b8c-audit.md`)
-  - [ ] B8d acceptance and performance
+  - [x] B8d acceptance scenarios and performance (`docs/accounting/29-b8d-acceptance-performance.md`)
+  - [ ] Books parity sign-off on a pilot brand (Spec 3 §17) · [ ] scenario 14 and roles after B-14
   - [ ] B6 with a GSP (when one is chosen)
   - [x] Books screens in the platform design of 14 Dec (`docs/accounting/20-books-design.md`)
   - [ ] Mount Books in the platform shell (route, `modules.ts`, shared files) — with Gaurav/Nisha

@@ -21,6 +21,7 @@
     "prettier:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "clean": "rimraf dist coverage .turbo .tsbuildinfo",
     "test:int": "jest --config ./test/jest-int.json --runInBand",
+    "test:perf": "jest --config ./test/jest-int.json --runInBand test/b8d-perf",
     "migration:run": "typeorm migration:run -d dist/database/data-source.js",
     "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
     "migration:show": "typeorm migration:show -d dist/database/data-source.js"

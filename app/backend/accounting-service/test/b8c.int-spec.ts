@@ -293,7 +293,9 @@ suite('Books B8c: auditor pack and auditor access (PostgreSQL)', () => {
       (await db.query(`SELECT to_regclass('books.auditor_packs') IS NOT NULL AS e`))[0]
         .e as boolean;
     expect(await exists()).toBe(true);
-    await db.undoLastMigration();
+    // Later migrations are undone first, until B8c's own tables go.
+    for (let i = 0; i < BOOKS_MIGRATIONS.length && (await exists()); i++)
+      await db.undoLastMigration();
     expect(await exists()).toBe(false);
     await db.runMigrations();
     expect(await exists()).toBe(true);

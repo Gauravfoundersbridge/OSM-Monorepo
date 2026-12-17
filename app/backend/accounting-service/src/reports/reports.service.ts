@@ -7,6 +7,7 @@ import { LegalEntity } from '../legal-entities/legal-entity.entity';
 import { Account } from '../ledger/entities/account.entity';
 import { ACCOUNT_GROUP, AccountGroup, AccountType } from '../ledger/entities/ledger.enums';
 import { fiscalYearFor } from '../ledger/fiscal-calendar';
+import { periodSums } from '../ledger/period-sums';
 import { GeneralLedgerQuery, TrialBalanceQuery } from './reports.dto';
 export { GeneralLedgerQuery, TrialBalanceQuery };
 
@@ -67,6 +68,12 @@ export interface GeneralLedger {
   pageSize: number;
 }
 
+/** The day before a date (YYYY-MM-DD). */
+const dayBefore = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
 const split = (net: number) => ({ debit: net > 0 ? net : 0, credit: net < 0 ? -net : 0 });
 const isPandL = (type: AccountType) => {
   const group = ACCOUNT_GROUP[type];
@@ -87,20 +94,31 @@ export class ReportsService {
     return this.orgContext.run(organisationId, async (manager) => {
       const entity = await this.entity(manager, organisationId, query.entityId);
       const fyStart = fiscalYearFor(query.from, entity.fyStartMonth).start;
-      const raw: Array<Record<string, string | null>> = await manager.query(
-        `SELECT a.id, a.code, a.name, a.account_type, a.parent_id, a.system_key,
-                COALESCE(sum(l.debit_base_paise - l.credit_base_paise) FILTER (WHERE l.journal_date < $3), 0) AS before_from,
-                COALESCE(sum(l.debit_base_paise - l.credit_base_paise) FILTER (WHERE l.journal_date < $5), 0) AS before_fy,
-                COALESCE(sum(l.debit_base_paise) FILTER (WHERE l.journal_date >= $3), 0) AS debit,
-                COALESCE(sum(l.credit_base_paise) FILTER (WHERE l.journal_date >= $3), 0) AS credit
+      const accounts: Array<{
+        id: string;
+        code: string;
+        name: string;
+        account_type: string;
+        parent_id: string | null;
+        system_key: string | null;
+      }> = await manager.query(
+        `SELECT a.id, a.code, a.name, a.account_type, a.parent_id, a.system_key
            FROM books.accounts a
-           LEFT JOIN (books.journal_lines l JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft')
-             ON l.account_id = a.id AND l.organisation_id = $1 AND l.journal_date <= $4
           WHERE a.organisation_id = $1 AND a.entity_id = $2
-          GROUP BY a.id
           ORDER BY a.code`,
-        [organisationId, query.entityId, query.from, query.to, fyStart],
+        [organisationId, query.entityId],
       );
+      // From the daily totals (B8d, ADR-B022).
+      const sums = await periodSums(manager, organisationId, query.entityId, [
+        { from: null, to: dayBefore(query.from) },
+        { from: null, to: dayBefore(fyStart) },
+        { from: query.from, to: query.to, measure: 'debit' },
+        { from: query.from, to: query.to, measure: 'credit' },
+      ]);
+      const raw = accounts.map((a) => {
+        const [beforeFrom, beforeFy, debit, credit] = sums.get(a.id) ?? [0, 0, 0, 0];
+        return { ...a, before_from: beforeFrom, before_fy: beforeFy, debit, credit };
+      });
       let priorProfitNet = 0;
       const rows = raw.map((r) => {
         const type = r.account_type as AccountType;

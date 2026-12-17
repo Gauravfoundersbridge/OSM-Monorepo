@@ -8,6 +8,7 @@ import { BalanceQuery, OpenItemsQuery } from './dto/ledger-query.dto';
 export { BalanceQuery, OpenItemsQuery };
 import { Account } from './entities/account.entity';
 import { ACCOUNT_GROUP } from './entities/ledger.enums';
+import { periodSums } from './period-sums';
 import { fiscalYearFor } from './fiscal-calendar';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -174,35 +175,22 @@ export class LedgerQueryService {
     const entity = await manager.findOne(LegalEntity, { where: { id: entityId, organisationId } });
     if (!entity) throw new NotFoundException(`Legal entity ${entityId} not found`);
     const fyStart = fiscalYearFor(asOf, entity.fyStartMonth).start;
-    const params: unknown[] = [organisationId, entityId, asOf, fyStart];
-    let filter = '';
-    if (accountIds) {
-      params.push(accountIds);
-      filter = `AND a.id = ANY($5::uuid[])`;
-    }
-    const rows: Array<{
-      id: string;
-      account_type: Account['accountType'];
-      all_time: string;
-      fy: string;
-    }> = await manager.query(
-      `SELECT a.id, a.account_type,
-                COALESCE(sum(l.debit_base_paise - l.credit_base_paise), 0) AS all_time,
-                COALESCE(sum(l.debit_base_paise - l.credit_base_paise) FILTER (WHERE l.journal_date >= $4), 0) AS fy
-           FROM books.accounts a
-           LEFT JOIN (books.journal_lines l JOIN books.journals j ON j.id = l.journal_id AND j.status <> 'draft')
-             ON l.account_id = a.id AND l.organisation_id = $1 AND l.journal_date <= $3
-          WHERE a.organisation_id = $1 AND a.entity_id = $2 ${filter}
-          GROUP BY a.id`,
-      params,
-    );
-    const result = new Map<string, number>();
-    for (const row of rows) {
-      const group = ACCOUNT_GROUP[row.account_type];
-      result.set(
-        row.id,
-        toPaise(group === 'income' || group === 'expense' ? row.fy : row.all_time),
+    const accounts: Array<{ id: string; account_type: Account['accountType'] }> =
+      await manager.query(
+        `SELECT a.id, a.account_type FROM books.accounts a
+          WHERE a.organisation_id = $1 AND a.entity_id = $2 ${accountIds ? 'AND a.id = ANY($3::uuid[])' : ''}`,
+        accountIds ? [organisationId, entityId, accountIds] : [organisationId, entityId],
       );
+    // From the daily totals (B8d, ADR-B022).
+    const sums = await periodSums(manager, organisationId, entityId, [
+      { from: null, to: asOf },
+      { from: fyStart, to: asOf },
+    ]);
+    const result = new Map<string, number>();
+    for (const row of accounts) {
+      const group = ACCOUNT_GROUP[row.account_type];
+      const [allTime, fy] = sums.get(row.id) ?? [0, 0];
+      result.set(row.id, group === 'income' || group === 'expense' ? fy : allTime);
     }
     return result;
   }

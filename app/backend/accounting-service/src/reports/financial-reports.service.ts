@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { periodSums } from '../ledger/period-sums';
 import { BusinessRuleException } from '../common/books-errors';
 import { OrgContext } from '../common/org-context.service';
 import { AccountType } from '../ledger/entities/ledger.enums';
@@ -213,8 +214,15 @@ export class FinancialReportsService {
     }));
   }
 
-  /** Debit-positive sums per account, one per range, in one pass over the lines. */
+  /** Debit-positive sums per account, one per range (filtered ones in one pass over the lines). */
   private async sums(ctx: Ctx, ranges: SumRange[], options: SumOptions = {}): Promise<Balances> {
+    const f0 = options.filters ?? {};
+    // Whole company: the daily totals (B8d, ADR-B022).
+    if (!f0.locationId && !f0.costCentreId && !f0.gstRegistrationId)
+      return periodSums(ctx.manager, ctx.org, ctx.entity.id, ranges, {
+        excludeOpening: options.excludeOpening,
+        onlyOpening: options.onlyOpening,
+      });
     const params: unknown[] = [ctx.org, ctx.entity.id];
     const p = (value: unknown) => {
       params.push(value);
