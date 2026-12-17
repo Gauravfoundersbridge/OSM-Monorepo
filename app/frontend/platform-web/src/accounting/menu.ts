@@ -131,8 +131,15 @@ export const MENU: MenuGroup[] = [
     key: 'reports',
     heading: 'Reports',
     links: [
+      { to: '/accounting/reports', label: 'All Reports' },
+      { to: '/accounting/reports/view/profit_and_loss', label: 'Profit and Loss' },
+      { to: '/accounting/reports/view/balance_sheet', label: 'Balance Sheet' },
+      { to: '/accounting/reports/view/cash_flow', label: 'Cash Flow Statement' },
+      { to: '/accounting/reports/view/ar_ageing_summary', label: 'AR Ageing' },
+      { to: '/accounting/reports/view/ap_ageing_summary', label: 'AP Ageing' },
       { to: '/accounting/reports/trial-balance', label: 'Trial Balance' },
       { to: '/accounting/reports/general-ledger', label: 'General Ledger' },
+      { to: '/accounting/reports/schedules', label: 'Scheduled Reports' },
     ],
   },
 ];

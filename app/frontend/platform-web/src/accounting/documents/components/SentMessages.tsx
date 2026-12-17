@@ -7,7 +7,7 @@ import {
   CHANNEL_LABELS,
   MESSAGE_STATUS_LABELS,
   MESSAGE_STATUS_TONES,
-  TEMPLATE_LABELS,
+  messageKindLabel,
 } from '../documentLabels';
 import { listMessages } from '../documentsApi';
 import { OutboundMessage } from '../documentTypes';
@@ -48,7 +48,7 @@ export function SentMessages({
           {data.data.items.map((m) => (
             <tr key={m.id}>
               <td>{formatDate(m.createdAt.slice(0, 10))}</td>
-              <td>{TEMPLATE_LABELS[m.documentKind]}</td>
+              <td>{messageKindLabel(m.documentKind)}</td>
               <td>{CHANNEL_LABELS[m.channel]}</td>
               <td>{m.to.join(', ')}</td>
               <td>
