@@ -977,13 +977,13 @@ _P6 notes (2026-12-13):_
 
 ### P8 — Outbound II: packing, unpack, manifests, dispatch
 
-- [ ] P8-DB-01 Migration: `packages` (+ items), `manifest_scans`, `dispatch_signatures`
-- [ ] P8-BE-01 Pack queue; packages; scan every unit; bundle explosion; expected weight + tolerance; supervisor override (flags SKU weights after 3 overrides); photo; label + invoice; multi-box "1 of N"; close → `packed`, `wms.package.packed`
-- [ ] P8-BE-02 Unpack on OMS cancel after packing; refused once manifested; `wms.package.unpacked`
-- [ ] P8-BE-03 Dispatch scan, wrong-courier refusal, close with exceptions, signature, `packed → dispatched`; 24-hour exception job; dispatch log
-- [ ] P8-FE-01 Pack queue, Packed, Manifests, Dispatch log
-- [ ] P8-FL-01 Pack (scale via Web Serial / Web Bluetooth, manual flagged; camera photo) and Dispatch floor flows
-- [ ] P8-QA-01 Scenarios 4 and 5
+- [x] P8-DB-01 Migration: `packages` (+ items), `manifest_scans`, `dispatch_signatures` _(2026-12-19; `1797552000000-CreatePacking`, plus WMS-side `manifests`, invariant 4 "packed = package items" in `check_invariants`)_
+- [x] P8-BE-01 Pack queue; packages; scan every unit; bundle explosion; expected weight + tolerance; supervisor override (flags SKU weights after 3 overrides); photo; label + invoice; multi-box "1 of N"; close → `packed`, `wms.package.packed` _(2026-12-19; stub AWB until OMS sends `oms.shipment.label_generated`; "invoice" = packing slip PDF, the tax invoice stays with OMS/Books)_
+- [x] P8-BE-02 Unpack on OMS cancel after packing; refused once manifested; `wms.package.unpacked` _(2026-12-19; also put-back of picked units after an OMS cancel, P7 Q9)_
+- [x] P8-BE-03 Dispatch scan, wrong-courier refusal, close with exceptions, signature, `packed → dispatched`; 24-hour exception job; dispatch log _(2026-12-19)_
+- [x] P8-FE-01 Pack queue, Packed, Manifests, Dispatch log _(2026-12-19; + desk pack station, unpack / put-back, weight flags, dashboard packing and dispatch panel)_
+- [x] P8-FL-01 Pack (scale via Web Serial / Web Bluetooth, manual flagged; camera photo) and Dispatch floor flows _(2026-12-19; browser APIs only (D-07); not yet tried on real scales)_
+- [x] P8-QA-01 Scenarios 4 and 5 _(2026-12-19; `test/wms/outbound-p8.devdb-spec.ts` via `npm run test:devdb` green; `test/outbound-p8.e2e-spec.ts` written, needs a CREATEDB role to run)_
 
 ### P9 — Returns, cycle counts, transfers, kitting
 
