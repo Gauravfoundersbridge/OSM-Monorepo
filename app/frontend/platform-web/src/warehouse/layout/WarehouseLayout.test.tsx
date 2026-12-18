@@ -138,6 +138,22 @@ const summary = {
     openShortCounts: 1,
     ordersWithShort: 1,
     flaggedOrders: 0,
+    packing: {
+      openPackages: 2,
+      packedToday: 14,
+      awaitingManifest: 9,
+      unpackRequired: 1,
+      putBackOrders: 2,
+      weightOverridesToday: 3,
+      flaggedSkuWeights: 1,
+    },
+    dispatch: {
+      openManifests: 2,
+      awaitingSignature: 1,
+      dispatchedPackagesToday: 21,
+      dispatchedOrdersToday: 18,
+      exceptions: 4,
+    },
   },
   negativeRisk: [
     {
@@ -177,9 +193,10 @@ describe('Warehouse shell', () => {
   it('shows foundation status from the API and pending KPIs without fake numbers', async () => {
     renderAt('/warehouse/dashboard');
     expect(await screen.findByText('Demo D2C Brand (DEMO-D2C)')).toBeInTheDocument();
-    // P7 tiles are live now; what is left waits for P6 station health, P8 and P9.
+    // P7 and P8 tiles are live now; what is left waits for P6 station health and P9.
     expect(screen.queryByText('Available from P7')).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Available from P/)).toHaveLength(4);
+    expect(screen.queryByText('Available from P8')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Available from P/)).toHaveLength(3);
   });
 
   it('shows outbound by stage against cut-offs and short picks (P7)', async () => {
@@ -222,11 +239,46 @@ describe('Warehouse shell', () => {
     expect(screen.getByRole('link', { name: 'Unassigned pick lists: 2' })).toBeInTheDocument();
   });
 
+  it('shows packing and dispatch figures linking into the P8 screens', async () => {
+    renderAt('/warehouse/dashboard');
+    const flow = await screen.findByRole('region', { name: 'Outbound flow' });
+    expect(within(flow).getByRole('link', { name: 'Packed: 0 orders' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/packed',
+    );
+    const panel = screen.getByRole('region', { name: 'Packing and dispatch' });
+    expect(within(panel).getByRole('link', { name: '9' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/packed',
+    );
+    expect(within(panel).getByRole('link', { name: '21' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/dispatch-log',
+    );
+    expect(within(panel).getByText('18 orders · 3 weight overrides today')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: '2 open manifests' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/manifests',
+    );
+    expect(screen.getByRole('link', { name: 'Unpack and put-back: 3' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/pack?view=unpack',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Packed over 24 h, not dispatched: 4' }),
+    ).toHaveAttribute('href', '/warehouse/outbound/packed?view=exceptions');
+    expect(screen.getByRole('link', { name: 'SKU weights flagged: 1' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/pack?view=weights',
+    );
+  });
+
   it('leaves the outbound panel out when the server sends no outbound block', async () => {
     renderAt('/warehouse/dashboard', { ...summary, outbound: undefined });
     expect(await screen.findByText('60,086')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Outbound flow' })).not.toBeInTheDocument();
     expect(screen.queryByText('Short picks today')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Packing and dispatch' })).not.toBeInTheDocument();
   });
 
   it('shows live stock KPIs from the dashboard summary', async () => {
