@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ShipmentStatus } from '@oms/oms-domain';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { clampLimit, decodeCursor, encodeCursor, ListResult } from '../common/list';
 import { CourierAccount } from '../couriers/courier-account.entity';
 import { Location } from '../master-data/entities/location.entity';
@@ -229,11 +229,25 @@ export class TrackingService {
     if (!account || account.provider !== courier) throw new NotFoundException('Unknown connection');
     const expected = process.env.COURIER_WEBHOOK_TOKEN;
     if (expected && token !== expected) throw new UnauthorizedException('Invalid webhook token');
-    const scans =
-      courier === 'delhivery'
+    // Sandbox payloads (`SBX:` codes) keep working in development; real courier payloads use
+    // the courier's own parser even before credentials exist.
+    const parsed = this.adapters.parserFor(account).parseWebhook(body);
+    const scans = parsed.length
+      ? parsed
+      : courier === 'delhivery'
         ? parseDelhiveryWebhook(body)
         : (await this.adapters.forAccount(account)).parseWebhook(body);
-    return this.ingestByAwb(account.organisationId, scans, 'webhook', account.id);
+    // An aggregator's webhook also covers shipments booked through its child accounts (P8).
+    const children =
+      account.kind === 'aggregator'
+        ? (
+            await this.dataSource.getRepository(CourierAccount).find({
+              where: { organisationId: account.organisationId, parentAccountId: account.id },
+              select: { id: true },
+            })
+          ).map((c) => c.id)
+        : [];
+    return this.ingestByAwb(account.organisationId, scans, 'webhook', [account.id, ...children]);
   }
 
   /** Groups scans by AWB and ingests each shipment in its own transaction. */
@@ -241,15 +255,17 @@ export class TrackingService {
     organisationId: string,
     scans: RawCourierScan[],
     source: 'webhook' | 'poll',
-    courierAccountId?: string,
+    courierAccountIds?: string | string[],
   ): Promise<{ accepted: number; unknownAwbs: string[]; results: IngestResult[] }> {
+    const accountIds =
+      courierAccountIds === undefined ? undefined : ([] as string[]).concat(courierAccountIds);
     const byAwb = new Map<string, RawCourierScan[]>();
     for (const scan of scans) byAwb.set(scan.awb, [...(byAwb.get(scan.awb) ?? []), scan]);
     const results: IngestResult[] = [];
     const unknownAwbs: string[] = [];
     for (const [awb, list] of byAwb) {
       const shipment = await this.dataSource.getRepository(Shipment).findOne({
-        where: { organisationId, awb, ...(courierAccountId ? { courierAccountId } : {}) },
+        where: { organisationId, awb, ...(accountIds ? { courierAccountId: In(accountIds) } : {}) },
       });
       if (!shipment) {
         unknownAwbs.push(awb);

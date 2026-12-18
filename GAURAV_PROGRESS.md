@@ -316,12 +316,21 @@ Also fixed the Phase 1 gap: orders list now returns `lineCount` / `unitCount` (I
 - Checks: backend 444 tests, lint + typecheck clean (16/16), tenant-leak 71 checks 0 leaks; live acceptance 1 (return → pickup → receive → QC → refund → refunded → closed), 2 (override), 3 (two approvers), 6 (cancel refund), 7 (RTO), 8 (blocklist hold), 9 (merge) run on localhost.
 - Seed: `npm run seed:returns -w order-management-service` (service running).
 
+### Phase 8 (18 Dec)
+
+- **P8 all couriers and aggregators.** Design note `09-phase-8-couriers-aggregators.md`; migration `1765440000000-CourierHealthAndAwbPool` (run → revert → run).
+- Shared layer: courier HTTP (timeouts, safe retries, secret redaction), registry picks the live adapter for any provider with credentials (aggregator children use the parent's), connection health (ok / degraded / down → `platform.connection.health_changed`), `POST /courier-accounts/:id/test-connection`, AWB pool, status maps by scan-code prefix.
+- Connectors: Delhivery (waybill pre-fetch, e-way bill), Xpressbees, Ecom Express (AWB pool per PPD/COD/REV), Bluedart (30-char address lines), DTDC (their label PDF), Shadowfax, Shiprocket (token cache, sub-courier from child), ClickPost (CP unified codes). Forward + reverse, cancel, track, webhook, NDR where the courier has an API (email desk otherwise).
+- Fixes: aggregator webhooks reach child-account shipments; webhooks use the courier's real parser even in sandbox; NDR case reason is always our bucket (raw courier reason kept); date-only courier timestamps; ClickPost "order placed / AWB registered / pickup pending" no longer step back.
+- Web: courier accounts "Test connection" (live) + health badge.
+- Checks: backend 899 tests, web 325, lint + typecheck clean, tenant-leak 71 / 0. **No live courier calls yet** — needs the client's sandbox accounts; code tables for Xpressbees / Ecom / Bluedart are the main risk.
+
 ### Start here next session
 
 1. Start: `brew services start postgresql@18 redis`, `npm run start:dev -w order-management-service`, `npm run dev -w platform-web`. Web http://localhost:3000.
 2. ✅ Phases 5 + 6 validated on localhost 14 Dec (live run: allocate / deallocate / simulate / cancel-releases-stock / SLA, shipment → NDR → WhatsApp reply → desk actions → RTO → automation; results in the OMS Feature Map sheet https://claude.ai/artifact/2KbEuH1nybgqM7XL94h3LL, tab "P5-P6 Test"). Next: push `gaurav-feat` and raise the PRs into `development` (backend / frontend separately).
 3. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`, `seed:returns`.
-4. Phase 7 built 18 Dec (see above). Next: Phase 8 — all couriers and aggregators (§13).
+4. Phases 7 + 8 built 18 Dec (see above). Next: Phase 9 — risk, expected values, invoicing, settings (§6.6, §8.8, §10).
 5. Still needed from the client: WhatsApp BSP + SES, Delhivery staging token, courier NDR desk emails per courier, production secrets, first pilot brand.
 
 ## Tested (2026-12-06)

@@ -1,0 +1,12 @@
+{
+  "awb_number": "14244820019731",
+  "order_number": "SHP-100001",
+  "status": "exception",
+  "status_code": "EX",
+  "location": "Mumbai Andheri DC",
+  "event_time": "2026-12-14 18:42:10",
+  "message": "Undelivered",
+  "ndr_reason_code": "REF",
+  "ndr_reason": "Consignee refused to accept",
+  "edd": "2026-12-16"
+}

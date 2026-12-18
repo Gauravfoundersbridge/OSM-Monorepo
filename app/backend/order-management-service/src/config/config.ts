@@ -36,6 +36,8 @@ export interface AppConfig {
   courierSandbox: boolean;
   /** Delhivery API base URL (staging by default). */
   delhiveryBaseUrl: string;
+  /** Base URL per courier provider (design note 09); `<PROVIDER>_BASE_URL` overrides. */
+  courierBaseUrls: Record<string, string>;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -79,4 +81,17 @@ export const appConfig = registerAs('app', (): AppConfig => ({
     ? process.env.COURIER_SANDBOX === 'true'
     : process.env.NODE_ENV !== 'production',
   delhiveryBaseUrl: process.env.DELHIVERY_BASE_URL ?? 'https://staging-express.delhivery.com',
+  courierBaseUrls: {
+    delhivery: process.env.DELHIVERY_BASE_URL ?? 'https://staging-express.delhivery.com',
+    xpressbees: process.env.XPRESSBEES_BASE_URL ?? 'https://shipment.xbees.in/api',
+    ecom_express: process.env.ECOM_EXPRESS_BASE_URL ?? 'https://clbeta.ecomexpress.in',
+    ecom_express_tracking:
+      process.env.ECOM_EXPRESS_TRACKING_URL ?? 'https://clbeta.ecomexpress.in/track_me/api/mawbd/',
+    bluedart: process.env.BLUEDART_BASE_URL ?? 'https://apigateway-sandbox.bluedart.com',
+    dtdc: process.env.DTDC_BASE_URL ?? 'https://demodashboardapi.shipsy.in',
+    dtdc_tracking: process.env.DTDC_TRACKING_URL ?? 'https://blktracksvc.dtdc.com/dtdc-api',
+    shadowfax: process.env.SHADOWFAX_BASE_URL ?? 'https://dale.staging.shadowfax.in',
+    shiprocket: process.env.SHIPROCKET_BASE_URL ?? 'https://apiv2.shiprocket.in/v1/external',
+    clickpost: process.env.CLICKPOST_BASE_URL ?? 'https://www.clickpost.in',
+  },
 }));

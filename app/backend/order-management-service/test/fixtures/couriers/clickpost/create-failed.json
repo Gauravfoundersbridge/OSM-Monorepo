@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "status": 400,
+    "message": "Drop pincode 999999 is not serviceable",
+    "success": false
+  },
+  "result": null
+}

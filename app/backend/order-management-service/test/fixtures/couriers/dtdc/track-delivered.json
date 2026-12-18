@@ -1,0 +1,23 @@
+{
+  "statusCode": 200,
+  "statusFlag": true,
+  "status": "SUCCESS",
+  "errorDetails": null,
+  "trackHeader": {
+    "strShipmentNo": "D80012346",
+    "strRefNo": "SHP-100002",
+    "strStatus": "Delivered",
+    "strRecieverName": "ASHA",
+    "strExpectedDeliveryDate": "19122026"
+  },
+  "trackDetails": [
+    {
+      "strCode": "DLV",
+      "strAction": "Delivered",
+      "strOrigin": "MUMBAI ANDHERI",
+      "strActionDate": "19122026",
+      "strActionTime": "1105",
+      "sTrRemarks": "DELIVERED TO SELF"
+    }
+  ]
+}

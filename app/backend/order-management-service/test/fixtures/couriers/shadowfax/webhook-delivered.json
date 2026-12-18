@@ -1,0 +1,14 @@
+{
+  "awb_number": "SF1234567890ABC",
+  "client_order_id": "SHP-100001",
+  "event": "delivered",
+  "status_id": "delivered",
+  "status": "Delivered",
+  "current_location": "Mumbai_Andheri_DC",
+  "event_timestamp": "2026-12-19 11:45:30",
+  "remarks": "",
+  "received_by": "Asha Rao",
+  "receiver_relation": "Self",
+  "otp_verified": true,
+  "promised_delivery_date": "2026-12-20"
+}

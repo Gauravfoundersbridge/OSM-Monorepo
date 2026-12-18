@@ -1,0 +1,18 @@
+[
+  {
+    "awb_number": "SF1234567890ABC",
+    "status_id": "rts",
+    "status": "Return To Seller Initiated",
+    "current_location": "Mumbai_Andheri_DC",
+    "event_timestamp": "2026-12-21 10:00:00",
+    "remarks": "Max attempts reached"
+  },
+  {
+    "awb_number": "SF1234567890ABC",
+    "status_id": "rts_d",
+    "status": "RTS Delivered",
+    "current_location": "Bengaluru_Seller",
+    "event_timestamp": "2026-12-24 15:10:00",
+    "remarks": ""
+  }
+]

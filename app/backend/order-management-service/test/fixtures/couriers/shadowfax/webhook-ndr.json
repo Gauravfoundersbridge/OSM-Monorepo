@@ -1,0 +1,11 @@
+{
+  "awb_number": "SF1234567890ABC",
+  "client_order_id": "SHP-100001",
+  "event": "cid",
+  "status_id": "cid",
+  "status": "Customer Initiated Delay",
+  "current_location": "Mumbai_Andheri_DC",
+  "event_timestamp": "2026-12-18 14:20:11",
+  "remarks": "Customer asked to deliver on Monday",
+  "promised_delivery_date": "2026-12-20"
+}

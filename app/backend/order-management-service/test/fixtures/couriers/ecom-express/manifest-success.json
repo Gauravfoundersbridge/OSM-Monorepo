@@ -1,0 +1,10 @@
+{
+  "shipments": [
+    {
+      "reason": "",
+      "order_number": "SHP-100001",
+      "awb": "3018822001",
+      "success": true
+    }
+  ]
+}

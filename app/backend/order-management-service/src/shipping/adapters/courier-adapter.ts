@@ -45,6 +45,8 @@ export interface CreateShipmentRequest {
   declaredValuePaise: number;
   invoiceNo: string | null;
   invoiceDate: string | null;
+  /** E-way bill number when goods value is above ₹50,000 (Books generates it, P9). */
+  ewaybillNo?: string | null;
   pickupLocationName: string;
   sender: AdapterAddress;
   receiver: AdapterAddress;
@@ -146,4 +148,29 @@ export interface CourierAdapter {
   parseWebhook(body: unknown): RawCourierScan[];
   /** NDR action API, where the courier has one (§7.1). Absent = desk email fallback. */
   submitNdrAction?(account: CourierAccount, input: NdrActionInput): Promise<NdrActionResult>;
+}
+
+/** Pre-fetched AWBs for couriers that hand out AWB ranges (Ecom Express, Delhivery pre-fetch). */
+export interface AwbPool {
+  /** Takes one free AWB from the pool, or null when it is empty. */
+  take(pool: string): Promise<string | null>;
+  /** Adds fetched AWBs to the pool. */
+  add(pool: string, awbs: string[]): Promise<void>;
+  free(pool: string): Promise<number>;
+}
+
+/**
+ * What the registry hands a live adapter (design note 09). For an aggregator child account
+ * (`parentAccountId` set) `credentials` are the parent aggregator's, and `account` is the child,
+ * so the adapter reads `account.aggregatorCourierId` for the partner courier.
+ */
+export interface AdapterContext {
+  baseUrl: string;
+  /** Extra URLs some couriers need (tracking hosts). */
+  urls: Record<string, string>;
+  credentials: Record<string, string>;
+  account: CourierAccount;
+  parent: CourierAccount | null;
+  awbPool: AwbPool;
+  http?: typeof fetch;
 }

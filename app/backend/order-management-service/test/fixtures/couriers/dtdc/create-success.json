@@ -1,0 +1,16 @@
+{
+  "status": "OK",
+  "data": [
+    {
+      "success": true,
+      "reference_number": "D80012345",
+      "customer_reference_number": "SHP-100001",
+      "courier_partner": "DTDC",
+      "courier_account": "GL1234",
+      "chargeable_weight": 1.2,
+      "destination_hub_code": "BOM",
+      "pieces": [{ "reference_number": "D80012345001", "product_code": "" }],
+      "barCodeData": "D80012345"
+    }
+  ]
+}

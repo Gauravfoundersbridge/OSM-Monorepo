@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "status": 200,
+    "message": "SUCCESS",
+    "success": true,
+    "username": "brand",
+    "reference_number": "SHP-100001"
+  },
+  "order_id": 88812345,
+  "tracking_id": 99912345,
+  "result": {
+    "label": "https://clickpost-labels.s3.amazonaws.com/brand/SHP-100001.pdf",
+    "waybill": "1490118765432",
+    "order_id": "SHP-100001",
+    "sort_code": "MUM/AND",
+    "account_code": "Delhivery Surface",
+    "courier_name": "Delhivery",
+    "security_key": "abc123",
+    "reference_number": "SHP-100001",
+    "courier_partner_id": 4,
+    "pickup_otp": null,
+    "delivery_otp": null,
+    "return_otp": null
+  }
+}

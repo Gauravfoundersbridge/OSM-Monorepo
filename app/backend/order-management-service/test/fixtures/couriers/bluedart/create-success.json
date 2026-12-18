@@ -1,0 +1,15 @@
+{
+  "GenerateWayBillResult": {
+    "AWBNo": "81234567890",
+    "AWBPrintContent": null,
+    "CCRCRDREF": "SHP-100001",
+    "ClusterCode": "MUM",
+    "DestinationArea": "BOM",
+    "DestinationLocation": "ANH",
+    "IsError": false,
+    "IsErrorInPU": false,
+    "ShipmentPickupDate": "/Date(1797552000000+0530)/",
+    "Status": [{ "StatusCode": "Valid", "StatusInformation": "Waybill Generation Sucessful" }],
+    "TokenNumber": ""
+  }
+}

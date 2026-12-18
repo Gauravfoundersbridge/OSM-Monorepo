@@ -1,0 +1,11 @@
+{
+  "meta": { "status": 200, "success": true, "message": "NDR action submitted" },
+  "result": [
+    {
+      "waybill": "1490118765432",
+      "success": true,
+      "message": "Request accepted",
+      "request_id": "NDR-77881"
+    }
+  ]
+}

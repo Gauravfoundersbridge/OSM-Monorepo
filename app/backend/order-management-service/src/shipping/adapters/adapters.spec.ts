@@ -199,3 +199,55 @@ describe('Delhivery adapter', () => {
     });
   });
 });
+
+describe('Delhivery waybill pre-fetch and e-way bill (P8-03)', () => {
+  it('parses bulk waybill answers in either shape', () => {
+    expect(DelhiveryAdapter.parseWaybills('"1234567890123,1234567890124"')).toEqual([
+      '1234567890123',
+      '1234567890124',
+    ]);
+    expect(DelhiveryAdapter.parseWaybills('9988776655443, junk ,9988776655444')).toEqual([
+      '9988776655443',
+      '9988776655444',
+    ]);
+  });
+
+  it('takes the waybill from the pool, pre-fetching when it is empty', async () => {
+    const added: string[] = [];
+    const pool = {
+      take: jest.fn(async () => null),
+      add: jest.fn(async (_p: string, awbs: string[]) => {
+        added.push(...awbs);
+      }),
+      free: jest.fn(async () => 0),
+    };
+    const bodies: string[] = [];
+    const http = jest.fn(async (url: string, init: RequestInit) => {
+      if (url.includes('/waybill/api/bulk/json/'))
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '"1111111111111,2222222222222,3333333333333"',
+        };
+      bodies.push(String(init.body));
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({ packages: [{ status: 'Success', waybill: '1111111111111' }] }),
+      };
+    });
+    const adapter = new DelhiveryAdapter('https://d.test', { apiToken: 't' }, http as never, pool);
+    const result = await adapter.createShipment({} as never, req);
+    expect(result.awb).toBe('1111111111111');
+    expect(decodeURIComponent(bodies[0])).toContain('"waybill":"1111111111111"');
+    expect(added).toEqual(['2222222222222', '3333333333333']);
+  });
+
+  it('sends the e-way bill number when there is one', () => {
+    const payload = DelhiveryAdapter.createPayload({ ...req, ewaybillNo: '331000123456' }) as {
+      shipments: Record<string, unknown>[];
+    };
+    expect(payload.shipments[0].ewbn).toBe('331000123456');
+  });
+});

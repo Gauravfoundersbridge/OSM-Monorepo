@@ -1,0 +1,10 @@
+{
+  "shipments": [
+    {
+      "reason": "INCORRECT_PINCODE: Pincode 799999 not serviceable for COD",
+      "order_number": "SHP-100001",
+      "awb": "3018822001",
+      "success": false
+    }
+  ]
+}

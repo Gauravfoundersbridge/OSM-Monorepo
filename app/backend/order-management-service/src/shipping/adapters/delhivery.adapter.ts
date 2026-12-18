@@ -1,5 +1,6 @@
 import type { CourierAccount } from '../../couriers/courier-account.entity';
 import {
+  AwbPool,
   CourierAdapter,
   CourierApiError,
   NdrActionInput,
@@ -36,10 +37,42 @@ export class DelhiveryAdapter implements CourierAdapter {
     private readonly baseUrl: string,
     private readonly credentials: DelhiveryCredentials,
     private readonly http: Fetch = fetch,
+    /** Pre-fetched waybills (design note 09); without it Delhivery assigns one at create. */
+    private readonly awbPool: AwbPool | null = null,
   ) {}
 
+  /** How many waybills one pre-fetch asks for. */
+  static readonly PREFETCH = 50;
+
+  /**
+   * Bulk waybill pre-fetch (`GET /waybill/api/bulk/json/?count=N`, §13 note "waybill pre-fetch in
+   * bulk"). Delhivery answers a comma-separated list (sometimes JSON-quoted).
+   */
+  static parseWaybills(res: unknown): string[] {
+    const text = typeof res === 'string' ? res : JSON.stringify(res);
+    return text
+      .replace(/["[\]{}]/g, '')
+      .split(/[,\s]+/)
+      .map((w) => w.trim())
+      .filter((w) => /^\d{8,20}$/.test(w));
+  }
+
+  private async nextWaybill(): Promise<string> {
+    if (!this.awbPool) return '';
+    const pooled = await this.awbPool.take('default');
+    if (pooled) return pooled;
+    const res = await this.call(`/waybill/api/bulk/json/?count=${DelhiveryAdapter.PREFETCH}`, {
+      method: 'GET',
+    }).catch(() => null);
+    const fetched = res ? DelhiveryAdapter.parseWaybills(res.waybills ?? res) : [];
+    if (!fetched.length) return '';
+    const [first, ...rest] = fetched;
+    await this.awbPool.add('default', rest);
+    return first;
+  }
+
   /** The JSON payload Delhivery expects inside `data=` (exported for tests). */
-  static createPayload(req: CreateShipmentRequest): Record<string, unknown> {
+  static createPayload(req: CreateShipmentRequest, waybill = ''): Record<string, unknown> {
     const totalWeight = req.packages.reduce((s, p) => s + p.weightG, 0);
     const first = req.packages[0];
     return {
@@ -76,7 +109,8 @@ export class DelhiveryAdapter implements CourierAdapter {
           seller_inv: req.invoiceNo ?? '',
           seller_gst_tin: req.sender.gstin ?? '',
           quantity: req.lines.reduce((s, l) => s + l.qty, 0),
-          waybill: '',
+          waybill,
+          ...(req.ewaybillNo ? { ewbn: req.ewaybillNo } : {}),
           shipment_length: first ? first.lengthMm / 10 : undefined,
           shipment_width: first ? first.widthMm / 10 : undefined,
           shipment_height: first ? first.heightMm / 10 : undefined,
@@ -93,7 +127,7 @@ export class DelhiveryAdapter implements CourierAdapter {
     _account: CourierAccount,
     req: CreateShipmentRequest,
   ): Promise<CreateShipmentResult> {
-    const payload = DelhiveryAdapter.createPayload(req);
+    const payload = DelhiveryAdapter.createPayload(req, await this.nextWaybill());
     const body = `format=json&data=${encodeURIComponent(JSON.stringify(payload))}`;
     const res = await this.call('/api/cmu/create.json', {
       method: 'POST',

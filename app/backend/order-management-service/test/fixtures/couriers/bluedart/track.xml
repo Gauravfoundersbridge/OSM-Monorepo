@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ShipmentData>
+  <Shipment WaybillNo="81234567890">
+    <Service>DART APEX</Service>
+    <PickUpDate>17 December 2026</PickUpDate>
+    <PickUpTime>1630</PickUpTime>
+    <Origin>BENGALURU</Origin>
+    <OriginAreaCode>BLR</OriginAreaCode>
+    <Destination>MUMBAI</Destination>
+    <DestinationAreaCode>BOM</DestinationAreaCode>
+    <ProductType>Dutiables</ProductType>
+    <ReceivedBy></ReceivedBy>
+    <Status>Consignee not available</Status>
+    <StatusType>UD</StatusType>
+    <ExpectedDeliveryDate>19-Dec-2026</ExpectedDeliveryDate>
+    <Scans>
+      <ScanDetail>
+        <Scan>Consignee not available</Scan>
+        <ScanCode>011</ScanCode>
+        <ScanType>UD</ScanType>
+        <ScanGroupType>S</ScanGroupType>
+        <ScanDate>18-Dec-2026</ScanDate>
+        <ScanTime>14:20</ScanTime>
+        <ScannedLocationCode>ANH</ScannedLocationCode>
+        <ScannedLocation>ANDHERI</ScannedLocation>
+      </ScanDetail>
+      <ScanDetail>
+        <Scan>Shipment out for delivery</Scan>
+        <ScanCode>002</ScanCode>
+        <ScanType>UD</ScanType>
+        <ScanGroupType>S</ScanGroupType>
+        <ScanDate>18-Dec-2026</ScanDate>
+        <ScanTime>09:05</ScanTime>
+        <ScannedLocationCode>ANH</ScannedLocationCode>
+        <ScannedLocation>ANDHERI</ScannedLocation>
+      </ScanDetail>
+      <ScanDetail>
+        <Scan>Shipment outscanned to network</Scan>
+        <ScanCode>001</ScanCode>
+        <ScanType>UD</ScanType>
+        <ScanGroupType>S</ScanGroupType>
+        <ScanDate>17-Dec-2026</ScanDate>
+        <ScanTime>21:40</ScanTime>
+        <ScannedLocationCode>BLR</ScannedLocationCode>
+        <ScannedLocation>BENGALURU HUB</ScannedLocation>
+      </ScanDetail>
+      <ScanDetail>
+        <Scan>Shipment picked up</Scan>
+        <ScanCode>000</ScanCode>
+        <ScanType>PU</ScanType>
+        <ScanGroupType>S</ScanGroupType>
+        <ScanDate>17-Dec-2026</ScanDate>
+        <ScanTime>16:30</ScanTime>
+        <ScannedLocationCode>BLR</ScannedLocationCode>
+        <ScannedLocation>BENGALURU</ScannedLocation>
+      </ScanDetail>
+    </Scans>
+  </Shipment>
+</ShipmentData>

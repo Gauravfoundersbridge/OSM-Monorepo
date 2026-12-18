@@ -12,7 +12,7 @@ import { TrackingPageSettingsService } from '../settings/tracking-page-settings.
 import { computeDelayed, computeStuck, pathTo } from './derive';
 import { triggersForReached } from './notifications/notification-policy';
 import { ShipmentNotificationService } from './notifications/shipment-notification.service';
-import { mapScan } from './status-maps';
+import { NDR_REASONS, mapScan } from './status-maps';
 import { NdrScanFacts, NdrService } from '../ndr/ndr.service';
 
 export interface IngestResult {
@@ -128,7 +128,7 @@ export class TrackingIngestService {
           courierStatusText: scan.text?.slice(0, 255) ?? null,
           mappedStatus: mapped.status,
           clickpostStatusCode: mapped.clickpostCode,
-          ndrReason: scan.ndrReason ?? mapped.ndrReason,
+          ndrReason: ndrBucket(scan.ndrReason, mapped.ndrReason),
           location: scan.location?.slice(0, 120) ?? null,
           eventAt: at,
           source,
@@ -142,8 +142,9 @@ export class TrackingIngestService {
       if (mapped.attempt) attempts++;
       if (mapped.status === 'ndr' && (!ndrScan || at >= ndrScan.at))
         ndrScan = {
-          reasonCode: scan.ndrReason ?? mapped.ndrReason ?? null,
-          raw: scan.text?.slice(0, 500) ?? scan.code,
+          reasonCode: ndrBucket(scan.ndrReason, mapped.ndrReason),
+          // The courier's own reason (code + text) stays readable on the NDR case.
+          raw: [scan.ndrReason, scan.text].filter(Boolean).join(' — ').slice(0, 500) || scan.code,
           at,
           location: scan.location?.slice(0, 120) ?? null,
         };
@@ -247,4 +248,17 @@ export class TrackingIngestService {
     }
     return changes;
   }
+}
+
+/**
+ * NDR bucket to store (design note 09): the adapter's reason when it is already one of our
+ * buckets (ClickPost sends bucket codes), else the status map's bucket from the courier code /
+ * text. A courier's raw reason ("011 Consignee not available") never becomes the reason code.
+ */
+export function ndrBucket(
+  scanReason: string | null | undefined,
+  mapped: string | null,
+): string | null {
+  if (scanReason && (NDR_REASONS as readonly string[]).includes(scanReason)) return scanReason;
+  return mapped ?? (scanReason ? 'other' : null);
 }

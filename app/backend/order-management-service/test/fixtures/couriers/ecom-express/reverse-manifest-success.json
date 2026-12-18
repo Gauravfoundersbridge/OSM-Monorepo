@@ -1,0 +1,12 @@
+{
+  "RESPONSE-OBJECTS": {
+    "AIRWAYBILL-OBJECTS": {
+      "AIRWAYBILL": {
+        "success": "True",
+        "order_id": "SHP-R-100001",
+        "airwaybill_number": "3018822900",
+        "error_list": {}
+      }
+    }
+  }
+}

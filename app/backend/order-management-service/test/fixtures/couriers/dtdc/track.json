@@ -1,0 +1,77 @@
+{
+  "statusCode": 200,
+  "statusFlag": true,
+  "status": "SUCCESS",
+  "errorDetails": null,
+  "trackHeader": {
+    "strShipmentNo": "D80012345",
+    "strRefNo": "SHP-100001",
+    "strCNType": "NON-DOCUMENT",
+    "strCNTypeCode": "N",
+    "strCNProduct": "GROUND EXPRESS",
+    "strOrigin": "BANGALORE",
+    "strOriginRemarks": "",
+    "strBookedDate": "17122026",
+    "strBookedTime": "1530",
+    "strDestination": "MUMBAI",
+    "strStatus": "Not Delivered",
+    "strStatusTransOn": "18122026",
+    "strStatusTransTime": "1415",
+    "strStatusRelCode": "",
+    "strStatusRelName": "",
+    "strRemarks": "CONSIGNEE NOT AVAILABLE",
+    "strNoOfAttempts": "1",
+    "strRecieverName": "",
+    "strExpectedDeliveryDate": "19122026"
+  },
+  "trackDetails": [
+    {
+      "strCode": "BKD",
+      "strAction": "Booked",
+      "strManifestNo": "",
+      "strOrigin": "BANGALORE",
+      "strDestination": "",
+      "strOriginCode": "B01",
+      "strDestinationCode": "",
+      "strActionDate": "17122026",
+      "strActionTime": "1530",
+      "sTrRemarks": ""
+    },
+    {
+      "strCode": "OBMN",
+      "strAction": "In Transit",
+      "strManifestNo": "M1001",
+      "strOrigin": "BANGALORE APEX",
+      "strDestination": "MUMBAI APEX",
+      "strOriginCode": "B99",
+      "strDestinationCode": "M99",
+      "strActionDate": "17122026",
+      "strActionTime": "2210",
+      "sTrRemarks": ""
+    },
+    {
+      "strCode": "OUTDLV",
+      "strAction": "Out For Delivery",
+      "strManifestNo": "",
+      "strOrigin": "MUMBAI ANDHERI",
+      "strDestination": "",
+      "strOriginCode": "M12",
+      "strDestinationCode": "",
+      "strActionDate": "18122026",
+      "strActionTime": "0930",
+      "sTrRemarks": ""
+    },
+    {
+      "strCode": "NONDLV",
+      "strAction": "Not Delivered",
+      "strManifestNo": "",
+      "strOrigin": "MUMBAI ANDHERI",
+      "strDestination": "",
+      "strOriginCode": "M12",
+      "strDestinationCode": "",
+      "strActionDate": "18122026",
+      "strActionTime": "1415",
+      "sTrRemarks": "CONSIGNEE NOT AVAILABLE"
+    }
+  ]
+}

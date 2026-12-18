@@ -1,0 +1,16 @@
+{
+  "waybill": "1490118765432",
+  "cp_id": 4,
+  "status": {
+    "clickpost_status_code": 8,
+    "clickpost_status_description": "Delivered",
+    "status": "Delivered",
+    "location": "Andheri, Mumbai",
+    "timestamp": "2026-12-22 14:05:00",
+    "remark": "Delivered to Asha (self)"
+  },
+  "additional": {
+    "is_rvp": false,
+    "order_id": "SHP-100001"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "awb_assign_status": 0,
+  "response": {
+    "data": {
+      "awb_assign_error": "Selected courier is not serviceable for pincode 400053",
+      "shipment_id": 498765432
+    }
+  }
+}

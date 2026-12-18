@@ -1,0 +1,13 @@
+[
+  {
+    "awb": "3018822001",
+    "order_number": "SHP-100001",
+    "datetime": "2026-12-20 11:40:00",
+    "status": "Shipment delivered to shipper",
+    "reason_code_number": "999",
+    "location": "BLR-HOSKOTE-DC",
+    "city": "Bengaluru",
+    "rts_shipment": "1",
+    "ref_awb": "3018822777"
+  }
+]

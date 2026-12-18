@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ecomexpress-objects version="1.0">
+  <object pk="1" model="awb">
+    <field type="BigIntegerField" name="awb_number">3018822001</field>
+    <field type="CharField" name="orderid">SHP-100001</field>
+    <field type="FloatField" name="actual_weight">1.2</field>
+    <field type="CharField" name="origin">BENGALURU-HOSKOTE</field>
+    <field type="CharField" name="destination">MUMBAI-ANDHERI</field>
+    <field type="CharField" name="current_location_name">Mumbai Andheri DC</field>
+    <field type="CharField" name="current_location_code">BOM</field>
+    <field type="CharField" name="customer">BRAND PVT LTD - 123456</field>
+    <field type="CharField" name="consignee">Asha</field>
+    <field type="CharField" name="pickupdate">12-Dec-2026</field>
+    <field type="CharField" name="status">Undelivered</field>
+    <field type="CharField" name="tracking_status">Undelivered</field>
+    <field type="CharField" name="reason_code">201 - Consignee not available</field>
+    <field type="CharField" name="reason_code_description">Consignee not available</field>
+    <field type="CharField" name="reason_code_number">201</field>
+    <field type="CharField" name="receiver"></field>
+    <field type="CharField" name="expected_date">15-Dec-2026</field>
+    <field type="CharField" name="last_update_date">14-Dec-2026</field>
+    <field type="CharField" name="delivery_date"></field>
+    <field type="CharField" name="ref_awb">None</field>
+    <field type="CharField" name="rts_shipment">0</field>
+    <field type="CharField" name="rts_reason_code_number"></field>
+    <field type="CharField" name="scans">
+      <object pk="90002211" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">14 Dec, 2026, 18:55 </field>
+        <field type="CharField" name="status">Undelivered - Consignee not available</field>
+        <field type="CharField" name="reason_code">201 - Consignee not available</field>
+        <field type="CharField" name="reason_code_number">201</field>
+        <field type="CharField" name="scan_status">HOLD</field>
+        <field type="CharField" name="location">BOM</field>
+        <field type="CharField" name="location_city">Mumbai</field>
+        <field type="CharField" name="location_type">Service Center</field>
+        <field type="CharField" name="city_name">Mumbai</field>
+        <field type="CharField" name="Employee">Ravi K - 44120</field>
+      </object>
+      <object pk="90002210" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">14 Dec, 2026, 09:10 </field>
+        <field type="CharField" name="status">Shipment out for delivery</field>
+        <field type="CharField" name="reason_code">006 - Shipment out for delivery</field>
+        <field type="CharField" name="reason_code_number">006</field>
+        <field type="CharField" name="scan_status">OUT</field>
+        <field type="CharField" name="location">BOM</field>
+        <field type="CharField" name="location_city">Mumbai</field>
+        <field type="CharField" name="location_type">Service Center</field>
+        <field type="CharField" name="city_name">Mumbai</field>
+        <field type="CharField" name="Employee">Ravi K - 44120</field>
+      </object>
+      <object pk="90002209" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">13 Dec, 2026, 03:20 </field>
+        <field type="CharField" name="status">Bag scanned at Hub</field>
+        <field type="CharField" name="reason_code">003 - Bag scanned at Hub</field>
+        <field type="CharField" name="reason_code_number">003</field>
+        <field type="CharField" name="scan_status">IN</field>
+        <field type="CharField" name="location">BWD</field>
+        <field type="CharField" name="location_city">Bhiwandi</field>
+        <field type="CharField" name="location_type">Hub</field>
+        <field type="CharField" name="city_name">Bhiwandi</field>
+        <field type="CharField" name="Employee">System</field>
+      </object>
+      <object pk="90002208" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">12 Dec, 2026, 17:45 </field>
+        <field type="CharField" name="status">Field pickup done</field>
+        <field type="CharField" name="reason_code">001 - Field pickup done</field>
+        <field type="CharField" name="reason_code_number">001</field>
+        <field type="CharField" name="scan_status">IN</field>
+        <field type="CharField" name="location">BLR</field>
+        <field type="CharField" name="location_city">Bengaluru</field>
+        <field type="CharField" name="location_type">Service Center</field>
+        <field type="CharField" name="city_name">Bengaluru</field>
+        <field type="CharField" name="Employee">Suresh M - 31002</field>
+      </object>
+    </field>
+  </object>
+  <object pk="2" model="awb">
+    <field type="BigIntegerField" name="awb_number">3018822002</field>
+    <field type="CharField" name="orderid">SHP-100002</field>
+    <field type="CharField" name="status">Returned</field>
+    <field type="CharField" name="receiver">WH Bengaluru</field>
+    <field type="CharField" name="expected_date">2026-12-13</field>
+    <field type="CharField" name="ref_awb">3018822778</field>
+    <field type="CharField" name="rts_shipment">1</field>
+    <field type="CharField" name="scans">
+      <object pk="90003305" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">18 Dec, 2026, 12:00 </field>
+        <field type="CharField" name="status">Shipment delivered to shipper</field>
+        <field type="CharField" name="reason_code_number">999</field>
+        <field type="CharField" name="location_city">Bengaluru</field>
+      </object>
+      <object pk="90003304" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">16 Dec, 2026, 08:30 </field>
+        <field type="CharField" name="status">RTO bag scanned at Hub</field>
+        <field type="CharField" name="reason_code_number">003</field>
+        <field type="CharField" name="location_city">Bhiwandi</field>
+      </object>
+      <object pk="90003303" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">15 Dec, 2026, 20:10 </field>
+        <field type="CharField" name="status">RTO lock applied</field>
+        <field type="CharField" name="reason_code_number">127</field>
+        <field type="CharField" name="location_city">Mumbai</field>
+      </object>
+      <object pk="90003302" model="scan_stages">
+        <field type="DateTimeField" name="updated_on">13 Dec, 2026, 09:00 </field>
+        <field type="CharField" name="status">Shipment out for delivery</field>
+        <field type="CharField" name="reason_code_number">006</field>
+        <field type="CharField" name="location_city">Mumbai</field>
+      </object>
+    </field>
+  </object>
+</ecomexpress-objects>
