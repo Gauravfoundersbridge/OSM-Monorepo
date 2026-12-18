@@ -505,7 +505,18 @@ export const SCREENS: ScreenConfig[] = [
       { title: 'Packaging', detail: 'Box presets with dimensions and tare weight' },
       {
         title: 'Returns',
-        detail: 'Return window per channel, non-returnable categories, refund defaults',
+        detail: 'Return window per channel, non-returnable SKUs, refund defaults, QC',
+        to: '/orders/settings/returns',
+      },
+      {
+        title: 'Refunds',
+        detail: 'Auto-approve limit and second approval above an amount',
+        to: '/orders/settings/refunds',
+      },
+      {
+        title: 'RTO',
+        detail: 'RTO turnaround per courier and when to raise a claim',
+        to: '/orders/settings/rto',
       },
       {
         title: 'Notifications',

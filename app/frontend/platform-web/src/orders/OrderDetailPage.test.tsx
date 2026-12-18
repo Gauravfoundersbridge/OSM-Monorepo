@@ -13,6 +13,28 @@ vi.mock('../shipments/api', () => ({
   ),
 }));
 
+vi.mock('../returns/api', () => ({
+  listOrderReturns: vi.fn(() =>
+    Promise.resolve([
+      {
+        id: 'r-1',
+        returnNo: 'RET-100001',
+        requestedAt: '2026-12-10T10:00:00.000Z',
+        reasonCode: 'size',
+        reasonLabel: 'Size or fit',
+        unitCount: 1,
+        status: 'requested',
+        reverseAwb: null,
+        refundAmountPaise: null,
+        refundProposalPaise: 25000,
+        refundStatus: null,
+      },
+    ]),
+  ),
+  listOrderRefunds: vi.fn(() => Promise.resolve([])),
+  checkReturnPolicy: vi.fn(() => new Promise(() => undefined)),
+}));
+
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   getOrder: vi.fn(),
@@ -139,7 +161,7 @@ describe('OrderDetailPage', () => {
     expect(screen.getAllByText('₹650.00').length).toBeGreaterThan(0);
   });
 
-  it('shows the nine record tabs from the spec', async () => {
+  it('shows the record tabs from the spec', async () => {
     vi.mocked(api.getOrder).mockResolvedValue(order);
     renderPage();
     const tabs = await screen.findByRole('tablist', { name: 'Order record' });
@@ -155,6 +177,7 @@ describe('OrderDetailPage', () => {
       'Shipments',
       'Invoices',
       'Returns',
+      'Refunds',
       'Timeline',
       'Notes',
       'Audit',
@@ -175,6 +198,31 @@ describe('OrderDetailPage', () => {
     expect(within(bar).getByRole('button', { name: 'Confirm' })).toBeEnabled();
     // Phase 5: Allocate opens the allocation panel when the machine allows it.
     expect(within(bar).getByRole('button', { name: 'Allocate' })).toBeInTheDocument();
+  });
+
+  it('offers Create return on delivered orders and lists the order returns', async () => {
+    vi.mocked(api.getOrder).mockResolvedValue({ ...order, status: 'delivered', actions: [] });
+    renderPage();
+    const bar = await screen.findByLabelText('Order actions');
+    const create = within(bar).getByRole('button', { name: 'Create return' });
+    expect(create).toBeEnabled();
+    expect(within(bar).getByRole('button', { name: 'Issue refund' })).toBeEnabled();
+    fireEvent.click(create);
+    expect(
+      await screen.findByRole('dialog', { name: 'Create return — ORD-1' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Returns' }));
+    expect(await screen.findByText('RET-100001')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Refunds' }));
+    expect(await screen.findByText('No refunds on this order')).toBeInTheDocument();
+  });
+
+  it('keeps Create return disabled before delivery', async () => {
+    vi.mocked(api.getOrder).mockResolvedValue(order);
+    renderPage();
+    const bar = await screen.findByLabelText('Order actions');
+    expect(within(bar).getByRole('button', { name: 'Create return' })).toBeDisabled();
   });
 
   it('cancels with a reason', async () => {

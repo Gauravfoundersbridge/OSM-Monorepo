@@ -1,5 +1,5 @@
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AllocationLogTab } from '../allocation/AllocationLogTab';
 import { AllocationPanel } from '../allocation/AllocationPanel';
 import {
@@ -10,6 +10,9 @@ import {
 import { SplitResult } from '../allocation/types';
 import { ErrorList } from '../components/ErrorList';
 import { SlaStrip } from '../sla/SlaStrip';
+import { CreateReturnDialog } from '../returns/CreateReturnDialog';
+import { IssueRefundDialog } from '../returns/IssueRefundDialog';
+import { OrderRefundsTab, OrderReturnsTab } from '../returns/OrderReturnsTabs';
 import { CourierOptionsCard } from '../couriers/CourierOptionsCard';
 import { OrderShipments } from '../shipments/OrderShipments';
 import { StatusBadge } from '../components/StatusBadge';
@@ -52,7 +55,7 @@ import {
   TimelineItem,
 } from './types';
 
-/** The nine record tabs of §5.2. */
+/** The record tabs of §5.2 (Refunds added with Phase 7). */
 const TABS = [
   'Overview',
   'Customer',
@@ -61,6 +64,7 @@ const TABS = [
   'Shipments',
   'Invoices',
   'Returns',
+  'Refunds',
   'Timeline',
   'Notes',
   'Audit',
@@ -72,8 +76,6 @@ const USER_ACTIONS = ['confirm', 'hold', 'release', 'cancel', 'complete'];
 
 /** §5.2 action bar entries whose backend arrives in a later phase. */
 const LATER_ACTIONS: [string, number][] = [
-  ['Create return', 7],
-  ['Issue refund', 7],
   ['Duplicate', 10],
   ['Push to channel', 10],
 ];
@@ -90,6 +92,9 @@ const LINES_EDITABLE: OrderStatus[] = ['received', 'pending_confirmation', 'conf
 
 type Editing = 'header' | 'lines' | 'address' | null;
 type AllocDialog = 'allocate' | 'deallocate' | 'assign' | 'split' | null;
+
+/** Orders a return can be created for: delivered (partly returned still counts). */
+const RETURNABLE: OrderStatus[] = ['delivered', 'completed', 'returned'];
 
 /** Units still open across lines (split needs at least two). */
 const openUnits = (order: OrderDetail) =>
@@ -116,6 +121,9 @@ export function OrderDetailPage(): JSX.Element {
   const [allocDialog, setAllocDialog] = useState<AllocDialog>(null);
   const [allocNotice, setAllocNotice] = useState<string | null>(null);
   const [splitResult, setSplitResult] = useState<SplitResult | null>(null);
+  const [returnDialog, setReturnDialog] = useState<'return' | 'refund' | null>(null);
+  const [refundNotice, setRefundNotice] = useState<string | null>(null);
+  const navigate = useNavigate();
   const reasons = useReasons();
   const sample = isSampleId(id);
 
@@ -249,6 +257,18 @@ export function OrderDetailPage(): JSX.Element {
             onClick={() => setParams({ tab: 'Allocation' }, { replace: true })}
           >
             View decision log
+          </button>
+        </div>
+      )}
+      {refundNotice && (
+        <div className="notice" role="status">
+          {refundNotice}{' '}
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setParams({ tab: 'Refunds' }, { replace: true })}
+          >
+            View refunds
           </button>
         </div>
       )}
@@ -441,6 +461,28 @@ export function OrderDetailPage(): JSX.Element {
                   Split
                 </button>
               )}
+              <button
+                type="button"
+                disabled={!RETURNABLE.includes(order.status) || sample}
+                title={
+                  RETURNABLE.includes(order.status)
+                    ? 'Pick the lines to return; the return policy is checked as you go'
+                    : 'Returns can be created once the order is delivered'
+                }
+                onClick={() => setReturnDialog('return')}
+              >
+                Create return
+              </button>
+              <button
+                type="button"
+                disabled={
+                  order.status === 'received' || order.status === 'pending_confirmation' || sample
+                }
+                title="Refund an amount on this order (goodwill, partial, cancellation)"
+                onClick={() => setReturnDialog('refund')}
+              >
+                Issue refund
+              </button>
               {LATER_ACTIONS.map(([label, phase]) => (
                 <button key={label} type="button" disabled title={`Available in Phase ${phase}`}>
                   {label}
@@ -518,11 +560,8 @@ export function OrderDetailPage(): JSX.Element {
                 invoicing.
               </PhaseEmpty>
             )}
-            {tab === 'Returns' && (
-              <PhaseEmpty phase={7} title="No returns on this order">
-                Return requests with status and refund arrive with returns and refunds.
-              </PhaseEmpty>
-            )}
+            {tab === 'Returns' && <OrderReturnsTab orderId={order.id} reloadKey={reloadKey} />}
+            {tab === 'Refunds' && <OrderRefundsTab orderId={order.id} reloadKey={reloadKey} />}
             {tab === 'Timeline' && <TimelineTab order={order} reloadKey={reloadKey} />}
             {tab === 'Notes' && (
               <NotesTab
@@ -579,6 +618,28 @@ export function OrderDetailPage(): JSX.Element {
         />
       )}
 
+      {returnDialog === 'return' && order && (
+        <CreateReturnDialog
+          order={order}
+          onClose={() => setReturnDialog(null)}
+          onCreated={(created) => navigate(`/orders/returns/${created.id}`)}
+        />
+      )}
+      {returnDialog === 'refund' && order && (
+        <IssueRefundDialog
+          orderId={order.id}
+          orderNo={order.orderNo}
+          defaultSource={order.paymentMode === 'cod' ? 'bank_transfer' : 'gateway'}
+          onClose={() => setReturnDialog(null)}
+          onCreated={(refund) => {
+            setReturnDialog(null);
+            setRefundNotice(
+              `Refund ${refund.refundNo} for ${formatPaise(refund.amountPaise)} created (${refund.status.replace(/_/g, ' ')}).`,
+            );
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
       {dialog && order && reasons && (
         <ReasonDialog
           title={
