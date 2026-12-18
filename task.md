@@ -971,8 +971,8 @@ _P6 notes (2026-12-13):_
 - [x] P7-BE-01 Ready-to-pick projection, stock check, return-to-OMS (releases reservation)
 - [x] P7-BE-02 Wave rules, preview (simulation), create, release (FEFO / FIFO allocation; single, batch and cluster pick lists in bin-path order)
 - [x] P7-BE-03 Pick confirmation, short pick with reason, next-bin suggestion, count task creation, `wms.picklist.*` events
-- [ ] P7-FE-01 Ready to pick, Waves, Pick lists (`/warehouse/outbound/...`)
-- [ ] P7-FL-01 Pick floor flow (bin → item → qty → tote slot; short pick; skip and return)
+- [x] P7-FE-01 Ready to pick, Waves, Pick lists (`/warehouse/outbound/...`)
+- [x] P7-FL-01 Pick floor flow (bin → item → qty → tote slot; short pick; skip and return)
 - [ ] P7-QA-01 Scenarios 3 and 10; wave of 2,000 orders / 6,000 lines released in under 30 s
 
 ### P8 — Outbound II: packing, unpack, manifests, dispatch
