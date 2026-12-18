@@ -96,6 +96,7 @@ describe('helpers', () => {
     expect(istToIso('2026-12-18 10:30:00')).toBe('2026-12-18T05:00:00.000Z');
     expect(istToIso('18-12-2026 10:30')).toBe('2026-12-18T05:00:00.000Z');
     expect(istToIso('2026-12-18T10:30:00Z')).toBe('2026-12-18T10:30:00.000Z');
+    expect(istToIso('2026-12-20')).toBe('2026-12-19T18:30:00.000Z');
   });
 
   it('reads simple XML', () => {

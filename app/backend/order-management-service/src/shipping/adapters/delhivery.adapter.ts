@@ -51,7 +51,7 @@ export class DelhiveryAdapter implements CourierAdapter {
   static parseWaybills(res: unknown): string[] {
     const text = typeof res === 'string' ? res : JSON.stringify(res);
     return text
-      .replace(/["\[\]{}]/g, '')
+      .replace(/["[\]{}]/g, '')
       .split(/[,\s]+/)
       .map((w) => w.trim())
       .filter((w) => /^\d{8,20}$/.test(w));

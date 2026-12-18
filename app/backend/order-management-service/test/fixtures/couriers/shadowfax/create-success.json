@@ -1,0 +1,11 @@
+{
+  "message": "Success",
+  "errors": "",
+  "data": {
+    "awb_number": "SF1234567890ABC",
+    "client_order_id": "SHP-100001",
+    "order_type": "marketplace",
+    "sort_code": "MUM-ANH",
+    "promised_delivery_date": "2026-12-20"
+  }
+}

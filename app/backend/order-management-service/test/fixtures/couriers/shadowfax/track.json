@@ -1,0 +1,47 @@
+{
+  "message": "Success",
+  "order_details": {
+    "awb_number": "SF1234567890ABC",
+    "client_order_id": "SHP-100001",
+    "status": "Not Contactable",
+    "status_id": "nc",
+    "promised_delivery_date": "2026-12-20"
+  },
+  "tracking_details": [
+    {
+      "status": "Not Contactable",
+      "status_id": "nc",
+      "location": "Mumbai_Andheri_DC",
+      "created": "2026-12-18 14:20:11",
+      "remarks": "Customer phone switched off"
+    },
+    {
+      "status": "Out For Delivery",
+      "status_id": "ofd",
+      "location": "Mumbai_Andheri_DC",
+      "created": "2026-12-18 09:05:00",
+      "remarks": ""
+    },
+    {
+      "status": "Received at Forward Hub",
+      "status_id": "recd_at_fwd_hub",
+      "location": "Bhiwandi_Hub",
+      "created": "2026-12-17T23:40:00+05:30",
+      "remarks": ""
+    },
+    {
+      "status": "Picked",
+      "status_id": "picked",
+      "location": "Bengaluru_Seller_Pickup",
+      "created": "2026-12-17 16:30:00",
+      "remarks": ""
+    },
+    {
+      "status": "New",
+      "status_id": "new",
+      "location": "",
+      "created": "2026-12-17 11:02:45",
+      "remarks": ""
+    }
+  ]
+}

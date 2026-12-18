@@ -1,0 +1,25 @@
+{
+  "statustracking": [
+    {
+      "Shipment": {
+        "WaybillNo": "81234567890",
+        "RefNo": "SHP-100001",
+        "ExpectedDeliveryDate": "19-12-2026",
+        "Scans": {
+          "ScanDetail": {
+            "ScanType": "UD",
+            "ScanGroupType": "S",
+            "ScanCode": "013",
+            "Scan": "Consignee refused to accept",
+            "ScanDate": "18-12-2026",
+            "ScanTime": "1420",
+            "ScannedLocationCode": "ANH",
+            "ScannedLocation": "ANDHERI",
+            "StatusTimeZone": "IST",
+            "Comments": "Customer refused, says order cancelled"
+          }
+        }
+      }
+    }
+  ]
+}

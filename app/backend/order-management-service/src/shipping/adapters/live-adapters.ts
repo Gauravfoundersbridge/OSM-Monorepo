@@ -1,5 +1,8 @@
 import type { AdapterContext, CourierAdapter } from './courier-adapter';
+import { BluedartAdapter } from './bluedart.adapter';
 import { ClickPostAdapter } from './clickpost.adapter';
+import { DtdcAdapter } from './dtdc.adapter';
+import { ShadowfaxAdapter } from './shadowfax.adapter';
 import { DelhiveryAdapter } from './delhivery.adapter';
 import { EcomExpressAdapter } from './ecom-express.adapter';
 import { XpressbeesAdapter } from './xpressbees.adapter';
@@ -21,6 +24,9 @@ export const LIVE_ADAPTERS: Record<string, (ctx: AdapterContext) => CourierAdapt
   clickpost: (ctx) => new ClickPostAdapter(ctx),
   xpressbees: (ctx) => new XpressbeesAdapter(ctx),
   ecom_express: (ctx) => new EcomExpressAdapter(ctx),
+  bluedart: (ctx) => new BluedartAdapter(ctx),
+  dtdc: (ctx) => new DtdcAdapter(ctx),
+  shadowfax: (ctx) => new ShadowfaxAdapter(ctx),
 };
 
 export const LIVE_PROVIDERS = () => Object.keys(LIVE_ADAPTERS);

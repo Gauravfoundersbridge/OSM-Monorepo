@@ -1,0 +1,44 @@
+{
+  "statustracking": [
+    {
+      "Shipment": {
+        "SenderID": "BLUEDART",
+        "ReceiverID": "OMS",
+        "WaybillNo": "81234567890",
+        "RefNo": "SHP-100001",
+        "Prodcode": "A",
+        "SubProductCode": "C",
+        "Origin": "BENGALURU",
+        "OriginAreaCode": "BLR",
+        "Destination": "MUMBAI",
+        "DestinationAreaCode": "BOM",
+        "PickUpDate": "17-12-2026",
+        "PickUpTime": "1630",
+        "Weight": "1.20",
+        "ExpectedDeliveryDate": "19-12-2026",
+        "Scans": {
+          "ScanDetail": [
+            {
+              "ScanType": "DL",
+              "ScanGroupType": "S",
+              "ScanCode": "000",
+              "Scan": "Shipment delivered",
+              "ScanDate": "19-12-2026",
+              "ScanTime": "1145",
+              "ScannedLocationCode": "ANH",
+              "ScannedLocation": "ANDHERI",
+              "StatusTimeZone": "IST",
+              "Comments": ""
+            }
+          ],
+          "DeliveryDetails": {
+            "ReceivedBy": "ASHA",
+            "Relation": "SELF",
+            "IDType": "",
+            "IDNumber": ""
+          }
+        }
+      }
+    }
+  ]
+}

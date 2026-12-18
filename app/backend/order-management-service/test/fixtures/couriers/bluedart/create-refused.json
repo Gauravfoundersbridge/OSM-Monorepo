@@ -1,0 +1,14 @@
+{
+  "error-response": [
+    {
+      "AWBNo": "",
+      "IsError": true,
+      "Status": [
+        {
+          "StatusCode": "InvalidConsigneePincode",
+          "StatusInformation": "Consignee pincode is not serviceable"
+        }
+      ]
+    }
+  ]
+}

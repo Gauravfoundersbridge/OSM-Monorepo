@@ -1,0 +1,8 @@
+{
+  "statusCode": 200,
+  "statusFlag": false,
+  "status": "FAILED",
+  "errorDetails": [{ "name": "strError", "value": "Invalid consignment number" }],
+  "trackHeader": null,
+  "trackDetails": null
+}
