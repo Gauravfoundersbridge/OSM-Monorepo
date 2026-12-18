@@ -8,6 +8,7 @@ import {
 } from '../api/warehouseApi';
 import type { DashboardSummary } from '../api/types';
 import type { Tone } from '../components/kit-utils';
+import { formatDateTime } from './page-utils';
 import {
   ErrorState,
   PageHeader,
@@ -30,11 +31,11 @@ const inr = new Intl.NumberFormat('en-IN', {
  * "show all metrics", the inbound flow as a pipeline, stock by state beside what needs attention,
  * then expiry, movements and what comes next; system checks fold away at the bottom.
  * Stock, bin and expiry KPIs are live aggregates from GET /wms/dashboard/summary (P3), inbound
- * from P5. KPIs whose data arrives in a later phase show that phase instead of a fake number.
+ * from P5, outbound by stage and short picks from P7. KPIs whose data arrives in a later phase
+ * show that phase instead of a fake number.
  */
 const LATER_KPIS: { label: string; from: string }[] = [
-  { label: 'Outbound by stage vs cut-off', from: 'P7' },
-  { label: 'Short picks', from: 'P7' },
+  { label: 'Packing and dispatch vs cut-off', from: 'P8' },
   { label: 'Count variances pending', from: 'P9' },
   { label: 'Returns pending grading', from: 'P9' },
   { label: 'Station health', from: 'P6' },
@@ -47,6 +48,26 @@ const BUCKETS: { key: DashboardSummary['expiry'][number]['bucket']; label: strin
     { key: '30to90', label: '31–90 days', tone: 'amber' },
     { key: 'gt90', label: '> 90 days', tone: 'green' },
   ];
+
+/** Outbound stages on the dashboard through P7 (packing and dispatch arrive with P8). */
+const OUTBOUND_FLOW: {
+  stage: 'ready' | 'waved' | 'picking' | 'picked';
+  label: string;
+  to: string;
+}[] = [
+  { stage: 'ready', label: 'Ready to pick', to: '/warehouse/outbound/ready' },
+  { stage: 'waved', label: 'In a wave', to: '/warehouse/outbound/ready?status=waved' },
+  { stage: 'picking', label: 'Picking', to: '/warehouse/outbound/ready?status=picking' },
+  { stage: 'picked', label: 'Picked', to: '/warehouse/outbound/ready?status=picked' },
+];
+
+/** One line under a stage: cut-off pressure first, otherwise the units in it. */
+function cutoffHint(s: { units: number; pastCutoff: number; dueSoon: number }): string {
+  const parts = [`${fmt.format(s.units)} units`];
+  if (s.pastCutoff) parts.push(`${s.pastCutoff} past cut-off`);
+  if (s.dueSoon) parts.push(`${s.dueSoon} due within 2 h`);
+  return parts.join(' · ');
+}
 
 const REASON_LABELS: Record<string, string> = {
   opening_balance: 'Opening balance',
@@ -185,6 +206,12 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
 
   const inbound = d.inbound;
   const ops = d.operations;
+  const outbound = d.outbound;
+  const stage = (key: string) => outbound?.stages.find((x) => x.stage === key);
+  const pastCutoff = OUTBOUND_FLOW.reduce((n, f) => n + (stage(f.stage)?.pastCutoff ?? 0), 0);
+  const nextCutoff = OUTBOUND_FLOW.map((f) => stage(f.stage)?.nextCutoffAt)
+    .filter((x): x is string => !!x)
+    .sort()[0];
   return (
     <>
       {/* Headline strip: the numbers a warehouse head checks first, in one row. */}
@@ -347,6 +374,43 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
         </section>
       )}
 
+      {/* Outbound as one flow against cut-offs: ready → wave → picking → picked (P7). */}
+      {outbound && (
+        <section className="wd-panel" aria-label="Outbound flow">
+          <div className="wd-panel-head">
+            <h2>
+              Outbound flow{' '}
+              <span className="live">
+                {nextCutoff ? `next cut-off ${formatDateTime(nextCutoff)}` : 'no cut-off pending'}
+              </span>
+            </h2>
+            <Link className="wms-btn" to="/warehouse/outbound/waves">
+              {outbound.draftWaves
+                ? `${outbound.draftWaves} draft wave${outbound.draftWaves === 1 ? '' : 's'}`
+                : 'Waves'}
+            </Link>
+          </div>
+          <ol className="wd-flow">
+            {OUTBOUND_FLOW.map((f) => {
+              const s = stage(f.stage);
+              return (
+                <li key={f.stage}>
+                  <span className="step">{f.label}</span>
+                  <Link className="n" to={f.to} aria-label={`${f.label}: ${s?.orders ?? 0} orders`}>
+                    {fmt.format(s?.orders ?? 0)}
+                  </Link>
+                  <span className="hint">
+                    {s ? cutoffHint(s) : '0 units'}
+                    {f.stage === 'picking' &&
+                      ` · ${outbound.openPicklists} pick list${outbound.openPicklists === 1 ? '' : 's'} open`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
       <div className="wd-cols">
         <section className="wd-panel">
           <div className="wd-panel-head">
@@ -402,6 +466,31 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
                 detail="Expected date has passed"
                 tone="warn"
               />
+            )}
+            {outbound && (
+              <>
+                <Attention
+                  label="Orders past cut-off"
+                  count={pastCutoff}
+                  to="/warehouse/outbound/ready?status=all"
+                  detail="Still in the warehouse after their cut-off"
+                  tone="bad"
+                />
+                <Attention
+                  label="Short picks today"
+                  count={outbound.shortLinesToday}
+                  to="/warehouse/outbound/picklists?view=counts"
+                  detail={`${fmt.format(outbound.shortUnitsToday)} units · ${outbound.openShortCounts} bin count${outbound.openShortCounts === 1 ? '' : 's'} open`}
+                  tone="warn"
+                />
+                <Attention
+                  label="Unassigned pick lists"
+                  count={outbound.unassignedPicklists}
+                  to="/warehouse/outbound/picklists?view=unassigned"
+                  detail={`${outbound.openPicklists} open in total`}
+                  tone="warn"
+                />
+              </>
             )}
             <Attention
               label="Reservations expiring within 2 h"

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -35,7 +35,7 @@ const status = {
   queue: { name: 'wms-events', connected: true, counts: { waiting: 0, completed: 3, failed: 0 } },
 };
 
-function renderAt(path: string) {
+function renderAt(path: string, dashboard: object = summary) {
   vi.spyOn(warehouseClient, 'request').mockImplementation(async (config) => {
     const url = config.url ?? '';
     if (url === '/wms/me') return { data: me };
@@ -53,7 +53,7 @@ function renderAt(path: string) {
     if (url === '/wms/system/status') return { data: status };
     if (url === '/wms/warehouses')
       return { data: { data: [], meta: { page: 1, page_size: 200, total: 0 } } };
-    if (url === '/wms/dashboard/summary') return { data: summary };
+    if (url === '/wms/dashboard/summary') return { data: dashboard };
     throw new Error(`unexpected ${url}`);
   });
   return render(
@@ -107,6 +107,38 @@ const summary = {
     putawayOpen: 7,
     putawayAgeing: { tasks: 2, units: 84, oldest: '2026-12-10T09:00:00Z' },
   },
+  outbound: {
+    stages: [
+      {
+        stage: 'ready',
+        orders: 16,
+        units: 30,
+        pastCutoff: 3,
+        dueSoon: 5,
+        nextCutoffAt: '2026-12-18T12:30:00Z',
+      },
+      { stage: 'waved', orders: 4, units: 9, pastCutoff: 0, dueSoon: 0, nextCutoffAt: null },
+      {
+        stage: 'picking',
+        orders: 6,
+        units: 11,
+        pastCutoff: 1,
+        dueSoon: 0,
+        nextCutoffAt: '2026-12-18T11:00:00Z',
+      },
+      { stage: 'picked', orders: 2, units: 4, pastCutoff: 0, dueSoon: 0, nextCutoffAt: null },
+      { stage: 'packing', orders: 0, units: 0, pastCutoff: 0, dueSoon: 0, nextCutoffAt: null },
+      { stage: 'packed', orders: 0, units: 0, pastCutoff: 0, dueSoon: 0, nextCutoffAt: null },
+    ],
+    draftWaves: 1,
+    openPicklists: 3,
+    unassignedPicklists: 2,
+    shortLinesToday: 1,
+    shortUnitsToday: 2,
+    openShortCounts: 1,
+    ordersWithShort: 1,
+    flaggedOrders: 0,
+  },
   negativeRisk: [
     {
       skuId: 's1',
@@ -145,8 +177,56 @@ describe('Warehouse shell', () => {
   it('shows foundation status from the API and pending KPIs without fake numbers', async () => {
     renderAt('/warehouse/dashboard');
     expect(await screen.findByText('Demo D2C Brand (DEMO-D2C)')).toBeInTheDocument();
-    expect(screen.getAllByText('Available from P7')).toHaveLength(2);
-    expect(screen.getAllByText(/Available from P/)).toHaveLength(5);
+    // P7 tiles are live now; what is left waits for P6 station health, P8 and P9.
+    expect(screen.queryByText('Available from P7')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Available from P/)).toHaveLength(4);
+  });
+
+  it('shows outbound by stage against cut-offs and short picks (P7)', async () => {
+    renderAt('/warehouse/dashboard');
+    const flow = await screen.findByRole('region', { name: 'Outbound flow' });
+    expect(within(flow).getByRole('link', { name: 'Ready to pick: 16 orders' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/ready',
+    );
+    expect(within(flow).getByRole('link', { name: 'Picking: 6 orders' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/ready?status=picking',
+    );
+    expect(
+      within(flow).getByText('30 units · 3 past cut-off · 5 due within 2 h'),
+    ).toBeInTheDocument();
+    expect(
+      within(flow).getByText('11 units · 1 past cut-off · 3 pick lists open'),
+    ).toBeInTheDocument();
+    expect(within(flow).getByRole('link', { name: '1 draft wave' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/waves',
+    );
+    // Earliest pending cut-off across the stages.
+    expect(within(flow).getByText(/next cut-off/)).toHaveTextContent(
+      new Date('2026-12-18T11:00:00Z').toLocaleString('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'Orders past cut-off: 4' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/ready?status=all',
+    );
+    expect(screen.getByRole('link', { name: 'Short picks today: 1' })).toHaveAttribute(
+      'href',
+      '/warehouse/outbound/picklists?view=counts',
+    );
+    expect(screen.getByText('2 units · 1 bin count open')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Unassigned pick lists: 2' })).toBeInTheDocument();
+  });
+
+  it('leaves the outbound panel out when the server sends no outbound block', async () => {
+    renderAt('/warehouse/dashboard', { ...summary, outbound: undefined });
+    expect(await screen.findByText('60,086')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Outbound flow' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Short picks today')).not.toBeInTheDocument();
   });
 
   it('shows live stock KPIs from the dashboard summary', async () => {

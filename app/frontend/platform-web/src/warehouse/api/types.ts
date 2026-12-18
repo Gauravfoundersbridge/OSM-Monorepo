@@ -475,6 +475,25 @@ export interface DashboardSummary {
     putawayOpen: number;
     putawayAgeing: { tasks: number; units: number; oldest: string | null };
   };
+  /** P7: outbound by stage against cut-offs, pick work and short picks. No costs. */
+  outbound?: {
+    stages: {
+      stage: 'ready' | 'waved' | 'picking' | 'picked' | 'packing' | 'packed';
+      orders: number;
+      units: number;
+      pastCutoff: number;
+      dueSoon: number;
+      nextCutoffAt: string | null;
+    }[];
+    draftWaves: number;
+    openPicklists: number;
+    unassignedPicklists: number;
+    shortLinesToday: number;
+    shortUnitsToday: number;
+    openShortCounts: number;
+    ordersWithShort: number;
+    flaggedOrders: number;
+  };
 }
 
 // ---------------------------------------------------------------- P4: inventory screens
