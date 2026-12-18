@@ -41,6 +41,9 @@ export class Shipment {
   @Column({ name: 'sub_courier', type: 'varchar', length: 64, nullable: true })
   subCourier!: string | null;
   @Column({ type: 'varchar', length: 16 }) mode!: CourierMode;
+  /** `reverse` = return pickup (design note 08): never syncs the order, drives the return. */
+  @Column({ type: 'varchar', length: 8, default: 'forward' }) direction!: 'forward' | 'reverse';
+  @Column({ name: 'return_id', type: 'uuid', nullable: true }) returnId!: string | null;
   @Column({ type: 'varchar', length: 64, nullable: true }) awb!: string | null;
 
   @Column({ type: 'varchar', length: 24 }) status!: ShipmentStatus;

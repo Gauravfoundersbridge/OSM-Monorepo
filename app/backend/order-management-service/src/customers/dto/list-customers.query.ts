@@ -1,5 +1,14 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class ListCustomersQuery {
   @IsOptional() @IsString() cursor?: string;
@@ -14,4 +23,15 @@ export class ListCustomersQuery {
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
   hasRto?: boolean;
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  blocked?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) maxOrders?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) minRto?: number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) lastOrderFrom?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) lastOrderTo?: string;
+  @IsOptional() @IsString() @MaxLength(32) channel?: string;
+  @IsOptional() @IsString() @MaxLength(100) city?: string;
+  @IsOptional() @IsString() @MaxLength(100) state?: string;
 }

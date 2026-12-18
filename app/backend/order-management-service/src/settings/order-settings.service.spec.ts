@@ -75,7 +75,7 @@ describe('OrderSettingsService', () => {
 
   it('rejects unknown sections, bad values and weights not adding up to 1', async () => {
     const { service } = setup(null);
-    await expect(service.patch(ORG, 'returns', {}, 0, null)).rejects.toBeInstanceOf(
+    await expect(service.patch(ORG, 'invoicing', {}, 0, null)).rejects.toBeInstanceOf(
       BadRequestException,
     );
     await expect(
@@ -93,7 +93,18 @@ describe('OrderSettingsService', () => {
   });
 
   it('mergeOrderSettings ignores unknown stored sections', () => {
-    const merged = mergeOrderSettings({ returns: { returnWindowDays: 30 } });
-    expect(merged.returns.returnWindowDays).toBe(7);
+    const merged = mergeOrderSettings({ invoicing: { invoiceAt: 'order' } });
+    expect(merged.invoicing.invoiceAt).toBe('dispatch');
+  });
+
+  it('merges the Phase 7 returns, refunds and RTO sections over their defaults', () => {
+    const merged = mergeOrderSettings({
+      returns: { returnWindowDays: 30 },
+      refunds: { autoApproveUpToPaise: 0 },
+    });
+    expect(merged.returns.returnWindowDays).toBe(30);
+    expect(merged.returns.requireQc).toBe(true);
+    expect(merged.refunds).toEqual({ autoApproveUpToPaise: 0, secondApprovalAbovePaise: 2000000 });
+    expect(merged.rto.claimAfterDays).toBe(7);
   });
 });

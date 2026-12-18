@@ -304,12 +304,24 @@ Also fixed the Phase 1 gap: orders list now returns `lineCount` / `unitCount` (I
 - **P6 (14 Dec):** NDR management — `ndr_cases` / `ndr_contacts` / `ndr_case_events`, cases opened and closed from tracking, WhatsApp prompt with buttons + inbound replies, desk actions (call log, re-attempt, update address, RTO, mark fake, courier ack, assign, note, close, bulk), courier push via `CourierAdapter.submitNdrAction` (Delhivery NDR API + sandbox; email to the courier NDR desk otherwise), automation (no reply → desk, M attempts / K days → RTO, refused rule), NDR analysis, NDR settings, workbench + record + settings screens, shipment record NDR tab, dashboard card. Design note `07-phase-6-ndr.md`. Acceptance §16.7 and §16.8 (to RTO delivered) run live.
 - Checks 14 Dec: typecheck 16/16, lint 13/13; tests oms-domain 336, backend 441, web 69; tenant-leak 46 endpoints, 0 leaks. **Nothing committed** — Gaurav validates on localhost first.
 
+### Phase 7 (18 Dec)
+
+- **P7 returns, RTO, refunds, customers (ClickPost parity).** Design note `08-phase-7-returns-rto-refunds-customers.md`; migration `1765430000000-ReturnsRtoRefundsCustomers` (run → revert → run verified).
+- Domain: return policy check + refund proposal (window per channel, non-returnable SKUs, allowed reasons, reverse-shipping deduction for customer-side reasons, restocking %, order discount pro-rated, capped at refundable) and refund machine + approval chain (0 / 1 / 2 approvers by amount). oms-domain 357 tests.
+- Returns: create (customer / desk / marketplace; policy 422 or desk override with note), list with tabs, record, approve (editable proposal) / reject / close / note / claim; reverse pickup = `direction = 'reverse'` shipment (ClickPost RVP) booked through the courier adapters, cheapest reverse-capable courier first; reverse scans drive the return (picked up → in transit → received) and never the order; receipt updates line `qty_returned` (order → `returned` only when everything is back); QC per item (restock / refurbish / scrap). WMS stand-ins: mark received, grade.
+- Refunds: gateway (sandbox adapter until the client picks a gateway), bank transfer (CSV for the Books payment run + mark paid with UTR), store credit (customer ledger), marketplace (recorded); maker-checker approvals (`x-user-id` until login); return refund never runs before receipt unless refund-on-pickup for `trusted` customers; prepaid cancellation creates a refund automatically.
+- RTO tracker: case per RTO shipment with expected arrival (courier RTO TAT), receive with disposition, lost-in-RTO claim draft after expected + 7 days (hourly job), backfill for older RTOs.
+- Customers v2: blocklist (COD / all → new orders held `customer_blocklisted`), consent, notes, tags, audited reveal, addresses with quality score + serviceability, orders / returns / RTO tabs, store-credit ledger, maker-checker merge.
+- Reverse shipments excluded from the shipments list, control tower, SLA, NDR and courier performance.
+- Checks: backend 444 tests, lint + typecheck clean (16/16), tenant-leak 71 checks 0 leaks; live acceptance 1 (return → pickup → receive → QC → refund → refunded → closed), 2 (override), 3 (two approvers), 6 (cancel refund), 7 (RTO), 8 (blocklist hold), 9 (merge) run on localhost.
+- Seed: `npm run seed:returns -w order-management-service` (service running).
+
 ### Start here next session
 
 1. Start: `brew services start postgresql@18 redis`, `npm run start:dev -w order-management-service`, `npm run dev -w platform-web`. Web http://localhost:3000.
 2. ✅ Phases 5 + 6 validated on localhost 14 Dec (live run: allocate / deallocate / simulate / cancel-releases-stock / SLA, shipment → NDR → WhatsApp reply → desk actions → RTO → automation; results in the OMS Feature Map sheet https://claude.ai/artifact/2KbEuH1nybgqM7XL94h3LL, tab "P5-P6 Test"). Next: push `gaurav-feat` and raise the PRs into `development` (backend / frontend separately).
-3. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`.
-4. Next: Phase 7 — returns, RTO, refunds, customers (§7.2–7.5). Waiting for go-ahead.
+3. New DB: `migration:run`, `seed:master`, `seed:demo`, `backfill:customers`, `seed:lifecycle`, `seed:couriers`, then with the service running `seed:shipments`, `seed:allocation`, `seed:ndr`, `seed:returns`.
+4. Phase 7 built 18 Dec (see above). Next: Phase 8 — all couriers and aggregators (§13).
 5. Still needed from the client: WhatsApp BSP + SES, Delhivery staging token, courier NDR desk emails per courier, production secrets, first pilot brand.
 
 ## Tested (2026-12-06)

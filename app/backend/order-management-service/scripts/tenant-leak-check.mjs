@@ -21,6 +21,10 @@ const shipment = (await get('/shipments?limit=1', OWNER)).body?.items?.[0];
 const manifest = (await get('/shipments/manifests?limit=1', OWNER)).body?.items?.[0];
 const pickup = (await get('/shipments/pickups?limit=1', OWNER)).body?.items?.[0];
 const location = (await get('/locations?limit=1', OWNER)).body?.items?.[0];
+const ret = (await get('/returns?tab=all&limit=1', OWNER)).body?.items?.[0];
+const refund = (await get('/refunds?tab=all&limit=1', OWNER)).body?.items?.[0];
+const rto = (await get('/returns/rto?tab=all&limit=1', OWNER)).body?.items?.[0];
+const mergeRequest = (await get('/customers/merge-requests?status=all', OWNER)).body?.[0];
 
 const lists = [
   '/orders',
@@ -54,6 +58,13 @@ const lists = [
   '/sla/breaches',
   // Phase 6: NDR
   '/ndr?tab=all',
+  // Phase 7: returns, RTO, refunds, customers v2
+  '/returns?tab=all',
+  '/returns/rto?tab=all',
+  '/refunds?tab=all',
+  '/customers?blocked=true',
+  '/customers/merge-requests?status=all',
+  '/shipments?direction=reverse',
 ];
 const records = [
   `/orders/${orderId}`,
@@ -70,6 +81,17 @@ const records = [
   `/orders/${orderId}/allocation/options`,
   `/orders/${orderId}/allocations`,
   ...(shipment ? [`/shipments/${shipment.id}/ndr`] : []),
+  `/orders/${orderId}/returns`,
+  `/orders/${orderId}/refunds`,
+  `/returns/policy-check?orderId=${orderId}`,
+  ...(ret ? [`/returns/${ret.id}`, `/returns/${ret.id}/pickup-options`] : []),
+  ...(refund ? [`/refunds/${refund.id}`] : []),
+  ...(rto ? [`/returns/rto/${rto.id}`] : []),
+  ...(customer
+    ? ['orders', 'returns', 'rto', 'addresses', 'credit', 'timeline'].map(
+        (tab) => `/customers/${customer.id}/${tab}`,
+      )
+    : []),
   ...(location
     ? [
         `/locations/${location.id}/channel-rules`,
@@ -102,8 +124,30 @@ if (location) {
   if (response.status !== 404)
     failures.push(`PATCH /locations/${location.id}: expected 404, got ${response.status}`);
 }
+// Phase 7 writes: another brand cannot act on returns, refunds, RTO, customers or merges.
+const post = async (path, body = {}) => {
+  const response = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: {
+      'x-organisation-id': INTRUDER,
+      'content-type': 'application/json',
+      'x-user-id': 'intruder',
+    },
+    body: JSON.stringify(body),
+  });
+  if (response.status !== 404) failures.push(`POST ${path}: expected 404, got ${response.status}`);
+};
+if (ret) await post(`/returns/${ret.id}/approve`);
+if (refund) await post(`/refunds/${refund.id}/approve`);
+if (rto) await post(`/returns/rto/${rto.id}/receive`, { disposition: 'restock' });
+if (customer)
+  await post(`/customers/${customer.id}/block`, { scope: 'all', reason: 'intruder test' });
+if (customer)
+  await post(`/customers/${customer.id}/reveal`, { field: 'phone', reason: 'intruder test' });
+if (mergeRequest) await post(`/customers/merge-requests/${mergeRequest.id}/approve`);
+await post('/refunds', { orderId, amountPaise: 100, reason: 'other' });
 const stats = (await get('/orders/stats', INTRUDER)).body;
 if (stats?.totalOrders) failures.push(`/orders/stats: totalOrders ${stats.totalOrders}`);
 
-console.log(JSON.stringify({ checked: lists.length + records.length + 1, failures }, null, 2));
+console.log(JSON.stringify({ checked: lists.length + records.length + 8, failures }, null, 2));
 process.exit(failures.length ? 1 : 0);

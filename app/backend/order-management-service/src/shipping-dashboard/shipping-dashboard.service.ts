@@ -95,6 +95,8 @@ export class ShippingDashboardService {
       params.push(query.courierAccountId);
       filters.push(`s.courier_account_id = $${params.length}::uuid`);
     }
+    // Control tower counts forward shipments only; return pickups live on returns (design note 08).
+    filters.push(`s.direction = 'forward'`);
     if (query.paymentMode === 'cod') filters.push(`s.payment_mode = 'cod'`);
     else if (query.paymentMode === 'prepaid') filters.push(`s.payment_mode <> 'cod'`);
     const where = filters.join(' AND ');

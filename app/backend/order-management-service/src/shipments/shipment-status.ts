@@ -15,6 +15,8 @@ import { Order } from '../orders/entities/order.entity';
 import { ChangeSource } from '../orders/entities/order-status-history.entity';
 import { transitionOrder } from '../orders/status/order-status';
 import { Shipment, ShipmentChangeSource, ShipmentStatusHistory } from './entities/shipment.entity';
+import { syncReturnFromShipment } from '../returns/reverse-sync';
+import { syncRtoFromShipment } from '../rto/rto-sync';
 
 /**
  * Shipment status helper (P3, Build Spec 1 §4, §9, §12). Every shipment status change goes
@@ -99,6 +101,21 @@ export async function transitionShipment(
 
   shipment.status = result.to;
   shipment.version = version;
+  if (shipment.direction === 'reverse') {
+    // Return pickup (ClickPost RVP, design note 08): drives the return, never the order.
+    await syncReturnFromShipment(manager, shipment, {
+      source:
+        actor.source === 'courier' || actor.source === 'wms'
+          ? actor.source
+          : actor.source === 'user'
+            ? 'user'
+            : 'system',
+      by: actor.by ?? null,
+      requestId: actor.requestId ?? null,
+    });
+    return { from: result.from, to: result.to, version };
+  }
+  await syncRtoFromShipment(manager, shipment, input.reasonCode ?? null, actor.requestId ?? null);
   if (!input.skipOrderSync) await syncOrderFromShipment(manager, shipment, actor);
   return { from: result.from, to: result.to, version };
 }

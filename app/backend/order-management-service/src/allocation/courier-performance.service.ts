@@ -78,7 +78,8 @@ export class CourierPerformanceService {
            FROM shipments s
            JOIN courier_accounts ca ON ca.id = s.courier_account_id
            LEFT JOIN locations l ON l.id = s.ship_from_location_id
-          WHERE s.organisation_id = $1 AND s.created_at BETWEEN $2 AND $3 AND s.status <> 'cancelled'
+          WHERE s.organisation_id = $1 AND s.direction = 'forward'
+            AND s.created_at BETWEEN $2 AND $3 AND s.status <> 'cancelled'
        )
        SELECT courier_account_id, courier_name, grp,
               count(*)::int AS shipments,

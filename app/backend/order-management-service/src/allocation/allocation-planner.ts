@@ -537,7 +537,7 @@ export class AllocationPlanner {
               COUNT(*) FILTER (WHERE s.status = ANY($5))::int AS rto
          FROM shipments s
          JOIN locations l ON l.id = s.ship_from_location_id AND l.organisation_id = s.organisation_id
-        WHERE s.organisation_id = $1
+        WHERE s.organisation_id = $1 AND s.direction = 'forward'
           AND s.status = ANY($4)
           AND s.created_at >= now() - interval '90 days'
           AND lower(l.address->>'city') = lower($2)

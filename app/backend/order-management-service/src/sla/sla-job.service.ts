@@ -192,7 +192,7 @@ export class SlaJobService implements OnModuleInit, OnModuleDestroy {
        FROM shipments s
        JOIN orders o ON o.id = s.order_id
        LEFT JOIN order_settings os ON os.organisation_id = s.organisation_id
-       WHERE s.picked_up_at IS NULL
+       WHERE s.picked_up_at IS NULL AND s.direction = 'forward'
          AND s.status IN ('created', 'label_generated', 'manifested')
          AND COALESCE(s.expected_pickup_at, o.ship_by)
                + make_interval(hours => COALESCE((os.settings -> 'sla' ->> 'pickupGraceHours')::int, $3)) < $1
@@ -242,7 +242,7 @@ export class SlaJobService implements OnModuleInit, OnModuleDestroy {
        FROM shipments s
        JOIN orders o ON o.id = s.order_id
        LEFT JOIN order_settings os ON os.organisation_id = s.organisation_id
-       WHERE s.status = 'ndr' AND ($1::uuid IS NULL OR s.organisation_id = $1)`,
+       WHERE s.status = 'ndr' AND s.direction = 'forward' AND ($1::uuid IS NULL OR s.organisation_id = $1)`,
       [organisationId],
     );
     if (!rows.length) return [];

@@ -49,6 +49,11 @@ export interface CreateShipmentRequest {
   sender: AdapterAddress;
   receiver: AdapterAddress;
   returnAddress: AdapterAddress;
+  /**
+   * Reverse pickup (ClickPost order type RVP; returns, design note 08): the courier picks up from
+   * `receiver` (the customer) and delivers to `returnAddress` (our location).
+   */
+  reverse?: boolean;
   packages: AdapterPackage[];
   lines: AdapterLine[];
 }

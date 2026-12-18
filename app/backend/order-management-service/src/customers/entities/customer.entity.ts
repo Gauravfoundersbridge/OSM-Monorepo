@@ -37,6 +37,28 @@ export class Customer {
   lifetimeValuePaise!: number;
   @Column({ name: 'rto_count', type: 'integer', default: 0 }) rtoCount!: number;
   @Column({ type: 'text', array: true, default: () => "'{}'" }) tags!: string[];
+  @Column({ type: 'boolean', default: false }) blocked!: boolean;
+  @Column({ name: 'block_scope', type: 'varchar', length: 8, nullable: true })
+  blockScope!: 'cod' | 'all' | null;
+  @Column({ name: 'block_reason', type: 'text', nullable: true }) blockReason!: string | null;
+  @Column({ name: 'blocked_at', type: 'timestamptz', nullable: true }) blockedAt!: Date | null;
+  @Column({ name: 'blocked_by', type: 'varchar', length: 128, nullable: true })
+  blockedBy!: string | null;
+  @Column({ name: 'whatsapp_consent', type: 'boolean', nullable: true })
+  whatsappConsent!: boolean | null;
+  @Column({ name: 'email_consent', type: 'boolean', nullable: true }) emailConsent!: boolean | null;
+  @Column({ name: 'consent_updated_at', type: 'timestamptz', nullable: true })
+  consentUpdatedAt!: Date | null;
+  @Column({ name: 'returns_count', type: 'integer', default: 0 }) returnsCount!: number;
+  @Column({
+    name: 'credit_balance_paise',
+    type: 'bigint',
+    default: 0,
+    transformer: bigintToNumber,
+  })
+  creditBalancePaise!: number;
+  @Column({ type: 'text', nullable: true }) notes!: string | null;
+  @Column({ name: 'merged_into_id', type: 'uuid', nullable: true }) mergedIntoId!: string | null;
 
   @OneToMany(() => CustomerIdentity, (identity) => identity.customer)
   identities!: CustomerIdentity[];
