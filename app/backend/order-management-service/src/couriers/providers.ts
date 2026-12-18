@@ -80,6 +80,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
       field('areaCode', 'Area code', false),
       field('customerCode', 'Customer code', false),
       field('productCode', 'Product code', false, false),
+      field('apiClientId', 'API gateway client ID', false, false),
+      field('apiClientSecret', 'API gateway client secret', true, false),
     ],
   },
   {
@@ -122,6 +124,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     credentialFields: [
       field('accessToken', 'Access token', true),
       field('customerCode', 'Customer code', false, false),
+      field('trackingUsername', 'Tracking username', false, false),
+      field('trackingPassword', 'Tracking password', true, false),
     ],
   },
   {
@@ -166,7 +170,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
       field('email', 'API user email', false),
       field('password', 'API user password', true),
     ],
-    notes: 'Aggregator: add the couriers you use through Shiprocket as child accounts.',
+    notes:
+      "Aggregator: add the couriers you use through Shiprocket as child accounts. A child's aggregator courier ID is Shiprocket's numeric courier_company_id.",
   },
   {
     code: 'clickpost',
@@ -179,7 +184,8 @@ export const COURIER_PROVIDERS: readonly CourierProvider[] = [
     credentialHelp:
       'ClickPost gives a username and API key in the ClickPost dashboard under Settings → API keys.',
     credentialFields: [field('username', 'Username', false), field('apiKey', 'API key', true)],
-    notes: 'Aggregator: add the couriers you use through ClickPost as child accounts.',
+    notes:
+      "Aggregator: add the couriers you use through ClickPost as child accounts (needed to cancel and track). A child's aggregator courier ID is '<cp_id>:<account_code>', e.g. '4:Delhivery Surface'.",
   },
 ];
 

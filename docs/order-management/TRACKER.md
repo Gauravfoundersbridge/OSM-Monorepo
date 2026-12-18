@@ -12,7 +12,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done. Tick tasks here as they 
 | P5    | Allocation and SLA                             | §6.1, §8.7, §10              |         9 | 1 Mar 2027  | Built 14 Dec 2026 (C1 + unit tests open)   |
 | P6    | NDR management                                 | §7.1                         |       6.5 | 10 Mar 2027 | Built 14 Dec 2026, awaiting review         |
 | P7    | Returns, RTO, refunds, customers               | §7.2–7.5                     |       9.5 | 24 Mar 2027 | Built 18 Dec 2026, merged (PR #38, #39)    |
-| P8    | All couriers and aggregators                   | §13                          |       9.5 | 7 Apr 2027  | In progress from 18 Dec 2026               |
+| P8    | All couriers and aggregators                   | §13                          |       9.5 | 7 Apr 2027  | Built 18 Dec 2026 (live runs need sandboxes) |
 | P9    | Risk, expected values, invoicing, settings     | §6.6, §8.8, §10              |        10 | 21 Apr 2027 | —                                          |
 | P10   | Channels, dashboard, reports, API, sign-off    | §7.6, §8.1–8.3, §11, §14–§17 |      27.5 | 31 May 2027 | —                                          |
 
@@ -114,13 +114,17 @@ Design note: `09-phase-8-couriers-aggregators.md`. Branch `gaurav-feat`.
 - [x] P8-03 Delhivery extras: bulk waybill pre-fetch (AWB pool table + top-up job), e-way bill fields, reverse pickup payload
 - [x] P8-04 Xpressbees adapter (B2C / B2B tokens, create, label, track, webhook, NDR) + status map + fixtures
 - [x] P8-05 Ecom Express adapter (AWB pool per mode, manifest, label, track, NDR) + status map + fixtures
-- [ ] P8-06 Bluedart adapter (waybill, strict address format, push / pull tracking, email NDR) + status map + fixtures
-- [ ] P8-07 DTDC adapter (consignment booking, their label PDF, pull tracking, email NDR) + status map + fixtures
-- [ ] P8-08 Shadowfax adapter (order create, label, webhook, NDR) + status map + fixtures
+- [x] P8-06 Bluedart adapter (waybill, strict address format, push / pull tracking, email NDR) + status map + fixtures
+- [x] P8-07 DTDC adapter (consignment booking, their label PDF, pull tracking, email NDR) + status map + fixtures
+- [x] P8-08 Shadowfax adapter (order create, label, webhook, NDR) + status map + fixtures
 - [x] P8-09 Shiprocket aggregator (token login, order, AWB assign with sub-courier, label, pickup, manifest, webhook, NDR) + status map + fixtures
 - [x] P8-10 ClickPost aggregator (order create, label, webhook, NDR) + status map + fixtures
-- [ ] P8-11 Web: credential forms per provider, connection test + health on courier accounts, sub-courier on shipments
-- [ ] P8-12 Tests: parser / payload specs per courier from fixtures, tenant-leak, live runs where the client gives sandbox accounts
+- [x] P8-11 Web: credential forms per provider, connection test + health on courier accounts, sub-courier on shipments
+- [x] P8-12 Tests: parser / payload specs per courier from fixtures, tenant-leak, live runs where the client gives sandbox accounts
+
+Verified 18 Dec (fixtures, no live courier calls): backend 899 tests (adapters + status maps 196+), lint + typecheck clean, tenant-leak 71 checks 0 leaks; Shiprocket webhook sample parsed on localhost in sandbox mode.
+
+Open before go-live: live runs need each courier's staging / sandbox account (none yet). Code tables most at risk: Xpressbees and Ecom Express status / NDR codes (docs not reachable — from memory), Bluedart numeric scan codes; endpoints to confirm are listed in each adapter's header. ClickPost NDR endpoint unverified; ClickPost cancel / track need child accounts (`cp_id:account_code`). Shiprocket docs not reachable — endpoints from published examples.
 
 ## Phase 7 tasks (started 18 Dec 2026)
 

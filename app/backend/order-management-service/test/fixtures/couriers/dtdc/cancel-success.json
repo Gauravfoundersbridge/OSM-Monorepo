@@ -1,0 +1,6 @@
+{
+  "status": "OK",
+  "success": true,
+  "successConsignments": [{ "reference_number": "D80012345", "success": true }],
+  "failures": []
+}

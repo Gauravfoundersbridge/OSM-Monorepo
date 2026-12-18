@@ -145,6 +145,8 @@ export const rupees = (paise: number) => Number((paise / 100).toFixed(2));
 export function istToIso(value: string | null | undefined): string {
   if (!value) return new Date().toISOString();
   const v = value.trim();
+  // A bare date (yyyy-mm-dd) is that day in IST, at midnight.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T00:00:00+05:30`).toISOString();
   // dd-mm-yyyy[ hh:mm[:ss]] → yyyy-mm-dd…
   const dmy = v.match(/^(\d{2})[-/](\d{2})[-/](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   const normal = dmy

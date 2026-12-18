@@ -1,0 +1,11 @@
+{
+  "status": "OK",
+  "data": [
+    {
+      "success": false,
+      "customer_reference_number": "SHP-100001",
+      "reason": "PINCODE_NOT_SERVICEABLE",
+      "message": "Destination pincode 400053 is not serviceable for service type GROUND EXPRESS"
+    }
+  ]
+}

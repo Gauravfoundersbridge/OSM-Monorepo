@@ -8,6 +8,12 @@ export * from './code-map';
 export * from './shiprocket';
 export * from './xpressbees';
 export * from './ecom-express';
+export * from './bluedart';
+export * from './dtdc';
+export * from './shadowfax';
+import { BLUEDART_PREFIX, mapBluedart } from './bluedart';
+import { DTDC_PREFIX, mapDtdc } from './dtdc';
+import { SHADOWFAX_PREFIX, mapShadowfax } from './shadowfax';
 import { XPRESSBEES_PREFIX, mapXpressbees } from './xpressbees';
 import { ECOM_PREFIX, mapEcomExpress } from './ecom-express';
 import { SHIPROCKET_PREFIX, mapShiprocket } from './shiprocket';
@@ -91,6 +97,9 @@ export function registerStatusMap(prefix: string, mapper: Mapper): void {
 registerStatusMap(SHIPROCKET_PREFIX, mapShiprocket);
 registerStatusMap(XPRESSBEES_PREFIX, mapXpressbees);
 registerStatusMap(ECOM_PREFIX, mapEcomExpress);
+registerStatusMap(BLUEDART_PREFIX, mapBluedart);
+registerStatusMap(DTDC_PREFIX, mapDtdc);
+registerStatusMap(SHADOWFAX_PREFIX, mapShadowfax);
 
 export function statusMapPrefixes(): string[] {
   return [...PREFIX_MAPS.keys()];
