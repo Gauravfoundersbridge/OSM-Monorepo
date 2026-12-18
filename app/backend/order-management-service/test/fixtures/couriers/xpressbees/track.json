@@ -1,0 +1,42 @@
+{
+  "status": true,
+  "data": {
+    "awb_number": "14244820019731",
+    "status": "exception",
+    "edd": "2026-12-15",
+    "history": [
+      {
+        "status_code": "EX",
+        "location": "Mumbai Andheri DC",
+        "event_time": "2026-12-14 18:42:10",
+        "message": "Consignee not available",
+        "ndr_reason_code": "CNA",
+        "ndr_reason": "Customer not available at address"
+      },
+      {
+        "status_code": "OFD",
+        "location": "Mumbai Andheri DC",
+        "event_time": "2026-12-14 09:05:00",
+        "message": "Out for delivery"
+      },
+      {
+        "status_code": "IT",
+        "location": "Bhiwandi Hub",
+        "event_time": "2026-12-13 02:15:44",
+        "message": "Shipment in transit"
+      },
+      {
+        "status_code": "PU",
+        "location": "Bengaluru Hoskote",
+        "event_time": "2026-12-12 17:30:00",
+        "message": "Shipment picked up"
+      },
+      {
+        "status_code": "DRC",
+        "location": "Bengaluru Hoskote",
+        "event_time": "2026-12-12 10:00:00",
+        "message": "Data received"
+      }
+    ]
+  }
+}

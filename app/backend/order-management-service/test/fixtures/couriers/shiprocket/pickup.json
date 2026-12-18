@@ -1,0 +1,15 @@
+{
+  "pickup_status": 1,
+  "response": {
+    "pickup_scheduled_date": "2026-12-19 10:00:00",
+    "pickup_token_number": "Reference No: 194_BIGFOOT 1234567",
+    "status": 3,
+    "others": "",
+    "pickup_generated_date": {
+      "date": "2026-12-18 11:21:00.000000",
+      "timezone_type": 3,
+      "timezone": "Asia/Kolkata"
+    },
+    "data": "Pickup is scheduled for 19 December 2026"
+  }
+}

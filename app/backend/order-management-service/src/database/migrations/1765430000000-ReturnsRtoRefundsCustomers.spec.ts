@@ -32,7 +32,9 @@ describe('ReturnsRtoRefundsCustomers migration', () => {
     ])
       expect(all).toContain(`CREATE TABLE "${table}"`);
     expect(all).toContain(`ADD COLUMN "direction" varchar(8) NOT NULL DEFAULT 'forward'`);
-    expect(all).toContain('CREATE UNIQUE INDEX "uq_rto_cases_shipment" ON "rto_cases" ("shipment_id")');
+    expect(all).toContain(
+      'CREATE UNIQUE INDEX "uq_rto_cases_shipment" ON "rto_cases" ("shipment_id")',
+    );
     expect(all).toContain(
       'CREATE UNIQUE INDEX "uq_refund_approvals_refund_by" ON "refund_approvals" ("refund_id", "by")',
     );
