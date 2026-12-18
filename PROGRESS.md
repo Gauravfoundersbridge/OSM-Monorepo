@@ -11,26 +11,26 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 
 ## Module status
 
-| Module                             | Owner  | Branch        | Plan                                                          | Current phase | Status                                           |
-| ---------------------------------- | ------ | ------------- | ------------------------------------------------------------- | ------------- | ------------------------------------------------ |
-| Order Management (Clickpost)       | Gaurav | `gaurav-feat` | `docs/order-management/`, `GAURAV_PROGRESS.md`                | Step 1 build  | In progress (see session log)                    |
-| Warehouse Management (Unicommerce) | Nisha  | `nisha-feat`  | `task.md` (10 phases), session handoff in `nisha-progress.md` | P6 — Floor    | P1–P5 done; P6 built (floor app 18 Dec, uncommitted); P6-D5 sign-off open |
-| Accounting (Zoho Books)            | —      | —             | —                                                             | —             | Started by the team; details to be added         |
+| Module                             | Owner  | Branch        | Plan                                                          | Current phase   | Status                                                                  |
+| ---------------------------------- | ------ | ------------- | ------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------- |
+| Order Management (Clickpost)       | Gaurav | `gaurav-feat` | `docs/order-management/`, `GAURAV_PROGRESS.md`                | Step 1 build    | In progress (see session log)                                           |
+| Warehouse Management (Unicommerce) | Nisha  | `nisha-feat`  | `task.md` (10 phases), session handoff in `nisha-progress.md` | P7 — Outbound I | P1–P6 done (P6-D5 sign-off open); P7 done 18 Dec (uncommitted); next P8 |
+| Accounting (Zoho Books)            | —      | —             | —                                                             | —               | Started by the team; details to be added                                |
 
 ### Warehouse Management — 10 phases (spec: D2C OS Spec 2 — WMS, 7 Dec 2026)
 
-| #   | Phase                                                                                                           | Status                                                                                                              |
-| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                                                           |
-| P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                                                |
-| P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open)                               |
-| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done (2026-12-13, `aa4c987`)                                                                                        |
-| P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Done (2026-12-13, `b44aff4`, `0a87508`; Books consumer for `wms.grn.posted` open — step 3)                          |
-| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | All tasks done: backend + web 14 Dec; floor PWA (FL-01…06) 18 Dec, browser APIs only (D-07). Open: P6-D5 sign-off |
-| P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Backend + web + floor done (2026-12-18); QA-01 load test open                                     |
-| P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                                                         |
-| P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                                                         |
-| P10 | Valuation, reports, dashboard, acceptance tests, parity sign-off                                                | Not started                                                                                                         |
+| #   | Phase                                                                                                           | Status                                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | Foundation and module shell (DB wiring, schema `wms`, guards, `/warehouse` layout)                              | Done (2026-12-10; PR #23)                                                                                                                     |
+| P2  | Warehouse setup (warehouses, zones, bins, bulk create, labels, reason codes, SKU read-model)                    | Done (2026-12-11, PR #23; P2-QA-02 timing test open)                                                                                          |
+| P3  | Stock ledger core and the OMS contract (ledger, batches, cost layers, reservations, available query)            | Done (2026-12-11, PR #23; cron wiring, consume, OMS client, load/contract tests open)                                                         |
+| P4  | Inventory screens and operations (stock views, ledger screen, holds, adjustments, moves, replenishment, recall) | Done (2026-12-13, `aa4c987`)                                                                                                                  |
+| P5  | Inbound (expected receipts, GRN, QC, put-away)                                                                  | Done (2026-12-13, `b44aff4`, `0a87508`; Books consumer for `wms.grn.posted` open — step 3)                                                    |
+| P6  | Stations, devices and the floor app (offline handheld PWA at `/floor`)                                          | All tasks done: backend + web 14 Dec; floor PWA (FL-01…06) 18 Dec, browser APIs only (D-07). Open: P6-D5 sign-off                             |
+| P7  | Outbound I (ready to pick, waves, pick lists, picking)                                                          | Done (2026-12-18): backend, web, floor, QA-01 (2,000 orders / 6,235 lines released in ≈7 s; target 30 s), dashboard tiles live. Not committed |
+| P8  | Outbound II (packing with weight and photo, unpack, manifests, dispatch)                                        | Not started                                                                                                                                   |
+| P9  | Returns, cycle counts, transfers, kitting                                                                       | Not started                                                                                                                                   |
+| P10 | Valuation, reports, dashboard, acceptance tests, parity sign-off                                                | Not started                                                                                                                                   |
 
 Task checklists per phase: `task.md` section 17. Update this table when a phase finishes.
 
@@ -447,3 +447,9 @@ Task checklists per phase: `task.md` section 17. Update this table when a phase 
 
 - P7-DB-01, INT-01, BE-01…03: ready to pick, OMS stub events, waves (preview / create / release), pick lists, picking, short pick → hold + count task. Unit 154/154; build, lint, typecheck green. `test/outbound.e2e-spec.ts` written, not yet run (needs a CREATEDB role).
 - WMS progress: 104 of 142 tasks (≈73%). Open in P7: FE-01 screens, FL-01 floor pick flow, QA-01 load test. Details: `nisha-progress.md` Session 11.
+
+### 2026-12-18 — WMS P7 closed out: QA-01 and dashboard tiles
+
+- P7-QA-01: new opt-in suite `test/wms/outbound-p7.devdb-spec.ts` (`npm run test:devdb -w warehouse-management-service`), full app over HTTP in a fresh tenant of the dev database (no CREATEDB needed). Scenario 10 (FEFO + minimum shelf life), scenario 3 (300 orders, single / batch / cluster lists, 2 pickers offline 20 min, short pick → event + count task), and the load check: 2,000 orders / 6,235 lines released in 6.9–8.3 s (auto lists), 2,000 / 6,187 in 12.4–12.7 s with one list per order. Target < 30 s met; no code change needed.
+- Dashboard: `GET /wms/dashboard/summary` gains an `outbound` block (orders by stage with past cut-off / due within 2 h, draft waves, open / unassigned pick lists, short picks today, open short-pick counts); the dashboard shows an Outbound flow panel and three "Needs attention" rows instead of the "Available from P7" tiles.
+- Tests: service jest 170, web vitest 364; turbo build / lint / typecheck / test green. WMS progress: 107 of 142 tasks (≈75%); P7 complete. Details: `nisha-progress.md` Session 13.

@@ -15,6 +15,8 @@
 
 ## Start here (next session)
 
+> **2026-12-18 (Session 13):** P7 is complete (QA-01 ticked, dashboard P7 tiles live). Not committed yet — Sessions 11–13 await review. P7 checks against the dev DB: `npm run test:devdb -w warehouse-management-service` (writes a throwaway tenant into `wms`; reseed with `npm run db:setup -w warehouse-management-service`). Next: P8 (packing, manifests, dispatch).
+
 > **2026-12-18:** P6 floor app built (P6-FL-01…06) in `platform-web` `/floor`, with browser APIs only (D-07: no new packages) — see Session 10. Not committed yet. Open on a handheld or a phone-sized browser at `http://localhost:3000/floor`; register it from Warehouse → Setup → Stations & devices. Next: P7.
 
 > **2026-12-14 (evening):** client UI design applied to the warehouse module and platform shell, draft-edit for adjustments, typecheck fix — see Session 9. Run locally: API `:3104` (this checkout's `.env`), web with `VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104 npm run dev -w platform-web`.
@@ -45,6 +47,19 @@
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 13 — 2026-12-18 — P7 close-out: QA-01 load check, scenarios 3 and 10, dashboard tiles
+
+- **Tasks ticked:** P7-QA-01. P7 is complete.
+- **QA suite (new, opt-in):** `test/wms/outbound-p7.devdb-spec.ts` with its own config `test/jest-devdb.json`, script `npm run test:devdb` (not part of `npm test` or `test:e2e`). Boots the full `AppModule` over HTTP against the `.env` database and works in a **new tenant per run** (warehouse, 2 pick zones × 120 bins, 73 SKUs, batches, opening stock, users, totes), so it needs no CREATEDB. Refuses to run with pending migrations (`showMigrations()` can't see them under AppModule, so it compares `wms_typeorm_migrations` with `WMS_MIGRATIONS`). Clears the loopback `register:ip` / `pin:ip` rate-limit buckets before enrolling handhelds (dev DB only).
+  - **Scenario 10:** three batches (20 / 120 / 400 days); order without shelf-life rule gets the earliest, 60-day order skips it, 200-day order gets the latest; checked in the preview and on the pinned reservations after release.
+  - **Scenario 3:** 300 stub orders, cut-off wave (`auto`, cluster size chosen from the preview so one order is left over) → single, batch and cluster lists; two handhelds registered + signed in, 4 lists claimed, 20 minutes of queued `pick.*` events synced in order (all `applied`, replay all `duplicate`), ledger `pick` rows carry device time in order; one short pick → one `wms.picklist.short_pick` (order, qty, reason), one open count task on that bin, order `has_short`; 4 `wms.picklist.completed`; invariants clean.
+  - **Load (§15):** 2,000 stub orders (seeded generator, 1–10 lines) released through `POST /wms/waves/:id/release`. Measured on this Mac, local Postgres: **auto lists 2,000 orders / 6,235 lines → 164 lists in 6.9 s, 6.9 s, 7.0 s, 8.3 s** (four runs); **one list per order (worst case) 2,000 / 6,187 → 2,000 lists in 12.4–12.7 s**. Stub generation ≈ 14 s, wave create ≈ 0.15 s. Target < 30 s met with no code change, so no profiling fix or index migration was needed.
+- **Dashboard (P7 tiles):** `InventoryQueryService.dashboard` returns `outbound`: `stages` (ready, waved, picking, picked, packing, packed; orders, units, past cut-off, due within 2 h, next cut-off; zero-filled by `outboundStages`), `draftWaves`, `openPicklists`, `unassignedPicklists`, `shortLinesToday`, `shortUnitsToday`, `openShortCounts`, `ordersWithShort`, `flaggedOrders`. Same rules as the other blocks: `wms.read`, scoped to the caller's locations / `location_id`, no cost fields. Web: "Outbound flow" panel (Ready to pick → In a wave → Picking → Picked, links into the ready list by status, next cut-off, draft-wave button) and "Needs attention" rows for orders past cut-off, short picks today, unassigned pick lists. "Coming next" now lists P8 packing / dispatch instead of the two P7 tiles.
+- **Tests:** service jest **170** (new `src/inventory/inventory-dashboard.spec.ts` 3); web vitest **364** (`WarehouseLayout.test.tsx` +2, one updated); `npm run test:devdb -w warehouse-management-service` **4/4** (also asserts the dashboard block for a floor user against the real DB). `npx turbo run build lint typecheck test --filter=platform-web --filter=warehouse-management-service --filter=@oms/shared-types` → 12/12 green. Prettier clean on touched files.
+- **Dev DB:** migration `AllowPickFloorTasks1797465600000` was still pending on `oms` (ran `migration:run`); after the suite, `npm run db:setup -w warehouse-management-service` reseeded `wms` (invariants hold). Other schemas untouched.
+- **Open / notes:** `test/outbound.e2e-spec.ts` (`wms_it_outbound`) still needs a CREATEDB role. The seed's own pending-migration check uses `showMigrations()` under AppModule and so can't see pending migrations either (not changed).
+- **Commit:** none — waiting for review.
 
 ### Session 12 — 2026-12-18 — P7 web screens and floor pick flow
 

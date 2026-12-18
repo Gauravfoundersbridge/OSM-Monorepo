@@ -973,7 +973,7 @@ _P6 notes (2026-12-13):_
 - [x] P7-BE-03 Pick confirmation, short pick with reason, next-bin suggestion, count task creation, `wms.picklist.*` events
 - [x] P7-FE-01 Ready to pick, Waves, Pick lists (`/warehouse/outbound/...`)
 - [x] P7-FL-01 Pick floor flow (bin → item → qty → tote slot; short pick; skip and return)
-- [ ] P7-QA-01 Scenarios 3 and 10; wave of 2,000 orders / 6,000 lines released in under 30 s
+- [x] P7-QA-01 Scenarios 3 and 10; wave of 2,000 orders / 6,000 lines released in under 30 s _(2026-12-18; `test/wms/outbound-p7.devdb-spec.ts`, `npm run test:devdb`: release of 2,000 orders / 6,235 lines in 6.9–8.3 s (164 lists, auto) and 2,000 / 6,187 in 12.4–12.7 s (2,000 single lists); `test/outbound.e2e-spec.ts` still needs a CREATEDB role)_
 
 ### P8 — Outbound II: packing, unpack, manifests, dispatch
 
