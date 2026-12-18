@@ -11,8 +11,8 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done. Tick tasks here as they 
 | P4    | Tracking and notifications                     | §6.5                         |       6.5 | 16 Feb 2027 | Built 11 Dec 2026, awaiting review         |
 | P5    | Allocation and SLA                             | §6.1, §8.7, §10              |         9 | 1 Mar 2027  | Built 14 Dec 2026 (C1 + unit tests open)   |
 | P6    | NDR management                                 | §7.1                         |       6.5 | 10 Mar 2027 | Built 14 Dec 2026, awaiting review         |
-| P7    | Returns, RTO, refunds, customers               | §7.2–7.5                     |       9.5 | 24 Mar 2027 | In progress from 18 Dec 2026               |
-| P8    | All couriers and aggregators                   | §13                          |       9.5 | 7 Apr 2027  | —                                          |
+| P7    | Returns, RTO, refunds, customers               | §7.2–7.5                     |       9.5 | 24 Mar 2027 | Built 18 Dec 2026, merged (PR #38, #39)    |
+| P8    | All couriers and aggregators                   | §13                          |       9.5 | 7 Apr 2027  | In progress from 18 Dec 2026               |
 | P9    | Risk, expected values, invoicing, settings     | §6.6, §8.8, §10              |        10 | 21 Apr 2027 | —                                          |
 | P10   | Channels, dashboard, reports, API, sign-off    | §7.6, §8.1–8.3, §11, §14–§17 |      27.5 | 31 May 2027 | —                                          |
 
@@ -105,6 +105,23 @@ Verified 14 Dec: migrations `1765410000000` down → up on local Postgres; backe
 
 Open in Phase 5: C1 label-failure fallback (`labelFailureNext` / `recordLabelFallback` exist, not called from the label path); no unit specs for `allocation.service.ts` / `allocation-rules.service.ts`; allocation panel and dialogs not yet clicked through in a browser; orders allocated before Phase 5 (via shipment creation) have no `allocations` row, so deallocate refuses them (409).
 
+## Phase 8 tasks (started 18 Dec 2026)
+
+Design note: `09-phase-8-couriers-aggregators.md`. Branch `gaurav-feat`.
+
+- [x] P8-01 Design note + task list
+- [ ] P8-02 Shared adapter HTTP layer (timeouts, retries, redaction, `CourierApiError`), registry picks the live adapter for any provider with credentials, connection health + `platform.connection.health_changed`
+- [ ] P8-03 Delhivery extras: bulk waybill pre-fetch (AWB pool table + top-up job), e-way bill fields, reverse pickup payload
+- [ ] P8-04 Xpressbees adapter (B2C / B2B tokens, create, label, track, webhook, NDR) + status map + fixtures
+- [ ] P8-05 Ecom Express adapter (AWB pool per mode, manifest, label, track, NDR) + status map + fixtures
+- [ ] P8-06 Bluedart adapter (waybill, strict address format, push / pull tracking, email NDR) + status map + fixtures
+- [ ] P8-07 DTDC adapter (consignment booking, their label PDF, pull tracking, email NDR) + status map + fixtures
+- [ ] P8-08 Shadowfax adapter (order create, label, webhook, NDR) + status map + fixtures
+- [ ] P8-09 Shiprocket aggregator (token login, order, AWB assign with sub-courier, label, pickup, manifest, webhook, NDR) + status map + fixtures
+- [ ] P8-10 ClickPost aggregator (order create, label, webhook, NDR) + status map + fixtures
+- [ ] P8-11 Web: credential forms per provider, connection test + health on courier accounts, sub-courier on shipments
+- [ ] P8-12 Tests: parser / payload specs per courier from fixtures, tenant-leak, live runs where the client gives sandbox accounts
+
 ## Phase 7 tasks (started 18 Dec 2026)
 
 Design note and API contract: `08-phase-7-returns-rto-refunds-customers.md`. Branch `gaurav-feat`.
@@ -119,7 +136,7 @@ Design note and API contract: `08-phase-7-returns-rto-refunds-customers.md`. Bra
 - [x] P7-08 Customers v2: blocklist (COD / all) + order hold hook, consent, notes, tags, reveal (audited), addresses with quality + serviceability, orders / returns / RTO tabs, credit ledger, merge with maker-checker
 - [x] P7-09 Hooks + settings: prepaid cancellation refund, editable `returns` / `refunds` / `rto` settings sections
 - [x] P7-10 Web: returns list + record + create return, RTO list + record, refunds queue + record, customers list v2 + record, settings pages, order record actions and tabs, dashboard cards
-- [~] P7-11 Seeds `seed:returns`, unit tests, tenant-leak for new endpoints, live acceptance 1–11 from the design note
+- [x] P7-11 Seeds `seed:returns`, unit tests, tenant-leak for new endpoints, live acceptance 1–11 from the design note
 
 ## Phase 6 tasks (built 14 Dec 2026)
 
