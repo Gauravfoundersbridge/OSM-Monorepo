@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { FloorApp } from './floor/FloorApp';
 import { platformModules } from './modules';
 import { AdminPage } from './pages/AdminPage';
 import { HealthPage } from './pages/HealthPage';
@@ -13,6 +14,8 @@ import { WarehouseSectionRoutes } from './warehouse/WarehouseSection';
 export function App(): JSX.Element {
   return (
     <Routes>
+      {/* Handheld floor app (P6): full screen, outside the platform shell. */}
+      <Route path="/floor/*" element={<FloorApp />} />
       <Route element={<PlatformShell />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
