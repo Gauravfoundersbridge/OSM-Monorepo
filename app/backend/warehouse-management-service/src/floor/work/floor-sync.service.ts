@@ -16,6 +16,8 @@ import { PutawayService } from '../../inbound/putaway.service';
 import { QcService } from '../../inbound/qc.service';
 import { CreateMoveDto } from '../../inventory/operations/operations.dto';
 import { MovesService } from '../../inventory/operations/moves.service';
+import { ConfirmPickDto, PicklistTotesDto, ShortPickDto } from '../../outbound/outbound.dto';
+import { PickingService } from '../../outbound/picking.service';
 import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
 import { FloorEventDto, FloorEventKind, SyncDto } from './floor-work.dto';
 import { FloorWorkService, floorCtx } from './floor-work.service';
@@ -36,6 +38,11 @@ export const EVENT_PERMISSION: Record<FloorEventKind, WmsPermission> = {
   'qc.result': 'wms.inbound.qc',
   'putaway.complete': 'wms.putaway.execute',
   move: 'wms.stock.move',
+  'pick.totes': 'wms.picking.execute',
+  'pick.confirm': 'wms.picking.execute',
+  'pick.short': 'wms.picking.execute',
+  'pick.skip': 'wms.picking.execute',
+  'pick.complete': 'wms.picking.execute',
 };
 
 /**
@@ -79,7 +86,9 @@ function messageOf(error: unknown): string {
  * `client_event_id` (replays get `duplicate` and the first response); each gets its own result,
  * so one bad scan never blocks the rest. Conflict rules from §7.9:
  * - put-away into a bin that filled up meanwhile is accepted with a warning;
- * - moves and receipts that no longer fit the ledger are rejected with the reason.
+ * - moves and receipts that no longer fit the ledger are rejected with the reason;
+ * - picks are checked again (wrong bin / SKU / batch, list taken or closed) and rejected with
+ *   the reason; a pick replayed with the same id is answered from the first posting.
  */
 @Injectable()
 export class FloorSyncService {
@@ -90,6 +99,7 @@ export class FloorSyncService {
     private readonly qc: QcService,
     private readonly putaway: PutawayService,
     private readonly moves: MovesService,
+    private readonly picking: PickingService,
   ) {}
 
   async sync(device: FloorDeviceCtx, session: FloorSessionCtx, dto: SyncDto) {
@@ -287,6 +297,70 @@ export class FloorSyncService {
         const planned = (await this.moves.create(ctx, dto)) as { id: string };
         return { result: 'applied', response: await this.moves.execute(ctx, planned.id, {}) };
       }
+      case 'pick.totes': {
+        const dto = await this.dto(PicklistTotesDto, p);
+        return {
+          result: 'applied',
+          response: await this.picking.setTotes(ctx, picklistIdOf(event), dto),
+        };
+      }
+      case 'pick.confirm': {
+        const dto = await this.dto(ConfirmPickDto, {
+          ...p,
+          clientEventId: event.clientEventId,
+          occurredAt: event.occurredAt,
+        });
+        const response = await this.picking.confirm(ctx, picklistIdOf(event), dto);
+        const warnings = (response as { warnings?: string[] }).warnings ?? [];
+        return {
+          result: 'applied',
+          ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+          response,
+        };
+      }
+      case 'pick.short': {
+        const lineId = uuidOf(p.lineId, 'lineId');
+        delete p.lineId;
+        const dto = await this.dto(ShortPickDto, { ...p, clientEventId: event.clientEventId });
+        return {
+          result: 'applied',
+          response: await this.picking.short(ctx, picklistIdOf(event), lineId, dto),
+        };
+      }
+      case 'pick.skip':
+        return {
+          result: 'applied',
+          response: await this.picking.skip(ctx, picklistIdOf(event), uuidOf(p.lineId, 'lineId')),
+        };
+      case 'pick.complete': {
+        // The handheld finished the list: every line must be picked or short by now (the
+        // events before this one in the batch have been applied). Drop-off is recorded in
+        // the floor event's payload.
+        const detail = await this.picking.next(ctx, picklistIdOf(event));
+        if (detail.next)
+          throw new HttpException(
+            `INVALID_STATUS: ${detail.next.remaining} unit(s) are still open in ${detail.next.binCode}`,
+            409,
+          );
+        return {
+          result: 'applied',
+          response: { picklistId: detail.picklistId, status: detail.status },
+        };
+      }
     }
   }
+}
+
+/** Pick events name their pick list as the task (`taskKind: 'pick'`, `taskId`). */
+export function picklistIdOf(event: Pick<FloorEventDto, 'taskKind' | 'taskId'>): string {
+  if (event.taskKind !== 'pick')
+    throw new HttpException('Pick events need taskKind "pick" and the pick list as taskId', 400);
+  return uuidOf(event.taskId, 'taskId (the pick list)');
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function uuidOf(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !UUID.test(value))
+    throw new HttpException(`${name} is required`, 400);
+  return value;
 }

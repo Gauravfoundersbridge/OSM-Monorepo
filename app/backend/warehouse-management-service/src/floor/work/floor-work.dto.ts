@@ -19,8 +19,8 @@ import {
 } from 'class-validator';
 import { LABEL_KINDS, LabelKind } from '../labels/labels';
 
-/** Floor task kinds (same set as `floor_task_claims.task_kind`). */
-export const FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway'] as const;
+/** Floor task kinds (same set as `floor_task_claims.task_kind`); `pick` = a pick list (P7). */
+export const FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway', 'pick'] as const;
 export type FloorTaskKind = (typeof FLOOR_TASK_KINDS)[number];
 
 export class BootstrapQuery {
@@ -76,6 +76,12 @@ export const FLOOR_EVENT_KINDS = [
   'qc.result',
   'putaway.complete',
   'move',
+  // P7-FL-01 pick flow; `taskId` is the pick list
+  'pick.totes',
+  'pick.confirm',
+  'pick.short',
+  'pick.skip',
+  'pick.complete',
 ] as const;
 export type FloorEventKind = (typeof FLOOR_EVENT_KINDS)[number];
 

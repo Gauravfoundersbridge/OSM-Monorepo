@@ -9,6 +9,7 @@ import { WMS_FLOOR_POLICY, WmsPermission } from '@oms/shared-types';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { Ctx } from '../../common/request-context';
+import { PickingService } from '../../outbound/picking.service';
 import { LabelTemplate } from '../../setup/entities/label-template.entity';
 import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
 import { LabelContent, LabelKind, renderPdf, renderZpl } from '../labels/labels';
@@ -28,12 +29,13 @@ export const TASK_PERMISSION: Record<FloorTaskKind, WmsPermission> = {
   receive: 'wms.inbound.receive',
   qc: 'wms.inbound.qc',
   putaway: 'wms.putaway.execute',
+  pick: 'wms.picking.execute',
 };
 
 export interface FloorTask {
   kind: FloorTaskKind;
   id: string;
-  /** What the screen shows: GRN number, expectation number, label number. */
+  /** What the screen shows: GRN number, expectation number, label number, pick list number. */
   ref: string;
   title: string;
   detail: string;
@@ -58,6 +60,7 @@ export class FloorWorkService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
+    private readonly picking: PickingService,
   ) {}
 
   // ---------------------------------------------------------------- bootstrap
@@ -155,8 +158,22 @@ export class FloorWorkService {
           WHERE t.organisation_id = $1 AND t.location_id = $2
             AND ($3::timestamptz IS NULL AND t.status IN ('open','in_progress') OR t.updated_at > $3)`,
       );
+    if (kinds.includes('pick'))
+      // Pick lists (P7-FL-01): open, assigned or started lists nobody else holds. Title says
+      // the mode and size; detail the wave; qty the units still to pick.
+      parts.push(
+        `SELECT 'pick', p.id, p.picklist_no, initcap(p.kind) || ' pick · ' || p.order_count || ' order(s)',
+                w.wave_no || ' · ' || (SELECT count(DISTINCT x.bin_id) FROM wms.picklist_lines x WHERE x.picklist_id = p.id) || ' bin(s)',
+                (SELECT coalesce(sum(x.qty_to_pick - x.qty_picked - x.qty_short), 0) FROM wms.picklist_lines x
+                  WHERE x.picklist_id = p.id AND x.status = 'open'),
+                p.status IN ('open','assigned','in_progress') AND (p.assigned_to IS NULL OR p.assigned_to = $4),
+                p.updated_at
+           FROM wms.picklists p JOIN wms.waves w ON w.id = p.wave_id
+          WHERE p.organisation_id = $1 AND p.location_id = $2
+            AND ($3::timestamptz IS NULL AND p.status IN ('open','assigned','in_progress') OR p.updated_at > $3)`,
+      );
     if (!parts.length) return [];
-    if (kinds.includes('putaway')) params.push(session.actor.userId);
+    if (kinds.includes('putaway') || kinds.includes('pick')) params.push(session.actor.userId);
     const rows = (await this.dataSource.query(
       `SELECT * FROM (${parts.join(' UNION ALL ')}) t ORDER BY updated_at LIMIT 1000`,
       params,
@@ -222,6 +239,19 @@ export class FloorWorkService {
    */
   async claim(device: FloorDeviceCtx, session: FloorSessionCtx, dto: ClaimDto) {
     await this.assertTask(device, session, dto);
+    const claimed = await this.insertClaim(device, session, dto);
+    if (dto.taskKind === 'pick')
+      try {
+        // A pick list is assigned to whoever claims it (same rules as the web "Take").
+        await this.picking.assign(floorCtx(device, session), dto.taskId, {});
+      } catch (error) {
+        await this.release(device, session, { ...dto, reason: 'problem' });
+        throw error;
+      }
+    return claimed;
+  }
+
+  private async insertClaim(device: FloorDeviceCtx, session: FloorSessionCtx, dto: ClaimDto) {
     try {
       return await this.dataSource.transaction(async (m) => {
         const [held] = (await m.query(
@@ -276,6 +306,14 @@ export class FloorWorkService {
       [device.organisationId, dto.taskKind, dto.taskId, session.userId, dto.reason ?? 'paused'],
     )) as [unknown[], number] | unknown[];
     const released = Array.isArray(rows[0]) ? (rows[0] as unknown[]).length : rows.length;
+    // A paused pick list nobody has started goes back to the pool; a started one stays with
+    // its picker (a supervisor can reassign it on the web).
+    if (dto.taskKind === 'pick' && released && dto.reason !== 'done')
+      await this.dataSource.query(
+        `UPDATE wms.picklists SET assigned_to = NULL, status = 'open', updated_at = now(), version = version + 1
+          WHERE id = $1 AND assigned_to = $2 AND status = 'assigned'`,
+        [dto.taskId, session.userId],
+      );
     if (dto.taskKind === 'putaway' && released && dto.reason !== 'done')
       await this.dataSource.query(
         `UPDATE wms.putaway_tasks SET assigned_to = NULL, status = CASE WHEN status = 'in_progress' AND qty_done = 0 THEN 'open' ELSE status END,
@@ -293,9 +331,35 @@ export class FloorWorkService {
         WHERE c.organisation_id = $1 AND c.released_at IS NULL AND (
           (c.task_kind = 'putaway' AND EXISTS (SELECT 1 FROM wms.putaway_tasks t WHERE t.id = c.task_id AND t.status IN ('done','cancelled','exception')))
           OR (c.task_kind = 'qc' AND EXISTS (SELECT 1 FROM wms.grn_lines l WHERE l.id = c.task_id AND l.qc_status <> 'pending'))
-          OR (c.task_kind = 'receive' AND EXISTS (SELECT 1 FROM wms.grns g WHERE g.id = c.task_id AND g.status NOT IN ('open','counting'))))`,
+          OR (c.task_kind = 'receive' AND EXISTS (SELECT 1 FROM wms.grns g WHERE g.id = c.task_id AND g.status NOT IN ('open','counting')))
+          OR (c.task_kind = 'pick' AND EXISTS (SELECT 1 FROM wms.picklists p WHERE p.id = c.task_id AND p.status IN ('completed','cancelled'))))`,
       [organisationId],
     );
+  }
+
+  // ---------------------------------------------------------------- pick lists (P7-FL-01)
+  /**
+   * A pick list with its lines, for the handheld to cache before it walks the path offline.
+   * Only lists at the device's warehouse, for people who may pick.
+   */
+  async picklist(device: FloorDeviceCtx, session: FloorSessionCtx, id: string) {
+    if (!session.actor.permissions.includes(TASK_PERMISSION.pick))
+      throw new ForbiddenException('Your role cannot pick');
+    const detail = await this.picking.get(floorCtx(device, session), id);
+    if (detail.locationId !== device.locationId)
+      throw new NotFoundException(`Pick list ${id} is not at this warehouse`);
+    return detail;
+  }
+
+  /** Short-pick offer (§7.7): the same SKU and batch in the nearest other pickable bin. */
+  async pickAlternatives(
+    device: FloorDeviceCtx,
+    session: FloorSessionCtx,
+    id: string,
+    lineId: string,
+  ) {
+    await this.picklist(device, session, id);
+    return this.picking.alternatives(floorCtx(device, session), id, lineId);
   }
 
   // ---------------------------------------------------------------- heartbeat

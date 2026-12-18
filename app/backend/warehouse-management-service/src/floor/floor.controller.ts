@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Ip, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Ip,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { WMS_FLOOR_POLICY } from '@oms/shared-types';
 import { RegisterDeviceDto } from './devices/devices.dto';
@@ -183,6 +194,28 @@ export class FloorController {
     @Body() dto: SyncDto,
   ) {
     return this.syncer.sync(device, session, dto);
+  }
+
+  /** A pick list with its lines (P7-FL-01): the app caches it and picks offline from it. */
+  @Get('picklists/:id')
+  @FloorAccess('session')
+  picklist(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.work.picklist(device, session, id);
+  }
+
+  @Get('picklists/:id/lines/:lineId/alternatives')
+  @FloorAccess('session')
+  pickAlternatives(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('lineId', ParseUUIDPipe) lineId: string,
+  ) {
+    return this.work.pickAlternatives(device, session, id, lineId);
   }
 
   @Get('lookup')

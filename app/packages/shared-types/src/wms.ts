@@ -651,8 +651,8 @@ export type WmsStationKind = (typeof WMS_STATION_KINDS)[number];
 export type WmsDeviceStatus =
   'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
 
-/** Floor task kinds the floor app can claim in P6 (pick / pack / count arrive later). */
-export const WMS_FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway'] as const;
+/** Floor task kinds the floor app can claim (pick since P7; pack / count arrive later). */
+export const WMS_FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway', 'pick'] as const;
 export type WmsFloorTaskKind = (typeof WMS_FLOOR_TASK_KINDS)[number];
 
 // ---------------------------------------------------------------- P7: outbound I (ready list, waves, picking)

@@ -5,6 +5,7 @@ import { CreateInventoryOperations1797120000000 } from './migrations/17971200000
 import { CreateInbound1797206400000 } from './migrations/1797206400000-CreateInbound';
 import { CreateFloor1797292800000 } from './migrations/1797292800000-CreateFloor';
 import { CreateOutbound1797379200000 } from './migrations/1797379200000-CreateOutbound';
+import { AllowPickFloorTasks1797465600000 } from './migrations/1797465600000-AllowPickFloorTasks';
 
 /** Ordered WMS migrations (task.md §6.5). Never edit a merged migration; append a new one. */
 export const WMS_MIGRATIONS = [
@@ -15,6 +16,7 @@ export const WMS_MIGRATIONS = [
   CreateInbound1797206400000,
   CreateFloor1797292800000,
   CreateOutbound1797379200000,
+  AllowPickFloorTasks1797465600000,
 ];
 
 /** Kept apart from order-management's `typeorm_migrations` in the shared `oms` database. */
