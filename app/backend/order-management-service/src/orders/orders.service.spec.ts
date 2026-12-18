@@ -82,7 +82,13 @@ function setup(sla?: { stampOrder: jest.Mock }) {
   builder.where.mockReturnValue(builder);
   const update = jest.fn(async () => ({ affected: 1 }));
   const insert = jest.fn(async () => ({}));
-  const manager = { save, update, insert, createQueryBuilder: jest.fn(() => builder) };
+  const manager = {
+    save,
+    update,
+    insert,
+    query: jest.fn(async () => []),
+    createQueryBuilder: jest.fn(() => builder),
+  };
   const dataSource = {
     transaction: jest.fn(async (work: (m: typeof manager) => unknown) => work(manager)),
     query: jest.fn(async () => []),
@@ -695,6 +701,7 @@ describe('OrdersService', () => {
       'stock_issue',
       'stock_short',
       'address_unserviceable',
+      'customer_blocklisted',
       'other',
     ]);
     expect(reasons.cancel).toContainEqual({ code: 'other', label: 'Other' });

@@ -1,4 +1,5 @@
 import { CustomersModule } from '../customers/customers.module';
+import { RefundsModule } from '../refunds/refunds.module';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bull';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -27,6 +28,7 @@ import { AllocationModule } from '../allocation/allocation.module';
     CustomersModule,
     SlaModule,
     AllocationModule,
+    RefundsModule,
     BullModule.registerQueue({ name: 'notifications' }),
     BullModule.registerQueue({ name: ORDER_IMPORT_QUEUE }),
     TypeOrmModule.forFeature([

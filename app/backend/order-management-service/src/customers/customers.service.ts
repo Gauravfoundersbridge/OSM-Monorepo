@@ -13,6 +13,7 @@ import {
 } from '../common/list';
 import { Order } from '../orders/entities/order.entity';
 import { OrderStatus } from '../orders/entities/order.enums';
+import { isMarketplaceChannel } from '../tracking/notifications/notification-policy';
 import {
   IdentityKind,
   hashIdentity,
@@ -35,11 +36,23 @@ export interface CustomerView {
   ordersCount: number;
   lifetimeValuePaise: number;
   rtoCount: number;
+  returnsCount: number;
   tags: string[];
+  blocked: boolean;
+  blockScope: 'cod' | 'all' | null;
+  blockReason: string | null;
+  whatsappConsent: boolean | null;
+  emailConsent: boolean | null;
+  creditBalancePaise: number;
+  mergedIntoId: string | null;
   createdAt: Date;
 }
 
 export interface CustomerDetail extends CustomerView {
+  notes: string | null;
+  version: number;
+  channels: string[];
+  marketplaceOnly: boolean;
   identities: { kind: IdentityKind; masked: string }[];
   /** City and state of the latest order's shipping address. */
   city: string | null;
@@ -178,7 +191,34 @@ export class CustomersService {
         );
       else builder.andWhere('c.display_name ILIKE :name', { name: containsPattern(search) });
     }
+    builder.andWhere('c.merged_into_id IS NULL');
     if (query.tag) builder.andWhere(':tag = ANY(c.tags)', { tag: query.tag });
+    if (query.blocked !== undefined)
+      builder.andWhere(query.blocked ? 'c.blocked' : 'NOT c.blocked');
+    if (query.maxOrders !== undefined)
+      builder.andWhere('c.orders_count <= :maxOrders', { maxOrders: query.maxOrders });
+    if (query.minRto !== undefined)
+      builder.andWhere('c.rto_count >= :minRto', { minRto: query.minRto });
+    if (query.lastOrderFrom)
+      builder.andWhere('c.last_order_at >= :lastOrderFrom::date', {
+        lastOrderFrom: query.lastOrderFrom,
+      });
+    if (query.lastOrderTo)
+      builder.andWhere(`c.last_order_at < :lastOrderTo::date + interval '1 day'`, {
+        lastOrderTo: query.lastOrderTo,
+      });
+    if (query.channel)
+      builder.andWhere(
+        'EXISTS (SELECT 1 FROM orders oc WHERE oc.customer_party_id = c.id AND oc.channel = :channel)',
+        { channel: query.channel },
+      );
+    if (query.city || query.state)
+      builder.andWhere(
+        `EXISTS (SELECT 1 FROM orders oa WHERE oa.customer_party_id = c.id
+           AND (:city::text IS NULL OR oa.shipping_address->>'city' ILIKE :city)
+           AND (:state::text IS NULL OR oa.shipping_address->>'state' ILIKE :state))`,
+        { city: query.city ?? null, state: query.state ?? null },
+      );
     if (query.minOrders !== undefined)
       builder.andWhere('c.orders_count >= :minOrders', { minOrders: query.minOrders });
     if (query.hasRto !== undefined)
@@ -217,8 +257,15 @@ export class CustomersService {
       take: RECENT_ORDERS,
     });
     const latest = orders[0]?.shippingAddress;
+    // Channels seen on the recent orders (the full list is on the Orders tab).
+    const channels = [...new Set(orders.map((o) => o.channel))];
     return {
       ...this.toView(customer, identities),
+      notes: customer.notes,
+      version: customer.version,
+      channels,
+      marketplaceOnly:
+        channels.length > 0 && channels.every((c: string) => isMarketplaceChannel(c)),
       identities: identities.map((i) => ({ kind: i.kind, masked: i.masked })),
       city: latest?.city ?? null,
       state: latest?.state ?? null,
@@ -286,7 +333,15 @@ export class CustomersService {
       ordersCount: customer.ordersCount,
       lifetimeValuePaise: customer.lifetimeValuePaise,
       rtoCount: customer.rtoCount,
+      returnsCount: customer.returnsCount,
       tags: customer.tags,
+      blocked: customer.blocked,
+      blockScope: customer.blockScope,
+      blockReason: customer.blockReason,
+      whatsappConsent: customer.whatsappConsent,
+      emailConsent: customer.emailConsent,
+      creditBalancePaise: customer.creditBalancePaise,
+      mergedIntoId: customer.mergedIntoId,
       createdAt: customer.createdAt,
     };
   }

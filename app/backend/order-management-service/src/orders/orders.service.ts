@@ -4,12 +4,20 @@ import {
   ConflictException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { availableActions, OrderContext, orderMachine } from '@oms/oms-domain';
-import { Brackets, DataSource, IsNull, Repository, SelectQueryBuilder } from 'typeorm';
+import { availableActions, OrderContext, orderMachine, transition } from '@oms/oms-domain';
+import {
+  Brackets,
+  DataSource,
+  EntityManager,
+  IsNull,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import {
   clampLimit,
   containsPattern,
@@ -44,6 +52,7 @@ import { computeOrderTotals } from './order-totals';
 import { slaBreachReasonCatalogue } from '../sla/sla-breach-reasons';
 import { SLA_AT_RISK_HOURS, SlaService } from '../sla/sla.service';
 import { AllocationService } from '../allocation/allocation.service';
+import { RefundsService } from '../refunds/refunds.service';
 import {
   ChangeActor,
   OrderTransitionResult,
@@ -84,7 +93,11 @@ export class OrdersService {
     @Optional() private readonly sla?: SlaService,
     /** Phase 5: releases stock on cancel, auto-allocates on confirm (absent in narrow unit tests). */
     @Optional() private readonly allocation?: AllocationService,
+    /** Phase 7: prepaid cancellation refund (absent in narrow unit tests). */
+    @Optional() private readonly refunds?: RefundsService,
   ) {}
+
+  private readonly logger = new Logger(OrdersService.name);
 
   async create(
     organisationId: string,
@@ -172,6 +185,8 @@ export class OrdersService {
         // §7.5: link the order to its customer party (by phone hash, then email hash).
         created.customerPartyId = await this.customers.upsertFromOrder(manager, created);
         await recordOrderCreated(manager, created, actor);
+        // §7.5 blocklist: `all` holds every order, `cod` holds COD orders (design note 08).
+        await this.holdIfBlocklisted(manager, created, actor);
         const stamp = await this.sla?.stampOrder(manager, created.id);
         if (stamp) Object.assign(created, stamp);
         return created;
@@ -465,6 +480,60 @@ export class OrdersService {
     return { returnWindowClosed: returnWindowClosed(delivered?.changedAt ?? null) };
   }
 
+  private async holdIfBlocklisted(manager: EntityManager, order: Order, actor: ChangeActor) {
+    if (!order.customerPartyId) return;
+    const [customer] = await manager.query(
+      `SELECT blocked, block_scope, block_reason FROM customers WHERE id = $1`,
+      [order.customerPartyId],
+    );
+    if (!customer?.blocked) return;
+    const cod = order.paymentMode === 'cod' || order.codToCollectPaise > 0;
+    if (customer.block_scope !== 'all' && !cod) return;
+    if (!transition(orderMachine, order.status, 'hold', {}, 'customer_blocklisted').ok) return;
+    const note = `Customer is blocklisted (${customer.block_scope === 'all' ? 'all orders' : 'COD'})${customer.block_reason ? `: ${customer.block_reason}` : ''}`;
+    await transitionOrder(manager, order, 'hold', {
+      actor: { ...actor, source: 'system' },
+      reasonCode: 'customer_blocklisted',
+      note,
+      changes: { holdReasonCode: 'customer_blocklisted' },
+    });
+    await manager.insert(OrderHold, {
+      organisationId: order.organisationId,
+      orderId: order.id,
+      reasonCode: 'customer_blocklisted',
+      note,
+      placedBy: null,
+    });
+    // The create response shows the order as it now is.
+    order.status = 'on_hold';
+    order.holdReasonCode = 'customer_blocklisted';
+  }
+
+  /** §10: a prepaid order cancelled after payment gets a refund record for what was paid. */
+  private async refundCancelled(organisationId: string, orderId: string, actor: ChangeActor) {
+    if (!this.refunds) return;
+    try {
+      const order = await this.orders.findOneBy({ id: orderId, organisationId });
+      if (!order || order.status !== 'cancelled' || order.paidPaise <= 0) return;
+      const amount = await this.refunds.refundableFor(this.dataSource.manager, order);
+      if (amount <= 0) return;
+      await this.refunds.create(
+        organisationId,
+        {
+          orderId,
+          amountPaise: amount,
+          reason: 'cancellation',
+          note: 'Order cancelled after payment',
+        },
+        { source: actor.by ? 'user' : 'system', by: actor.by ?? null, requestId: actor.requestId },
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Cancellation refund for ${orderId} not created: ${(error as Error).message}`,
+      );
+    }
+  }
+
   private async runTransition(
     order: Order,
     action: OrderTransitionAction,
@@ -475,7 +544,7 @@ export class OrdersService {
     const { organisationId, id } = order;
     const reasonCode = dto.reasonCode;
     const note = dto.note ?? undefined;
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const closeOpenHold = () =>
         manager.update(
           OrderHold,
@@ -560,6 +629,8 @@ export class OrdersService {
         }
       }
     });
+    if (action === 'cancel') await this.refundCancelled(organisationId, id, actor);
+    return result as OrderTransitionResult;
   }
 }
 
