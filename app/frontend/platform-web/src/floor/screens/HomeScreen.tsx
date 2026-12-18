@@ -8,12 +8,12 @@ const QUEUES: { kind: FloorTaskKind | 'move'; label: string; hint: string }[] = 
   { kind: 'receive', label: 'Receive', hint: 'Expected receipts and open GRNs' },
   { kind: 'qc', label: 'QC', hint: 'Lines waiting for quality check' },
   { kind: 'putaway', label: 'Put-away', hint: 'Received stock to shelve' },
+  { kind: 'pick', label: 'Pick', hint: 'Released pick lists' },
   { kind: 'move', label: 'Move', hint: 'Bin to bin' },
 ];
 
 /** Arrive with later phases (task.md §11): shown so the floor knows they are coming. */
 const LATER = [
-  { label: 'Pick', phase: 'P7' },
   { label: 'Pack', phase: 'P8' },
   { label: 'Count', phase: 'P9' },
   { label: 'Return', phase: 'P9' },
@@ -143,6 +143,7 @@ const QUEUE_TITLE: Record<FloorTaskKind, string> = {
   receive: 'Receive',
   qc: 'QC',
   putaway: 'Put-away',
+  pick: 'Pick',
 };
 
 /** One queue; every task starts with a tap or a scan of its reference. */

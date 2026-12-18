@@ -7,6 +7,8 @@ import type {
   LoginResponse,
   LookupResult,
   OutboxEvent,
+  PickAlternatives,
+  PickListDetail,
   RegisterResponse,
   SupervisorOverride,
   SyncResponse,
@@ -194,6 +196,15 @@ export class FloorApi {
       })),
       ...(since ? { since } : {}),
     });
+  }
+  picklist(id: string) {
+    return this.call<PickListDetail>('GET', `/floor/picklists/${encodeURIComponent(id)}`);
+  }
+  pickAlternatives(id: string, lineId: string) {
+    return this.call<PickAlternatives>(
+      'GET',
+      `/floor/picklists/${encodeURIComponent(id)}/lines/${encodeURIComponent(lineId)}/alternatives`,
+    );
   }
   lookup(code: string) {
     return this.call<LookupResult & { scan: unknown }>(

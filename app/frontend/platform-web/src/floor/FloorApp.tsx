@@ -10,6 +10,7 @@ import { ExceptionsScreen, HelpScreen } from './screens/ExceptionsScreen';
 import { HomeScreen, QueueScreen } from './screens/HomeScreen';
 import { LookupScreen } from './screens/LookupScreen';
 import { MoveScreen } from './screens/MoveScreen';
+import { PickScreen } from './screens/PickScreen';
 import { PutawayScreen } from './screens/PutawayScreen';
 import { QcScreen } from './screens/QcScreen';
 import { ReceiveScreen } from './screens/ReceiveScreen';
@@ -29,6 +30,7 @@ function Gate() {
       <Route path="receive/blind" element={<ReceiveScreen blind />} />
       <Route path="task/qc/:id" element={<QcScreen />} />
       <Route path="task/putaway/:id" element={<PutawayScreen />} />
+      <Route path="task/pick/:id" element={<PickScreen />} />
       <Route path="move" element={<MoveScreen />} />
       <Route path="lookup" element={<LookupScreen />} />
       <Route path="settings" element={<SettingsScreen />} />
@@ -40,7 +42,7 @@ function Gate() {
 }
 
 /**
- * The floor app (P6-FL-01…06, task.md §11): an offline handheld PWA at `/floor`, outside the
+ * The floor app (P6-FL-01…06, P7-FL-01 pick, task.md §11): an offline handheld PWA at `/floor`, outside the
  * platform shell. Built on browser APIs only (D-07): no Workbox, idb or ZXing.
  */
 export function FloorApp({

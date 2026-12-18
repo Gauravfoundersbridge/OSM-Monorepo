@@ -68,6 +68,15 @@ import {
   QcQueueRow,
   QcResultInput,
   UploadedFile,
+  CountTaskRow,
+  PicklistDetail,
+  PicklistRow,
+  ReadyList,
+  WaveDetail,
+  WavePreview,
+  WaveRequest,
+  WaveRow,
+  WaveRule,
 } from './types';
 
 export interface ApiError {
@@ -104,6 +113,7 @@ const STOCK_TAGS = [
   'Bin',
   'Sku',
   'Inbound',
+  'Outbound',
 ] as const;
 
 /** RTK Query slice for the warehouse service (task.md D-08: server state lives here). */
@@ -135,6 +145,8 @@ export const warehouseApi = createApi({
     'User',
     'Device',
     'Hardware',
+    'Outbound',
+    'WaveRule',
   ],
   endpoints: (build) => ({
     devUsers: build.query<DevUser[], void>({ query: () => ({ url: '/wms/dev/users' }) }),
@@ -719,6 +731,81 @@ export const warehouseApi = createApi({
         invalidatesTags: ['PutawayRule'],
       },
     ),
+    // ---------------- outbound I (P7-FE-01)
+    readyOrders: build.query<ReadyList, QueryParams>({
+      query: (params) => ({ url: '/wms/outbound/ready', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    returnToOms: build.mutation<
+      { orderId: string; status: string; releasedReservationIds: string[] },
+      { orderId: string; reasonCode: string; note?: string }
+    >({
+      query: ({ orderId, ...data }) => ({
+        url: `/wms/outbound/ready/${encodeURIComponent(orderId)}/return-to-oms`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    waveRules: build.query<WaveRule[], string | undefined>({
+      query: (locationId) => ({
+        url: '/wms/rules/wave',
+        params: locationId ? { location_id: locationId } : undefined,
+      }),
+      providesTags: ['WaveRule'],
+    }),
+    waves: build.query<ListResponse<WaveRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/waves', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    wave: build.query<WaveDetail, string>({
+      query: (id) => ({ url: `/wms/waves/${id}` }),
+      providesTags: ['Outbound'],
+    }),
+    previewWave: build.mutation<WavePreview, WaveRequest>({
+      query: (data) => ({ url: '/wms/waves/preview', method: 'POST', data }),
+    }),
+    createWave: build.mutation<
+      { id: string; waveNo: string; status: string; orders: number },
+      WaveRequest
+    >({
+      query: (data) => ({ url: '/wms/waves', method: 'POST', data }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    releaseWave: build.mutation<
+      { id: string; waveNo: string; status: string; picklists: { id: string }[]; orders: number },
+      string
+    >({
+      query: (id) => ({ url: `/wms/waves/${id}/release`, method: 'POST' }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    cancelWave: build.mutation<{ id: string; status: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/wms/waves/${id}/cancel`,
+        method: 'POST',
+        data: { reason },
+      }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    picklists: build.query<ListResponse<PicklistRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/picklists', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    picklist: build.query<PicklistDetail, string>({
+      query: (id) => ({ url: `/wms/picklists/${id}` }),
+      providesTags: ['Outbound'],
+    }),
+    assignPicklist: build.mutation<
+      { id: string; assignedTo: string; assignedToName: string },
+      { id: string; userId?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/picklists/${id}/assign`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    countTasks: build.query<ListResponse<CountTaskRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/count-tasks', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
   }),
 });
 
@@ -819,6 +906,19 @@ export const {
   useCompletePutawayMutation,
   usePutawayRulesQuery,
   useSavePutawayRuleMutation,
+  useReadyOrdersQuery,
+  useReturnToOmsMutation,
+  useWaveRulesQuery,
+  useWavesQuery,
+  useWaveQuery,
+  usePreviewWaveMutation,
+  useCreateWaveMutation,
+  useReleaseWaveMutation,
+  useCancelWaveMutation,
+  usePicklistsQuery,
+  usePicklistQuery,
+  useAssignPicklistMutation,
+  useCountTasksQuery,
 } = warehouseApi;
 
 /** GRN put-away labels as raw text (HTML to print, ZPL for the label printer). */

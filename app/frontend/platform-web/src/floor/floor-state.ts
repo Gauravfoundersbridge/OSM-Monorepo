@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { FloorApi } from './lib/api';
 import type { StoredDevice, StoredSession } from './lib/credentials';
 import type { NewEvent, SyncOutcome } from './lib/outbox';
+import type { FloorStore } from './lib/store';
 import type { Bootstrap, FloorPolicy, FloorTask, OutboxEvent } from './lib/types';
 
 /** What the app keeps between visits (IndexedDB key `boot`). */
@@ -38,6 +39,8 @@ export interface FloorState {
   notice: Notice | null;
   persistent: boolean;
   api: FloorApi;
+  /** Device storage, for screens that cache their own work (the pick list being picked). */
+  store: FloorStore;
   register(code: string): Promise<void>;
   signIn(employeeCode: string, pin: string): Promise<void>;
   unlock(pin: string): Promise<void>;
@@ -62,7 +65,7 @@ export function useFloor(): FloorState {
 }
 
 /** Tasks the person already finished on this device but the server hasn't heard about yet. */
-const FINISHING = new Set(['receive.finish', 'qc.result', 'putaway.complete']);
+const FINISHING = new Set(['receive.finish', 'qc.result', 'putaway.complete', 'pick.complete']);
 export function locallyFinished(pending: OutboxEvent[]): Set<string> {
   return new Set(pending.filter((e) => FINISHING.has(e.kind) && e.taskId).map((e) => e.taskId!));
 }

@@ -69,7 +69,7 @@ export interface LoginResponse {
   locationId: string;
 }
 
-export type FloorTaskKind = 'receive' | 'qc' | 'putaway';
+export type FloorTaskKind = 'receive' | 'qc' | 'putaway' | 'pick';
 
 export interface FloorTask {
   kind: FloorTaskKind;
@@ -126,7 +126,17 @@ export interface Bootstrap {
 }
 
 export type FloorEventKind =
-  'receive.start' | 'receive.line' | 'receive.finish' | 'qc.result' | 'putaway.complete' | 'move';
+  | 'receive.start'
+  | 'receive.line'
+  | 'receive.finish'
+  | 'qc.result'
+  | 'putaway.complete'
+  | 'move'
+  | 'pick.totes'
+  | 'pick.confirm'
+  | 'pick.short'
+  | 'pick.skip'
+  | 'pick.complete';
 
 /** One outbox row (task.md §11 Offline: IndexedDB outbox `floor_events`). */
 export interface OutboxEvent {
@@ -183,4 +193,51 @@ export interface SupervisorOverride {
   permission: string;
   supervisorName: string;
   expiresAt: string;
+}
+
+/** One line of a pick list (`GET /floor/picklists/:id`, P7-FL-01). */
+export interface PickLine {
+  id: string;
+  sequence: number;
+  status: 'open' | 'picked' | 'short' | 'cancelled';
+  orderId: string;
+  orderNo: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  binId: string;
+  binCode: string;
+  zoneCode: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  qtyToPick: number;
+  qtyPicked: number;
+  qtyShort: number;
+  remaining: number;
+  toteSlot: number | null;
+  toteCode: string | null;
+  shortReason: string | null;
+  skippedAt: string | null;
+}
+
+export interface PickListDetail {
+  id: string;
+  picklistNo: string;
+  kind: 'single' | 'batch' | 'cluster';
+  status: 'open' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+  locationId: string;
+  waveNo: string;
+  orderCount: number;
+  unitCount: number;
+  toteCodes: string[] | null;
+  lines: PickLine[];
+}
+
+/** Short-pick offer: the same SKU and batch in the nearest other pickable bin. */
+export interface PickAlternatives {
+  lineId: string;
+  qty: number;
+  offer: { binId: string; binCode: string; batchId: string | null; qty: number } | null;
+  others: { binId: string; binCode: string; batchId: string | null; qty: number }[];
 }

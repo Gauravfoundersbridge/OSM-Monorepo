@@ -175,9 +175,9 @@ describe('Warehouse shell', () => {
   });
 
   it('renders a placeholder with phase and spec reference for unbuilt sections', async () => {
-    renderAt('/warehouse/outbound');
-    expect(await screen.findByRole('heading', { name: 'Outbound' })).toBeInTheDocument();
-    expect(screen.getByText('Planned: P7–P8')).toBeInTheDocument();
-    expect(screen.getByText('Pick lists')).toBeInTheDocument();
+    renderAt('/warehouse/returns');
+    expect(await screen.findByRole('heading', { name: 'Returns' })).toBeInTheDocument();
+    expect(screen.getByText('Planned: P9')).toBeInTheDocument();
+    expect(screen.getByText('Grading queue')).toBeInTheDocument();
   });
 });

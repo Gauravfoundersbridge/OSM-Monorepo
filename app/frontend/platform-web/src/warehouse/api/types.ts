@@ -1377,3 +1377,271 @@ export interface LookupResult {
     toBin: string | null;
   }[];
 }
+
+// ---------------------------------------------------------------- outbound I (P7-FE-01)
+
+export type OutboundOrderStatus =
+  | 'ready'
+  | 'waved'
+  | 'picking'
+  | 'picked'
+  | 'packing'
+  | 'packed'
+  | 'dispatched'
+  | 'returned_to_oms'
+  | 'cancelled';
+export type StockCheck = 'ok' | 'at_risk' | 'not_reserved';
+export type WaveStatus =
+  'draft' | 'released' | 'picking' | 'picked' | 'packing' | 'complete' | 'cancelled';
+export type WaveKind = 'single' | 'batch' | 'cluster' | 'transfer' | 'mixed';
+export type PicklistKind = 'single' | 'batch' | 'cluster';
+export type PicklistStatus = 'open' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+export type WavePickMode = 'auto' | 'single' | 'batch' | 'cluster';
+
+/** GET /wms/outbound/ready row: an OMS order allocated to this warehouse. */
+export interface ReadyOrderRow {
+  id: string;
+  orderId: string;
+  orderNo: string | null;
+  status: OutboundOrderStatus;
+  locationId: string;
+  locationCode: string;
+  channelId: string | null;
+  courierAccountId: string | null;
+  courierMode: string | null;
+  cutoffAt: string | null;
+  priority: number;
+  shipBy: string | null;
+  minShelfLifeDays: number | null;
+  lineCount: number;
+  unitCount: number;
+  lines: { orderLineId: string; skuId: string; skuCode: string; qty: number }[];
+  waveId: string | null;
+  waveNo: string | null;
+  allocatedAt: string;
+  hasShort: boolean;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  closedAt: string | null;
+  closedReason: string | null;
+  closedNote: string | null;
+  version: number;
+  cutoffMissed: boolean;
+  stockCheck: StockCheck | null;
+}
+
+export interface ReadySummary {
+  orders: number;
+  units: number;
+  ok: number;
+  atRisk: number;
+  notReserved: number;
+  cutoffMissed: number;
+}
+export type ReadyList = ListResponse<ReadyOrderRow> & { summary: ReadySummary };
+
+/** Wave rule conditions + outcome; ad-hoc criteria override the chosen rule's. */
+export interface WaveCriteria {
+  cutoffWithinHours?: number;
+  courierAccountIds?: string[];
+  channelIds?: string[];
+  priorityOnly?: boolean;
+  lineMode?: 'single' | 'multi' | 'any';
+  pickMode?: WavePickMode;
+  maxOrders?: number;
+  maxLines?: number;
+  clusterSize?: number;
+  batchMaxOrders?: number;
+}
+
+export interface WaveRule {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  name: string;
+  priority: number;
+  conditions: WaveCriteria;
+  outcome: WaveCriteria;
+  isActive: boolean;
+  version: number;
+}
+
+export interface WaveRequest {
+  locationId: string;
+  ruleId?: string;
+  criteria?: WaveCriteria;
+  orderIds?: string[];
+}
+
+export interface WaveExcluded {
+  orderId: string;
+  orderNo: string | null;
+  reason: 'not_reserved' | 'stock_short';
+  skuId: string;
+  skuCode: string | null;
+  shortQty: number | null;
+}
+
+export interface WaveTotals {
+  orders: number;
+  lines: number;
+  units: number;
+  picklists: number;
+  picklistsByKind: Partial<Record<PicklistKind, number>>;
+}
+
+/** POST /wms/waves/preview: what a wave would hold, nothing written. */
+export interface WavePreview {
+  locationId: string;
+  ruleId: string | null;
+  criteria: WaveCriteria;
+  readyOrders: number;
+  matched: number;
+  cappedOut: number;
+  kind: WaveKind | null;
+  totals: WaveTotals;
+  excluded: WaveExcluded[];
+  picklists: {
+    kind: PicklistKind;
+    orderIds: string[];
+    lineCount: number;
+    units: number;
+    bins: number;
+  }[];
+}
+
+export interface WaveRow {
+  id: string;
+  waveNo: string;
+  kind: WaveKind;
+  status: WaveStatus;
+  locationId: string;
+  locationCode: string;
+  ruleId: string | null;
+  ruleName: string | null;
+  criteria: WaveCriteria;
+  orderCount: number;
+  lineCount: number;
+  unitCount: number;
+  picklistCount: number;
+  releasedAt: string | null;
+  releasedByName: string | null;
+  completedAt: string | null;
+  cancelledReason: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  version: number;
+}
+
+export interface WaveDetail extends WaveRow {
+  orders: {
+    id: string;
+    orderId: string;
+    orderNo: string | null;
+    status: OutboundOrderStatus;
+    cutoffAt: string | null;
+    courierAccountId: string | null;
+    channelId: string | null;
+    priority: number;
+    lineCount: number;
+    unitCount: number;
+    hasShort: boolean;
+    flagReason: string | null;
+  }[];
+  picklists: {
+    id: string;
+    picklistNo: string;
+    kind: PicklistKind;
+    status: PicklistStatus;
+    orderCount: number;
+    lineCount: number;
+    unitCount: number;
+    assignedTo: string | null;
+    assignedToName: string | null;
+    unitsPicked: number;
+    unitsShort: number;
+  }[];
+}
+
+export interface PicklistRow {
+  id: string;
+  picklistNo: string;
+  kind: PicklistKind;
+  status: PicklistStatus;
+  locationId: string;
+  locationCode: string;
+  waveId: string;
+  waveNo: string;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  toteCodes: string[] | null;
+  orderCount: number;
+  lineCount: number;
+  unitCount: number;
+  unitsPicked: number;
+  unitsShort: number;
+  binCount: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  binVisits: number | null;
+  durationS: number | null;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface PicklistLineRow {
+  id: string;
+  sequence: number;
+  status: 'open' | 'picked' | 'short' | 'cancelled';
+  orderId: string;
+  orderNo: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  binId: string;
+  binCode: string;
+  zoneCode: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  qtyToPick: number;
+  qtyPicked: number;
+  qtyShort: number;
+  remaining: number;
+  toteSlot: number | null;
+  toteCode: string | null;
+  shortReason: string | null;
+  skippedAt: string | null;
+  pickedAt: string | null;
+  pickedByName: string | null;
+}
+
+export interface PicklistDetail extends PicklistRow {
+  lines: PicklistLineRow[];
+  totes: { id: string; code: string; status: string }[];
+  next: {
+    binId: string;
+    binCode: string;
+    zoneCode: string;
+    lineIds: string[];
+    remaining: number;
+  } | null;
+}
+
+export interface CountTaskRow {
+  id: string;
+  taskNo: string;
+  locationId: string;
+  locationCode: string;
+  binId: string;
+  binCode: string;
+  source: 'short_pick' | 'manual' | 'plan';
+  sourceRef: string | null;
+  reasonCode: string | null;
+  status: 'open' | 'in_progress' | 'submitted' | 'cancelled';
+  assignedTo: string | null;
+  note: string | null;
+  createdAt: string;
+}

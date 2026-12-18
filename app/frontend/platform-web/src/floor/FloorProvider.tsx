@@ -414,6 +414,7 @@ export function FloorProvider({
     notice,
     persistent: store.persistent,
     api,
+    store,
     register,
     signIn,
     unlock,

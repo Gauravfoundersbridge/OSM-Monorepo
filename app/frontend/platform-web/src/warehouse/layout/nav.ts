@@ -63,6 +63,15 @@ const BUILT: Record<string, Omit<NavGroup, 'key' | 'label' | 'phase'>> = {
       { to: `${W}/inventory/lookup`, label: 'Lookup' },
     ],
   },
+  // P7: pack queue, manifests and dispatch (P8) join these.
+  outbound: {
+    icon: OutboundIcon,
+    items: [
+      { to: `${W}/outbound/ready`, label: 'Ready to pick' },
+      { to: `${W}/outbound/waves`, label: 'Waves' },
+      { to: `${W}/outbound/picklists`, label: 'Pick lists' },
+    ],
+  },
   // One page (Products); Add and Import are actions on it, as in Nisha's sidebar.
   catalogue: { icon: TagIcon, to: `${W}/catalogue` },
   setup: {
@@ -84,7 +93,6 @@ const BUILT: Record<string, Omit<NavGroup, 'key' | 'label' | 'phase'>> = {
 const PLANNED_ICONS: Record<string, NavIcon> = {
   counts: ClipboardIcon,
   transfers: SwapIcon,
-  outbound: OutboundIcon,
   returns: ReturnIcon,
   kitting: KitIcon,
   reports: ChartIcon,

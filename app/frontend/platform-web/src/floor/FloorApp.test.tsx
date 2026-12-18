@@ -200,7 +200,9 @@ describe('floor app', () => {
     );
     const putawayTile = await screen.findByRole('button', { name: /Put-away/ });
     expect(putawayTile).toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: /Pick/ })).toBeDisabled();
+    // Pick needs wms.picking.execute; Pack is still a later phase.
+    expect(screen.queryByRole('button', { name: /^Pick/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pack/ })).toBeDisabled();
   });
 
   it('puts away into another bin with a reason, offline, then sends it when back online', async () => {

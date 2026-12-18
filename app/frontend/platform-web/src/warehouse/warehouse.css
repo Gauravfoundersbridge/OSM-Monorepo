@@ -1130,3 +1130,15 @@
 .wms-tabs {
   margin-bottom: 14px;
 }
+
+/* Outbound pick progress (P7-FE-01) */
+.wms-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+}
+.wms-progress progress {
+  width: 100%;
+  height: 6px;
+}

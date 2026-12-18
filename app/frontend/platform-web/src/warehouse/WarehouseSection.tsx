@@ -25,6 +25,12 @@ import { ReservationsPage } from './pages/inventory/ReservationsPage';
 import { StockByBinPage } from './pages/inventory/StockByBinPage';
 import { StockBySkuPage } from './pages/inventory/StockBySkuPage';
 import { KitPage } from './pages/KitPage';
+import { PicklistDetailPage } from './pages/outbound/PicklistDetailPage';
+import { PicklistsPage } from './pages/outbound/PicklistsPage';
+import { ReadyPage } from './pages/outbound/ReadyPage';
+import { WaveDetailPage } from './pages/outbound/WaveDetailPage';
+import { WavePlanPage } from './pages/outbound/WavePlanPage';
+import { WavesPage } from './pages/outbound/WavesPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { BinBulkCreatePage } from './pages/setup/BinBulkCreatePage';
 import { BinDetailPage } from './pages/setup/BinDetailPage';
@@ -45,9 +51,9 @@ import { WAREHOUSE_SECTIONS } from './sections';
 import './warehouse.css';
 
 /** Sections with real screens; the rest show their planned-phase placeholder. */
-const BUILT = new Set(['dashboard', 'setup', 'catalogue', 'inventory', 'inbound']);
+const BUILT = new Set(['dashboard', 'setup', 'catalogue', 'inventory', 'inbound', 'outbound']);
 
-/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06, P4-FE-01..05, P5-FE-01). */
+/** Routes under /warehouse (task.md P1-FE-02, P2-FE-01..06, P4-FE-01..05, P5-FE-01, P7-FE-01). */
 export function WarehouseSectionRoutes(): JSX.Element {
   return (
     <Routes>
@@ -114,6 +120,17 @@ export function WarehouseSectionRoutes(): JSX.Element {
           <Route path="opening-stock" element={<OpeningStockPage />} />
           <Route path="lookup" element={<LookupPage />} />
           <Route path="*" element={<Navigate to="/warehouse/inventory/stock" replace />} />
+        </Route>
+
+        <Route path="outbound">
+          <Route index element={<Navigate to="ready" replace />} />
+          <Route path="ready" element={<ReadyPage />} />
+          <Route path="waves" element={<WavesPage />} />
+          <Route path="waves/new" element={<WavePlanPage />} />
+          <Route path="waves/:id" element={<WaveDetailPage />} />
+          <Route path="picklists" element={<PicklistsPage />} />
+          <Route path="picklists/:id" element={<PicklistDetailPage />} />
+          <Route path="*" element={<Navigate to="/warehouse/outbound/ready" replace />} />
         </Route>
 
         {WAREHOUSE_SECTIONS.filter((s) => !BUILT.has(s.path)).map((section) => (
