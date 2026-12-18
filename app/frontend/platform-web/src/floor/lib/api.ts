@@ -2,16 +2,22 @@ import { warehouseBaseUrl } from '../../warehouse/api/client';
 import type {
   Bootstrap,
   DeviceInfo,
+  DispatchCourier,
   FloorTask,
   FloorTaskKind,
+  LabelResponse,
   LoginResponse,
   LookupResult,
+  ManifestDetail,
   OutboxEvent,
+  PackageDetail,
+  PackSession,
   PickAlternatives,
   PickListDetail,
   RegisterResponse,
   SupervisorOverride,
   SyncResponse,
+  UploadedFile,
 } from './types';
 
 /** Header names (WMS_FLOOR_HEADERS): the floor app holds no platform user token. */
@@ -80,7 +86,8 @@ export class FloorApi {
       'x-request-id': crypto.randomUUID(),
       ...extraHeaders,
     };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+    if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
     if (deviceToken) headers[FLOOR_HEADERS.device] = deviceToken;
     if (sessionToken) headers[FLOOR_HEADERS.session] = sessionToken;
 
@@ -91,7 +98,8 @@ export class FloorApi {
       res = await this.fetchImpl(`${this.baseUrl()}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body:
+          body === undefined ? undefined : multipart ? (body as FormData) : JSON.stringify(body),
         signal: controller.signal,
       });
     } catch {
@@ -211,6 +219,76 @@ export class FloorApi {
       'GET',
       `/floor/lookup?code=${encodeURIComponent(code)}`,
     );
+  }
+  // ---------------------------------------------------------------- P8: pack and dispatch
+  /** orderId: outbound order uuid, OMS order id or tote code. */
+  packSession(orderId: string) {
+    return this.call<PackSession>('GET', `/floor/pack/${encodeURIComponent(orderId)}`);
+  }
+  package(id: string) {
+    return this.call<PackageDetail>('GET', `/floor/packages/${encodeURIComponent(id)}`);
+  }
+  /** Online only: the AWB comes from OMS / the courier. */
+  printLabel(id: string, format?: 'zpl' | 'pdf') {
+    return this.call<LabelResponse>(
+      'POST',
+      `/floor/packages/${encodeURIComponent(id)}/label`,
+      format ? { format } : {},
+    );
+  }
+  /** `supervisorToken` from `/floor/supervisor-pin` when the user lacks the permission. */
+  overrideWeight(
+    id: string,
+    body: { reasonCode: string; note?: string },
+    supervisorToken?: string,
+  ) {
+    return this.call<PackageDetail & { skuFlagged: string[] }>(
+      'POST',
+      `/floor/packages/${encodeURIComponent(id)}/override-weight`,
+      body,
+      supervisorToken ? { [FLOOR_HEADERS.supervisor]: supervisorToken } : {},
+    );
+  }
+  manifest(id: string) {
+    return this.call<ManifestDetail>('GET', `/floor/manifests/${encodeURIComponent(id)}`);
+  }
+  dispatchCouriers() {
+    return this.call<DispatchCourier[]>('GET', '/floor/dispatch/couriers');
+  }
+  openManifest(courierAccountId: string) {
+    return this.call<ManifestDetail>('POST', '/floor/manifests', { courierAccountId });
+  }
+  closeManifest(
+    id: string,
+    body: { acceptExceptions?: boolean; reason?: string },
+    supervisorToken?: string,
+  ) {
+    return this.call<ManifestDetail>(
+      'POST',
+      `/floor/manifests/${encodeURIComponent(id)}/close`,
+      body,
+      supervisorToken ? { [FLOOR_HEADERS.supervisor]: supervisorToken } : {},
+    );
+  }
+  uploadFile(
+    file: Blob,
+    fields: {
+      kind: 'photo' | 'signature';
+      ownerKind?: string;
+      ownerId?: string;
+      filename?: string;
+    },
+  ) {
+    const form = new FormData();
+    form.append(
+      'file',
+      file,
+      fields.filename ?? (fields.kind === 'photo' ? 'photo.jpg' : 'signature.png'),
+    );
+    form.append('kind', fields.kind);
+    if (fields.ownerKind) form.append('ownerKind', fields.ownerKind);
+    if (fields.ownerId) form.append('ownerId', fields.ownerId);
+    return this.call<UploadedFile>('POST', '/floor/files', form);
   }
   print(kind: 'bin' | 'sku' | 'putaway' | 'tote', codes: string[]) {
     return this.call<{ format: string; count: number; printer: unknown }>('POST', '/floor/print', {

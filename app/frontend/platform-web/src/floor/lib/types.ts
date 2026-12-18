@@ -69,7 +69,7 @@ export interface LoginResponse {
   locationId: string;
 }
 
-export type FloorTaskKind = 'receive' | 'qc' | 'putaway' | 'pick';
+export type FloorTaskKind = 'receive' | 'qc' | 'putaway' | 'pick' | 'pack' | 'dispatch';
 
 export interface FloorTask {
   kind: FloorTaskKind;
@@ -123,6 +123,44 @@ export interface Bootstrap {
   policy: FloorPolicy;
   masters: { full: boolean; skus: FloorSku[]; bins: FloorBin[]; reasons: FloorReason[] };
   tasks: FloorTask[];
+  /** Pack-station set-up (P8); absent from servers before P8. */
+  packing?: PackingConfig;
+}
+
+export interface BoxPreset {
+  id: string;
+  code: string;
+  name: string;
+  lengthMm: number;
+  widthMm: number;
+  heightMm: number;
+  tareG: number;
+  maxWeightG: number | null;
+}
+
+export interface ScaleConfig {
+  id: string;
+  code: string;
+  name: string;
+  connection: string;
+  protocol: string;
+  unit: string;
+}
+
+/** `GET /floor/bootstrap` → `packing` (P8). */
+export interface PackingConfig {
+  boxes: BoxPreset[];
+  scales: ScaleConfig[];
+  station: {
+    id: string;
+    code: string;
+    name: string;
+    scaleId: string | null;
+    printerId: string | null;
+  } | null;
+  weightTolerancePct: number;
+  minToleranceG: number;
+  photoRequired: boolean;
 }
 
 export type FloorEventKind =
@@ -136,7 +174,15 @@ export type FloorEventKind =
   | 'pick.confirm'
   | 'pick.short'
   | 'pick.skip'
-  | 'pick.complete';
+  | 'pick.complete'
+  | 'pack.start'
+  | 'pack.item'
+  | 'pack.box'
+  | 'pack.weight'
+  | 'pack.photo'
+  | 'pack.close'
+  | 'dispatch.scan'
+  | 'dispatch.signature';
 
 /** One outbox row (task.md §11 Offline: IndexedDB outbox `floor_events`). */
 export interface OutboxEvent {
@@ -240,4 +286,236 @@ export interface PickAlternatives {
   qty: number;
   offer: { binId: string; binCode: string; batchId: string | null; qty: number } | null;
   others: { binId: string; binCode: string; batchId: string | null; qty: number }[];
+}
+
+// ---------------------------------------------------------------- P8: pack and dispatch
+
+export type WeightSource = 'scale' | 'manual';
+export type WeightStatus = 'pending' | 'ok' | 'out_of_tolerance' | 'overridden' | 'unchecked';
+
+export interface PackageItem {
+  id: string;
+  orderLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  binId: string;
+  binCode: string;
+  qty: number;
+  serials: string[];
+  bundleSkuId: string | null;
+}
+
+/** `GET /floor/packages/:id` (P8 contract `PackageDetail`). */
+export interface PackageDetail {
+  id: string;
+  ref: string;
+  outboundOrderId: string;
+  orderId: string;
+  orderNo: string | null;
+  locationId: string;
+  locationCode: string;
+  packageNo: number;
+  packageCount: number;
+  status: 'open' | 'closed' | 'manifested' | 'dispatched' | 'unpacked';
+  stationId: string | null;
+  stationCode: string | null;
+  boxPresetId: string | null;
+  boxCode: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightG: number | null;
+  weightSource: WeightSource | null;
+  expectedWeightG: number | null;
+  expectedWeightMinG: number | null;
+  expectedWeightMaxG: number | null;
+  weightStatus: WeightStatus;
+  weightOverrideBy: string | null;
+  weightOverrideByName: string | null;
+  weightOverrideReason: string | null;
+  weightOverrideNote: string | null;
+  photoFileIds: string[];
+  labelFileId: string | null;
+  invoiceFileId: string | null;
+  awb: string | null;
+  shipmentId: string | null;
+  courierAccountId: string | null;
+  labelPrintedAt: string | null;
+  labelStale: boolean;
+  awbVerifiedAt: string | null;
+  manifestId: string | null;
+  manifestNo: string | null;
+  packedBy: string | null;
+  packedByName: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  dispatchedAt: string | null;
+  unpackRequiredAt: string | null;
+  unpackReason: string | null;
+  unpackedAt: string | null;
+  dispatchExceptionAt: string | null;
+  clientEventId: string | null;
+  units: number;
+  items: PackageItem[];
+  version: number;
+}
+
+export interface PackBatch {
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  picked: number;
+  packed: number;
+  remaining: number;
+}
+
+export interface PackLine {
+  orderLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  imageUrl: string | null;
+  unitWeightG: number | null;
+  isBatchTracked: boolean;
+  isSerialCaptured: boolean;
+  barcodes: { barcode: string; kind: string; qtyPer: number }[];
+  picked: number;
+  packed: number;
+  remaining: number;
+  bundle: null | {
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    perUnit: number;
+    bundleQty: number;
+  };
+  batches: PackBatch[];
+}
+
+/** `GET /floor/pack/:orderId` (P8 contract `PackSession`). */
+export interface PackSession {
+  order: {
+    id: string;
+    orderId: string;
+    orderNo: string | null;
+    status: string;
+    locationId: string;
+    locationCode: string;
+    courierAccountId: string | null;
+    channelId: string | null;
+    cutoffAt: string | null;
+    flaggedAt: string | null;
+    flagReason: string | null;
+    toteCodes: string[];
+  };
+  lines: PackLine[];
+  bundles: {
+    orderLineId: string;
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    qty: number;
+    components: { skuId: string; skuCode: string; perUnit: number }[];
+  }[];
+  packages: PackageDetail[];
+  boxes: BoxPreset[];
+  settings: { weightTolerancePct: number; minToleranceG: number; photoRequired: boolean };
+  complete: boolean;
+}
+
+/** `POST /floor/packages/:id/label`. */
+export interface LabelResponse {
+  package: PackageDetail;
+  awb: string;
+  shipmentId: string;
+  zpl: string;
+  pdfBase64: string;
+  labelFileId: string;
+  invoiceFileId: string;
+  /** Earlier packages of the order whose labels are now stale. */
+  reprint: string[];
+}
+
+export interface ManifestRow {
+  id: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  locationId: string;
+  locationCode: string;
+  courierAccountId: string;
+  status: 'open' | 'closed' | 'dispatched';
+  scannedCount: number;
+  pendingCount: number;
+  exceptionCount: number;
+  createdAt: string;
+  createdByName: string | null;
+  closedAt: string | null;
+  closedByName: string | null;
+  exceptionsAcceptedByName: string | null;
+  exceptionReason: string | null;
+  dispatchedAt: string | null;
+  courierRepName: string | null;
+  version: number;
+}
+
+export interface ManifestPackage {
+  id: string;
+  ref: string;
+  awb: string | null;
+  orderId: string;
+  orderNo: string | null;
+  packageNo: number;
+  packageCount: number;
+  weightG: number | null;
+  scannedAt: string;
+  scannedByName: string | null;
+}
+
+export interface ManifestPending {
+  id: string;
+  ref: string;
+  awb: string | null;
+  orderId: string;
+  orderNo: string | null;
+  packageNo: number;
+  packageCount: number;
+  closedAt: string | null;
+}
+
+/** `GET /floor/manifests/:id` (P8 contract `ManifestDetail`). */
+export interface ManifestDetail extends ManifestRow {
+  packages: ManifestPackage[];
+  pending: ManifestPending[];
+  exceptions: {
+    packageId: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    reason: string;
+  }[];
+  signature: null | {
+    courierRepName: string;
+    vehicleNo: string | null;
+    signatureFileId: string | null;
+    signedAt: string;
+    signedByName: string | null;
+  };
+}
+
+export interface DispatchCourier {
+  courierAccountId: string;
+  packedPackages: number;
+  openManifestId: string | null;
+  openManifestNo: string | null;
+}
+
+export interface UploadedFile {
+  id: string;
+  kind: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
 }

@@ -8,43 +8,7 @@ import { APP_VERSION, floorErrorMessage } from '../lib/api';
 import { readBarcode } from '../lib/barcode';
 import { setMuted, signal } from '../lib/feedback';
 import { canInstall, install, onInstallChange } from '../lib/pwa';
-
-interface SerialPortLike {
-  open(options: { baudRate: number }): Promise<void>;
-  close(): Promise<void>;
-  readable: ReadableStream<Uint8Array> | null;
-}
-
-/** Reads what a serial scale sends for a few seconds (Web Serial, Chrome on desktop/Android). */
-async function readScale(): Promise<string> {
-  const serial = (navigator as Navigator & { serial?: { requestPort(): Promise<SerialPortLike> } })
-    .serial;
-  if (!serial)
-    throw new Error(
-      'This browser cannot talk to a USB scale (no Web Serial). Weights are typed in.',
-    );
-  const port = await serial.requestPort();
-  await port.open({ baudRate: 9600 });
-  const reader = port.readable?.getReader();
-  let text = '';
-  try {
-    const until = Date.now() + 3000;
-    while (reader && Date.now() < until && text.length < 200) {
-      const { value, done } = await Promise.race([
-        reader.read(),
-        new Promise<{ value: undefined; done: true }>((r) =>
-          setTimeout(() => r({ value: undefined, done: true }), 3000),
-        ),
-      ]);
-      if (done) break;
-      if (value) text += new TextDecoder().decode(value);
-    }
-  } finally {
-    reader?.releaseLock();
-    await port.close();
-  }
-  return text.trim() || 'Nothing received: check the cable and the scale protocol.';
-}
+import { parseScaleLine, protocolOf, readSerialText } from '../lib/scale';
 
 /** Settings (task.md §11): scanner, printer and scale tests, language, device, log out. */
 export function SettingsScreen() {
@@ -145,8 +109,22 @@ export function SettingsScreen() {
           className="fl-btn"
           type="button"
           onClick={() =>
-            readScale()
-              .then(setScale)
+            readSerialText()
+              .then((text) => {
+                const scaleConfig = f.boot?.packing?.scales[0];
+                const parsed = text
+                  .split(/\r\n|\r|\n/)
+                  .map((l) =>
+                    parseScaleLine(l, protocolOf(scaleConfig?.protocol), scaleConfig?.unit || 'kg'),
+                  )
+                  .filter((r) => r !== null)
+                  .pop();
+                setScale(
+                  parsed
+                    ? `${text} → ${parsed.weightG} g${parsed.stable ? ' (stable)' : ' (moving)'}`
+                    : text,
+                );
+              })
               .catch((e: Error) => setScale(e.message))
           }
         >

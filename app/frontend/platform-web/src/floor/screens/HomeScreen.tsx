@@ -1,20 +1,25 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ScanInput } from '../components/ScanInput';
 import { Screen } from '../components/Shell';
 import { locallyFinished, useFloor } from '../floor-state';
+import { floorErrorMessage, isOffline } from '../lib/api';
+import { signal } from '../lib/feedback';
 import { QUEUE_PERMISSION, useTaskActions } from '../lib/use-task';
-import type { FloorTask, FloorTaskKind } from '../lib/types';
+import type { DispatchCourier, FloorTask, FloorTaskKind } from '../lib/types';
 
 const QUEUES: { kind: FloorTaskKind | 'move'; label: string; hint: string }[] = [
   { kind: 'receive', label: 'Receive', hint: 'Expected receipts and open GRNs' },
   { kind: 'qc', label: 'QC', hint: 'Lines waiting for quality check' },
   { kind: 'putaway', label: 'Put-away', hint: 'Received stock to shelve' },
   { kind: 'pick', label: 'Pick', hint: 'Released pick lists' },
+  { kind: 'pack', label: 'Pack', hint: 'Orders ready to box' },
+  { kind: 'dispatch', label: 'Dispatch', hint: 'Courier manifests' },
   { kind: 'move', label: 'Move', hint: 'Bin to bin' },
 ];
 
 /** Arrive with later phases (task.md §11): shown so the floor knows they are coming. */
 const LATER = [
-  { label: 'Pack', phase: 'P8' },
   { label: 'Count', phase: 'P9' },
   { label: 'Return', phase: 'P9' },
 ];
@@ -144,7 +149,129 @@ const QUEUE_TITLE: Record<FloorTaskKind, string> = {
   qc: 'QC',
   putaway: 'Put-away',
   pick: 'Pick',
+  pack: 'Pack',
+  dispatch: 'Dispatch',
 };
+
+/** A task row for work opened by scan or from the courier list rather than the task list. */
+function adHocTask(kind: FloorTaskKind, id: string, ref: string, known: FloorTask[]): FloorTask {
+  return (
+    known.find((t) => t.kind === kind && t.id === id) ?? {
+      kind,
+      id,
+      ref,
+      title: '',
+      detail: '',
+      qty: null,
+      open: true,
+      claimedBy: null,
+      updatedAt: new Date().toISOString(),
+    }
+  );
+}
+
+/** Pack queue: scan a tote or order to open it (online: any order; offline: the cached tasks). */
+function PackOpener({ tasks }: { tasks: FloorTask[] }) {
+  const f = useFloor();
+  const { start } = useTaskActions();
+  const [error, setError] = useState<string | null>(null);
+
+  const open = async (code: string) => {
+    setError(null);
+    const c = code.trim().toUpperCase();
+    const local = tasks.find(
+      (t) =>
+        t.kind === 'pack' &&
+        (t.id.toUpperCase() === c ||
+          t.ref.toUpperCase() === c ||
+          t.detail
+            .toUpperCase()
+            .split(/[\s,·]+/)
+            .includes(c)),
+    );
+    try {
+      const s = await f.api.packSession(code.trim());
+      await start(adHocTask('pack', s.order.id, s.order.orderNo ?? s.order.orderId, tasks));
+      return;
+    } catch (e) {
+      f.handleError(e);
+      if (!isOffline(e)) {
+        signal('error');
+        setError(floorErrorMessage(e));
+        return;
+      }
+    }
+    if (local) return void start(local);
+    signal('error');
+    setError(`${code.trim()} is not in the pack queue on this device (offline).`);
+  };
+
+  return (
+    <>
+      <ScanInput prompt="Scan tote or order" onScan={(c) => void open(c)} />
+      {error && <p className="fl-error-text">{error}</p>}
+    </>
+  );
+}
+
+/** Dispatch queue: open (or create) the courier's manifest; needs a connection. */
+function CourierList({ tasks }: { tasks: FloorTask[] }) {
+  const f = useFloor();
+  const { start } = useTaskActions();
+  const [couriers, setCouriers] = useState<DispatchCourier[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    f.api
+      .dispatchCouriers()
+      .then((res) => live && setCouriers(res))
+      .catch((e) => {
+        f.handleError(e);
+        if (live)
+          setError(isOffline(e) ? 'Offline: courier list unavailable.' : floorErrorMessage(e));
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const open = async (c: DispatchCourier) => {
+    setError(null);
+    try {
+      const m = c.openManifestId
+        ? { id: c.openManifestId, manifestNo: c.openManifestNo ?? c.openManifestId }
+        : await f.api.openManifest(c.courierAccountId);
+      await start(adHocTask('dispatch', m.id, m.manifestNo, tasks));
+    } catch (e) {
+      f.handleError(e);
+      signal('error');
+      setError(floorErrorMessage(e));
+    }
+  };
+
+  return (
+    <section>
+      <h2>Couriers</h2>
+      {error && <p className="fl-error-text">{error}</p>}
+      {couriers && !couriers.length && <p className="fl-empty">No packed packages waiting.</p>}
+      <ul className="fl-tasks">
+        {(couriers ?? []).map((c) => (
+          <li key={c.courierAccountId}>
+            <button type="button" className="fl-task" onClick={() => void open(c)}>
+              <span className="fl-task-ref">{c.courierAccountId}</span>
+              <span className="fl-task-title">
+                {c.openManifestNo ? `Open manifest ${c.openManifestNo}` : 'Start a manifest'}
+              </span>
+              <span className="fl-task-detail">{c.packedPackages} packed package(s)</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** One queue; every task starts with a tap or a scan of its reference. */
 export function QueueScreen() {
@@ -166,7 +293,9 @@ export function QueueScreen() {
           Blind receipt (no expected receipt)
         </button>
       )}
+      {kind === 'pack' && <PackOpener tasks={tasks} />}
       <TaskList tasks={tasks} onPick={(t) => void start(t)} />
+      {kind === 'dispatch' && <CourierList tasks={tasks} />}
     </Screen>
   );
 }

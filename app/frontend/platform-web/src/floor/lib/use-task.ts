@@ -11,6 +11,8 @@ export const QUEUE_PERMISSION: Record<FloorTaskKind | 'move', string> = {
   qc: 'wms.inbound.qc',
   putaway: 'wms.putaway.execute',
   pick: 'wms.picking.execute',
+  pack: 'wms.packing.execute',
+  dispatch: 'wms.dispatch.scan',
   move: 'wms.stock.move',
 };
 

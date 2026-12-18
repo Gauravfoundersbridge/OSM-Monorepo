@@ -5,6 +5,13 @@ import { ulid } from './ulid';
 
 export const LAST_SYNC_KEY = 'lastSyncAt';
 
+/**
+ * Events that create a record the next events refer to by the creating event's id until the
+ * server id is known (P8: a package started offline). The outbox keeps the id the server gave.
+ */
+const CREATES = new Set(['pack.start']);
+export const createdIdKey = (clientEventId: string): string => `created:${clientEventId}`;
+
 export interface SyncOutcome {
   sent: number;
   applied: number;
@@ -106,6 +113,9 @@ export class Outbox {
         } else {
           remove.push(event.clientEventId);
           outcome.applied++;
+          const createdId = (r.response as { id?: unknown } | undefined)?.id;
+          if (CREATES.has(event.kind) && typeof createdId === 'string')
+            await this.store.set(createdIdKey(event.clientEventId), createdId);
           if (r.warning) outcome.warnings.push({ summary: event.summary, warning: r.warning });
         }
       }

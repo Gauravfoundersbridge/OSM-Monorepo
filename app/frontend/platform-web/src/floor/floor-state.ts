@@ -3,7 +3,7 @@ import type { FloorApi } from './lib/api';
 import type { StoredDevice, StoredSession } from './lib/credentials';
 import type { NewEvent, SyncOutcome } from './lib/outbox';
 import type { FloorStore } from './lib/store';
-import type { Bootstrap, FloorPolicy, FloorTask, OutboxEvent } from './lib/types';
+import type { Bootstrap, FloorPolicy, FloorTask, OutboxEvent, PackingConfig } from './lib/types';
 
 /** What the app keeps between visits (IndexedDB key `boot`). */
 export interface CachedBoot {
@@ -12,6 +12,8 @@ export interface CachedBoot {
   policy: FloorPolicy;
   masters: Bootstrap['masters'];
   tasks: FloorTask[];
+  /** Pack-station set-up (P8); null before the first P8 bootstrap. */
+  packing?: PackingConfig | null;
   /** Server time of the last bootstrap: the `since` for the next master refresh. */
   mastersAt: string;
   tasksAt: string;
@@ -65,7 +67,13 @@ export function useFloor(): FloorState {
 }
 
 /** Tasks the person already finished on this device but the server hasn't heard about yet. */
-const FINISHING = new Set(['receive.finish', 'qc.result', 'putaway.complete', 'pick.complete']);
+const FINISHING = new Set([
+  'receive.finish',
+  'qc.result',
+  'putaway.complete',
+  'pick.complete',
+  'dispatch.signature',
+]);
 export function locallyFinished(pending: OutboxEvent[]): Set<string> {
   return new Set(pending.filter((e) => FINISHING.has(e.kind) && e.taskId).map((e) => e.taskId!));
 }
