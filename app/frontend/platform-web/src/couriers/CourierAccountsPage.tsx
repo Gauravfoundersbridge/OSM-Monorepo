@@ -23,6 +23,7 @@ import {
   CREDENTIALS_LABELS,
   MODE_LABELS,
   SERVICE_LABELS,
+  HEALTH_LABELS,
 } from './types';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -120,7 +121,12 @@ export function CourierAccountsPage(): JSX.Element {
       upsert(
         sample
           ? sampleUpdateAccount(account.id, { credentialsStatus })
-          : { ...account, credentialsStatus, lastTestError: result.ok ? null : result.message },
+          : {
+              ...account,
+              credentialsStatus,
+              lastTestError: result.ok ? null : result.message,
+              ...(result.health ? { health: result.health } : {}),
+            },
       );
       setMessage(`${account.label}: ${result.message}`);
     } catch (error) {
@@ -231,6 +237,18 @@ export function CourierAccountsPage(): JSX.Element {
                       <span className={`badge cred-${a.credentialsStatus}`}>
                         {CREDENTIALS_LABELS[a.credentialsStatus] ?? a.credentialsStatus}
                       </span>
+                      {a.health && a.health !== 'unknown' && (
+                        <span
+                          className={`badge health-${a.health}`}
+                          title={
+                            a.health === 'ok'
+                              ? `Last call OK${a.lastSuccessAt ? ` at ${new Date(a.lastSuccessAt).toLocaleString('en-IN')}` : ''}`
+                              : (a.lastError ?? undefined)
+                          }
+                        >
+                          {HEALTH_LABELS[a.health]}
+                        </span>
+                      )}
                       {a.credentialsStatus === 'missing' && (
                         <span
                           className="badge sandbox-badge"
@@ -308,7 +326,7 @@ export function CourierAccountsPage(): JSX.Element {
                     title={a.credentialsStatus === 'missing' ? 'Add credentials first' : undefined}
                     onClick={() => void runTest(a)}
                   >
-                    Test
+                    Test connection
                   </button>
                   {a.status === 'active' ? (
                     <button

@@ -1759,6 +1759,7 @@ fieldset.plain {
   min-width: 200px;
 }
 .badge.cred-ok,
+.badge.health-ok,
 .badge.acct-active {
   background: var(--good-bg);
   color: var(--good);
@@ -1769,6 +1770,7 @@ fieldset.plain {
   color: var(--warn);
 }
 .badge.cred-failed,
+.badge.health-down,
 .badge.cred-missing,
 .badge.acct-disabled {
   background: var(--critical-bg);
@@ -1873,4 +1875,10 @@ input.short {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
+}
+
+/* P8 courier connection health */
+.badge.health-degraded {
+  background: var(--warn-bg, #fff4e0);
+  color: var(--warn);
 }
