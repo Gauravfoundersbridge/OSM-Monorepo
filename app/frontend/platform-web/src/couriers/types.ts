@@ -64,6 +64,11 @@ export interface CourierAccount {
   credentialsStatus: CredentialsStatus;
   lastTestedAt?: string | null;
   lastTestError?: string | null;
+  /** Connection health from live courier calls (P8): unknown until the first call. */
+  health?: CourierHealth;
+  lastSuccessAt?: string | null;
+  lastError?: string | null;
+  lastErrorAt?: string | null;
   status: AccountStatus;
   lastLabelAt?: string | null;
   failuresToday?: number;
@@ -253,3 +258,12 @@ export interface Coverage {
   byAccount: { courierAccountId: string; label: string; pincodes: number; cod: number }[];
   sample?: boolean;
 }
+
+export type CourierHealth = 'unknown' | 'ok' | 'degraded' | 'down';
+
+export const HEALTH_LABELS: Record<CourierHealth, string> = {
+  unknown: 'Not connected yet',
+  ok: 'Connected',
+  degraded: 'Errors',
+  down: 'Down',
+};

@@ -3,6 +3,7 @@ import { saveBlob } from '../orders/api';
 import { ListResponse } from '../orders/types';
 import {
   CourierAccount,
+  CourierHealth,
   CourierProvider,
   Coverage,
   CredentialsStatus,
@@ -74,8 +75,17 @@ export async function saveCredentials(
   ).data.credentialsStatus;
 }
 
-export async function testCourierAccount(id: string): Promise<{ ok: boolean; message: string }> {
-  return (await apiClient.post<{ ok: boolean; message: string }>(`/v1/courier-accounts/${id}/test`))
+export interface ConnectionTestResult {
+  ok: boolean;
+  /** true when a real call was made to the courier (P8 live connector, sandbox off). */
+  live?: boolean;
+  message: string;
+  health?: CourierHealth;
+}
+
+/** Live connection test (P8): credential check, then a harmless call to the courier. */
+export async function testCourierAccount(id: string): Promise<ConnectionTestResult> {
+  return (await apiClient.post<ConnectionTestResult>(`/v1/courier-accounts/${id}/test-connection`))
     .data;
 }
 
