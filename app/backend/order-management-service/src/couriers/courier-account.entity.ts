@@ -82,6 +82,18 @@ export class CourierAccount {
   @Column({ name: 'last_label_at', type: 'timestamptz', nullable: true })
   lastLabelAt!: Date | null;
   @Column({ name: 'failures_today', type: 'integer', default: 0 }) failuresToday!: number;
+  /** Connection health (design note 09): `unknown` until the first live call. */
+  @Column({ type: 'varchar', length: 10, default: 'unknown' })
+  health!: 'unknown' | 'ok' | 'degraded' | 'down';
+  @Column({ name: 'health_changed_at', type: 'timestamptz', nullable: true })
+  healthChangedAt!: Date | null;
+  @Column({ name: 'last_success_at', type: 'timestamptz', nullable: true })
+  lastSuccessAt!: Date | null;
+  @Column({ name: 'last_error', type: 'varchar', length: 500, nullable: true })
+  lastError!: string | null;
+  @Column({ name: 'last_error_at', type: 'timestamptz', nullable: true }) lastErrorAt!: Date | null;
+  @Column({ name: 'consecutive_failures', type: 'integer', default: 0 })
+  consecutiveFailures!: number;
   @Column({ name: 'max_cod_paise', type: 'bigint', nullable: true, transformer: nullableBigint })
   maxCodPaise!: number | null;
   @Column({ name: 'max_weight_g', type: 'integer', nullable: true }) maxWeightG!: number | null;

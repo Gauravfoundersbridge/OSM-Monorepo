@@ -59,6 +59,8 @@ import { RETURN_ENTITIES } from '../returns/returns.entities';
 import { REFUND_ENTITIES } from '../refunds/refunds.entities';
 import { RtoCase } from '../rto/rto.entities';
 import { CUSTOMER_V2_ENTITIES } from '../customers/entities/customer-v2.entities';
+import { CourierHealthAndAwbPool1765440000000 } from './migrations/1765440000000-CourierHealthAndAwbPool';
+import { CourierAwbPool } from '../couriers/courier-awb-pool.entity';
 import { ReturnsRtoRefundsCustomers1765430000000 } from './migrations/1765430000000-ReturnsRtoRefundsCustomers';
 import { OrderSettingsRow } from '../settings/order-settings.entity';
 import { LocationCutoff, SlaBreach, SlaDefinition } from '../sla/entities/sla.entities';
@@ -116,6 +118,7 @@ export default new DataSource({
     ...REFUND_ENTITIES,
     RtoCase,
     ...CUSTOMER_V2_ENTITIES,
+    CourierAwbPool,
   ],
   migrations: [
     CreateOrdersAndOrderLines1765008000000,
@@ -136,6 +139,7 @@ export default new DataSource({
     SlaAndOrderSettings1765410100000,
     NdrManagement1765420000000,
     ReturnsRtoRefundsCustomers1765430000000,
+    CourierHealthAndAwbPool1765440000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,

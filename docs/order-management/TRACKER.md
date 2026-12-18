@@ -110,8 +110,8 @@ Open in Phase 5: C1 label-failure fallback (`labelFailureNext` / `recordLabelFal
 Design note: `09-phase-8-couriers-aggregators.md`. Branch `gaurav-feat`.
 
 - [x] P8-01 Design note + task list
-- [ ] P8-02 Shared adapter HTTP layer (timeouts, retries, redaction, `CourierApiError`), registry picks the live adapter for any provider with credentials, connection health + `platform.connection.health_changed`
-- [ ] P8-03 Delhivery extras: bulk waybill pre-fetch (AWB pool table + top-up job), e-way bill fields, reverse pickup payload
+- [x] P8-02 Shared adapter HTTP layer (timeouts, retries, redaction, `CourierApiError`), registry picks the live adapter for any provider with credentials, connection health + `platform.connection.health_changed`
+- [x] P8-03 Delhivery extras: bulk waybill pre-fetch (AWB pool table + top-up job), e-way bill fields, reverse pickup payload
 - [ ] P8-04 Xpressbees adapter (B2C / B2B tokens, create, label, track, webhook, NDR) + status map + fixtures
 - [ ] P8-05 Ecom Express adapter (AWB pool per mode, manifest, label, track, NDR) + status map + fixtures
 - [ ] P8-06 Bluedart adapter (waybill, strict address format, push / pull tracking, email NDR) + status map + fixtures

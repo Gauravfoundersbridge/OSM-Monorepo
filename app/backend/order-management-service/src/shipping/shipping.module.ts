@@ -1,3 +1,8 @@
+import {
+  CourierConnectionController,
+  CourierConnectionService,
+} from './courier-connection.service';
+import { CourierHealthService } from './adapters/courier-health';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CourierAccount } from '../couriers/courier-account.entity';
@@ -22,13 +27,20 @@ import { ShippingRatesService } from './shipping-rates.service';
     RateCardsModule,
     ServiceabilityModule,
   ],
-  controllers: [ShippingRatesController, ShippingFilesController],
+  controllers: [ShippingRatesController, ShippingFilesController, CourierConnectionController],
   providers: [
     ShippingRatesService,
     CourierAdapterRegistry,
+    CourierHealthService,
+    CourierConnectionService,
     CredentialsCipher,
     ShippingFilesService,
   ],
-  exports: [ShippingRatesService, CourierAdapterRegistry, ShippingFilesService],
+  exports: [
+    ShippingRatesService,
+    CourierAdapterRegistry,
+    ShippingFilesService,
+    CourierHealthService,
+  ],
 })
 export class ShippingModule {}
