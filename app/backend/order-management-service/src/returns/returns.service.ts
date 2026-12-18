@@ -288,10 +288,17 @@ export class ReturnsService {
       const blocked =
         hard.length > 0 || (!marketplace && !policy.eligible && !input.overridePolicy);
       if (blocked)
-        throw new UnprocessableEntityException({
-          message: 'This return does not pass the return policy.',
-          policy: this.describePolicy(policy),
-        });
+        throw new UnprocessableEntityException(
+          `This return does not pass the return policy: ${[
+            ...(!policy.reasonAllowed ? ['this reason is not accepted'] : []),
+            ...policy.lines
+              .filter((l) => l.refusals.length)
+              .map(
+                (l) =>
+                  `${l.sku || 'unknown line'}: ${l.refusals.map((r) => LINE_REFUSAL_LABELS[r]).join(', ')}`,
+              ),
+          ].join('; ')}.`,
+        );
       if (input.overridePolicy && !policy.eligible && !input.overrideNote?.trim())
         throw new BadRequestException('Add a note explaining why the policy is overridden.');
 
@@ -532,7 +539,14 @@ export class ReturnsService {
       paymentMode: 'prepaid',
       reverse: true,
     } as never);
-    return quotes.quotes
+    // One option per courier account: the cheapest of its services (schedule-pickup takes the account).
+    const best = new Map<string, (typeof quotes.quotes)[number]>();
+    for (const q of quotes.quotes) {
+      const seen = best.get(q.courierAccountId);
+      if (!seen || (q.reversePaise ?? 1e12) < (seen.reversePaise ?? 1e12))
+        best.set(q.courierAccountId, q);
+    }
+    return [...best.values()]
       .map((q) => ({
         courierAccountId: q.courierAccountId,
         label: q.label,
