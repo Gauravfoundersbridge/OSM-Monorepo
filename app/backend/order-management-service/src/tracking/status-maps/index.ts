@@ -4,6 +4,7 @@ import { NDR_REASONS, NdrReason, ndrReasonFromText } from './ndr-reasons';
 
 export * from './delhivery';
 export * from './ndr-reasons';
+export * from './code-map';
 
 /**
  * Generic (sandbox) codes for couriers whose adapters arrive in P8: `SBX:<STATUS>` or
@@ -52,8 +53,29 @@ export function mapGeneric(code: string, text: string | null): MappedScan {
   };
 }
 
-/** Maps one courier scan to our status by provider. */
+type Mapper = (code: string, text: string | null) => MappedScan;
+
+/**
+ * Status maps by scan-code prefix (design note 09): every P8 adapter emits `<PREFIX>:<code>`, so
+ * the map follows the system that sent the scan — for aggregator shipments that is the
+ * aggregator (Shiprocket `SR:`), not the partner courier. `CP:` (ClickPost unified codes) and
+ * `SBX:` (sandbox) are handled by `mapGeneric`.
+ */
+const PREFIX_MAPS = new Map<string, Mapper>();
+
+export function registerStatusMap(prefix: string, mapper: Mapper): void {
+  PREFIX_MAPS.set(prefix.toUpperCase(), mapper);
+}
+
+export function statusMapPrefixes(): string[] {
+  return [...PREFIX_MAPS.keys()];
+}
+
+/** Maps one courier scan to our status: by code prefix first, then by provider. */
 export function mapScan(provider: string, code: string, text: string | null): MappedScan {
+  const prefix = code.includes(':') ? code.slice(0, code.indexOf(':')).toUpperCase() : '';
+  const byPrefix = PREFIX_MAPS.get(prefix);
+  if (byPrefix) return byPrefix(code, text);
   if (provider === 'delhivery' && !/^(SBX|CP):/i.test(code)) return mapDelhivery(code, text);
   return mapGeneric(code, text);
 }

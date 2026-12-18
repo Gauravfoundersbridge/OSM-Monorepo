@@ -54,6 +54,11 @@ export interface CourierAccountView {
   credentialsStatus: CredentialsStatus;
   lastTestedAt: Date | null;
   lastTestError: string | null;
+  health: string;
+  healthChangedAt: Date | null;
+  lastSuccessAt: Date | null;
+  lastError: string | null;
+  lastErrorAt: Date | null;
   status: string;
   lastLabelAt: Date | null;
   failuresToday: number;
@@ -474,6 +479,11 @@ export class CourierAccountsService {
         credentialsStatus: a.credentialsStatus,
         lastTestedAt: a.lastTestedAt,
         lastTestError: a.lastTestError,
+        health: a.health,
+        healthChangedAt: a.healthChangedAt,
+        lastSuccessAt: a.lastSuccessAt,
+        lastError: a.lastError,
+        lastErrorAt: a.lastErrorAt,
         status: a.status,
         lastLabelAt: a.lastLabelAt,
         failuresToday: a.failuresToday,
