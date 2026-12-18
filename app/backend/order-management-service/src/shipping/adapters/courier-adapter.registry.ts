@@ -48,6 +48,24 @@ export class CourierAdapterRegistry {
     return !LIVE_ADAPTERS[account.provider] || account.credentialsStatus === 'missing';
   }
 
+  /**
+   * Webhook parsing is local (no courier call), so it always uses the provider's real parser —
+   * even in sandbox mode or before credentials exist — and the sandbox parser otherwise.
+   */
+  parserFor(account: CourierAccount): Pick<CourierAdapter, 'parseWebhook'> {
+    const factory = LIVE_ADAPTERS[account.provider];
+    if (!factory) return new SandboxAdapter(account.provider);
+    const urls = this.config.getOrThrow<AppConfig>('app').courierBaseUrls;
+    return factory({
+      baseUrl: urls[account.provider] ?? '',
+      urls,
+      credentials: {},
+      account,
+      parent: null,
+      awbPool: { take: async () => null, add: async () => undefined, free: async () => 0 },
+    });
+  }
+
   async forAccount(account: CourierAccount): Promise<CourierAdapter> {
     if (this.isSandbox(account)) return new SandboxAdapter(account.provider);
     const owner = await this.owner(account);

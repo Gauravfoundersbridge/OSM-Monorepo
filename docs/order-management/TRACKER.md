@@ -112,13 +112,13 @@ Design note: `09-phase-8-couriers-aggregators.md`. Branch `gaurav-feat`.
 - [x] P8-01 Design note + task list
 - [x] P8-02 Shared adapter HTTP layer (timeouts, retries, redaction, `CourierApiError`), registry picks the live adapter for any provider with credentials, connection health + `platform.connection.health_changed`
 - [x] P8-03 Delhivery extras: bulk waybill pre-fetch (AWB pool table + top-up job), e-way bill fields, reverse pickup payload
-- [ ] P8-04 Xpressbees adapter (B2C / B2B tokens, create, label, track, webhook, NDR) + status map + fixtures
-- [ ] P8-05 Ecom Express adapter (AWB pool per mode, manifest, label, track, NDR) + status map + fixtures
+- [x] P8-04 Xpressbees adapter (B2C / B2B tokens, create, label, track, webhook, NDR) + status map + fixtures
+- [x] P8-05 Ecom Express adapter (AWB pool per mode, manifest, label, track, NDR) + status map + fixtures
 - [ ] P8-06 Bluedart adapter (waybill, strict address format, push / pull tracking, email NDR) + status map + fixtures
 - [ ] P8-07 DTDC adapter (consignment booking, their label PDF, pull tracking, email NDR) + status map + fixtures
 - [ ] P8-08 Shadowfax adapter (order create, label, webhook, NDR) + status map + fixtures
-- [ ] P8-09 Shiprocket aggregator (token login, order, AWB assign with sub-courier, label, pickup, manifest, webhook, NDR) + status map + fixtures
-- [ ] P8-10 ClickPost aggregator (order create, label, webhook, NDR) + status map + fixtures
+- [x] P8-09 Shiprocket aggregator (token login, order, AWB assign with sub-courier, label, pickup, manifest, webhook, NDR) + status map + fixtures
+- [x] P8-10 ClickPost aggregator (order create, label, webhook, NDR) + status map + fixtures
 - [ ] P8-11 Web: credential forms per provider, connection test + health on courier accounts, sub-courier on shipments
 - [ ] P8-12 Tests: parser / payload specs per courier from fixtures, tenant-leak, live runs where the client gives sandbox accounts
 

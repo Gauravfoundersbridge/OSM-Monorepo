@@ -1,0 +1,10 @@
+{
+  "order_id": 512345678,
+  "shipment_id": 498765432,
+  "status": "NEW",
+  "status_code": 1,
+  "onboarding_completed_now": 0,
+  "awb_code": "",
+  "courier_company_id": "",
+  "courier_name": ""
+}

@@ -1,0 +1,16 @@
+{
+  "status": true,
+  "data": {
+    "order_id": 48211903,
+    "shipment_id": 51877320,
+    "awb_number": "14244820019731",
+    "courier_id": "1",
+    "courier_name": "Xpressbees Surface",
+    "status": "booked",
+    "additional_info": "",
+    "payment_type": "cod",
+    "sort_code": "BOM/ADH",
+    "label": "https://xbees-labels.s3.ap-south-1.amazonaws.com/labels/14244820019731.pdf",
+    "manifest": "https://xbees-labels.s3.ap-south-1.amazonaws.com/manifest/14244820019731.pdf"
+  }
+}

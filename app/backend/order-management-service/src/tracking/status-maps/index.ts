@@ -5,6 +5,24 @@ import { NDR_REASONS, NdrReason, ndrReasonFromText } from './ndr-reasons';
 export * from './delhivery';
 export * from './ndr-reasons';
 export * from './code-map';
+export * from './shiprocket';
+export * from './xpressbees';
+export * from './ecom-express';
+import { XPRESSBEES_PREFIX, mapXpressbees } from './xpressbees';
+import { ECOM_PREFIX, mapEcomExpress } from './ecom-express';
+import { SHIPROCKET_PREFIX, mapShiprocket } from './shiprocket';
+
+/**
+ * ClickPost codes that arrive after our label exists (design note 09): order placed (1), AWB
+ * registered (28), pickup pending (2) and out for pickup (25) all mean "label done, waiting for
+ * pickup" here, never a step back to `created` or our own `manifested`.
+ */
+const CP_OVERRIDES: Record<number, ShipmentStatus> = {
+  1: 'label_generated',
+  2: 'label_generated',
+  25: 'label_generated',
+  28: 'label_generated',
+};
 
 /**
  * Generic (sandbox) codes for couriers whose adapters arrive in P8: `SBX:<STATUS>` or
@@ -18,9 +36,12 @@ export function mapGeneric(code: string, text: string | null): MappedScan {
   ).filter(Boolean);
   if (parts[0]?.toUpperCase() === 'CP') {
     const n = Number(body[0]);
-    const status = (Object.keys(CLICKPOST_STATUS_CODES) as ShipmentStatus[]).find((s) =>
-      CLICKPOST_STATUS_CODES[s].includes(n),
-    );
+    const status =
+      n in CP_OVERRIDES
+        ? CP_OVERRIDES[n]
+        : (Object.keys(CLICKPOST_STATUS_CODES) as ShipmentStatus[]).find((s) =>
+            CLICKPOST_STATUS_CODES[s].includes(n),
+          );
     return {
       status: status ?? null,
       clickpostCode: Number.isFinite(n) ? n : null,
@@ -66,6 +87,10 @@ const PREFIX_MAPS = new Map<string, Mapper>();
 export function registerStatusMap(prefix: string, mapper: Mapper): void {
   PREFIX_MAPS.set(prefix.toUpperCase(), mapper);
 }
+
+registerStatusMap(SHIPROCKET_PREFIX, mapShiprocket);
+registerStatusMap(XPRESSBEES_PREFIX, mapXpressbees);
+registerStatusMap(ECOM_PREFIX, mapEcomExpress);
 
 export function statusMapPrefixes(): string[] {
   return [...PREFIX_MAPS.keys()];
