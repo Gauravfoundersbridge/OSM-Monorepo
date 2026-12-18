@@ -118,7 +118,7 @@ Design note and API contract: `08-phase-7-returns-rto-refunds-customers.md`. Bra
 - [x] P7-07 RTO: rto_cases from shipment transitions, expected arrival from courier RTO TAT, receive with disposition, lost-in-RTO claim draft job, RTO list + summary
 - [x] P7-08 Customers v2: blocklist (COD / all) + order hold hook, consent, notes, tags, reveal (audited), addresses with quality + serviceability, orders / returns / RTO tabs, credit ledger, merge with maker-checker
 - [x] P7-09 Hooks + settings: prepaid cancellation refund, editable `returns` / `refunds` / `rto` settings sections
-- [~] P7-10 Web: returns list + record + create return, RTO list + record, refunds queue + record, customers list v2 + record, settings pages, order record actions and tabs, dashboard cards
+- [x] P7-10 Web: returns list + record + create return, RTO list + record, refunds queue + record, customers list v2 + record, settings pages, order record actions and tabs, dashboard cards
 - [~] P7-11 Seeds `seed:returns`, unit tests, tenant-leak for new endpoints, live acceptance 1–11 from the design note
 
 ## Phase 6 tasks (built 14 Dec 2026)

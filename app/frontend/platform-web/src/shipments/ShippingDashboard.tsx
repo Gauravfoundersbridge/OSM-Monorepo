@@ -1,4 +1,5 @@
 import { SlaCards } from '../sla/SlaCards';
+import { ReturnsCard } from '../returns/ReturnsCard';
 import { NdrAgeCard } from '../ndr/NdrAgeCard';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -60,6 +61,7 @@ export function HomeDashboard(): JSX.Element {
       </div>
       <SlaCards />
       <NdrAgeCard />
+      <ReturnsCard />
       {view === 'orders' ? <DashboardPage /> : <ShippingDashboardPage />}
     </>
   );

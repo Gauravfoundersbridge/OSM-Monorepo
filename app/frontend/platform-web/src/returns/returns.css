@@ -1,0 +1,90 @@
+/* Returns, refunds and RTO (Phase 7). Uses the shared design tokens and the NDR styles. */
+.orders-table.clickable tbody tr {
+  cursor: pointer;
+}
+.orders-table.clickable tbody tr:hover td {
+  background: var(--surface-2);
+}
+.rate-value.small-value {
+  font-size: 16px;
+}
+.orders-table tr.overdue td {
+  background: var(--critical-bg);
+}
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.record-grid > .card {
+  margin: 0;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.card-head h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.breakdown {
+  width: 100%;
+  border-collapse: collapse;
+}
+.breakdown td {
+  padding: 4px 0;
+}
+.breakdown td.num {
+  text-align: right;
+}
+.breakdown tr.total td {
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+  padding-top: 6px;
+}
+.option-list {
+  display: grid;
+  gap: 6px;
+}
+.option-list label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.option-list label.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.option-list .grow {
+  flex: 1;
+}
+.lines-pick input[type='number'] {
+  width: 72px;
+}
+.refusal {
+  color: var(--critical);
+  font-size: 12px;
+}
+.returns-card .card-head a {
+  font-size: 13px;
+}
+.returns-card .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: baseline;
+}
+.returns-card .row b {
+  font-size: 20px;
+}
+.returns-card .danger b {
+  color: var(--critical);
+}

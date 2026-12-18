@@ -8,6 +8,16 @@ import { SlaSettingsPage } from '../sla/SlaSettingsPage';
 import { NdrCasePage } from '../ndr/NdrCasePage';
 import { NdrSettingsPage } from '../ndr/NdrSettingsPage';
 import { NdrWorkbenchPage } from '../ndr/NdrWorkbenchPage';
+import { RefundRecordPage } from '../returns/RefundRecordPage';
+import { RefundsListPage } from '../returns/RefundsListPage';
+import { ReturnRecordPage } from '../returns/ReturnRecordPage';
+import { ReturnsListPage } from '../returns/ReturnsListPage';
+import {
+  RefundsSettingsPage,
+  ReturnsSettingsPage,
+  RtoSettingsPage,
+} from '../returns/ReturnsSettingsPages';
+import { RtoPage } from '../returns/RtoPage';
 import { CourierAccountsPage } from '../couriers/CourierAccountsPage';
 import { PickupLocationsPage } from '../couriers/PickupLocationsPage';
 import { RateCalculatorPage } from '../couriers/RateCalculator';
@@ -33,7 +43,7 @@ import { ImportOrdersPage } from './ImportOrdersPage';
 import { OrderDetailPage } from './OrderDetailPage';
 import { OrdersListPage } from './OrdersListPage';
 
-/** Phase 2 courier screens with live pages; their config screens stay in SCREENS for titles. */
+/** Screens with live pages (Phase 2 couriers onwards); their config screens stay in SCREENS for titles. */
 const LIVE_PATHS = [
   'customers',
   'couriers',
@@ -43,6 +53,9 @@ const LIVE_PATHS = [
   'shipments/manifests',
   'shipments/pickups',
   'ndr',
+  'returns',
+  'returns/rto',
+  'refunds',
 ];
 
 /** Routes under /orders. Static module paths rank above the order-id route. */
@@ -75,8 +88,17 @@ export function OrdersSection(): JSX.Element {
       <Route path="settings/allocation" element={<AllocationSettingsPage />} />
       <Route path="settings/sla" element={<SlaSettingsPage />} />
       <Route path="settings/ndr" element={<NdrSettingsPage />} />
+      <Route path="settings/returns" element={<ReturnsSettingsPage />} />
+      <Route path="settings/refunds" element={<RefundsSettingsPage />} />
+      <Route path="settings/rto" element={<RtoSettingsPage />} />
       <Route path="ndr" element={<NdrWorkbenchPage />} />
       <Route path="ndr/:id" element={<NdrCasePage />} />
+      {/* Phase 7: rto ranks above returns/:id so the tracker is not read as a return id. */}
+      <Route path="returns" element={<ReturnsListPage />} />
+      <Route path="returns/rto" element={<RtoPage />} />
+      <Route path="returns/:id" element={<ReturnRecordPage />} />
+      <Route path="refunds" element={<RefundsListPage />} />
+      <Route path="refunds/:id" element={<RefundRecordPage />} />
       <Route path="sla" element={<SlaBreachesPage />} />
       <Route path="stock-stub" element={<StockStubPage />} />
       {SCREENS.filter((screen) => !LIVE_PATHS.includes(screen.path)).map((screen) => (
