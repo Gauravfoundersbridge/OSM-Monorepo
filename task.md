@@ -934,7 +934,7 @@ Tests
 
 ### P6 — Stations, devices and the floor app
 
-- [ ] P6-DEC-01 Approve floor-app dependencies (D-07) _(2026-12-13: backend first chosen; PWA deps still to approve)_
+- [x] P6-DEC-01 Approve floor-app dependencies (D-07) _(2026-12-18: decided to build with browser APIs only — no Workbox, idb or ZXing; hand-written service worker, IndexedDB, native BarcodeDetector. The three packages can still be approved later)_
 - [x] P6-DB-01 Migration: `stations`, `floor_devices`, `printers`, `scales`, `box_presets`, `floor_events` (append-only), PIN fields on `user_location_scopes` _(2026-12-13; + floor_sessions, floor_task_claims, floor_rate_limits; floor role one warehouse)_
 - [x] P6-BE-01 Device register (QR), revoke, token rotation (90 days), status _(2026-12-13; QR = one-time code, `POST /wms/devices/register` alias)_
 - [x] P6-BE-02 `/floor/login` (device token + PIN, lockout after 5 failures), `/floor/supervisor-pin` _(2026-12-13; durations proposed, founder approval pending — P6-D5)_
@@ -942,12 +942,12 @@ Tests
 - [x] P6-BE-04 `/floor/sync`: idempotent per `client_event_id`, per-task `occurred_at` order, per-event result, §8 conflict rules _(2026-12-14; events: receive.start/line/finish, qc.result, putaway.complete, move; max 200 per batch; over-capacity put-away applied with BIN_OVER_CAPACITY warning per §7.9)_
 - [x] P6-BE-05 Barcode resolver (unit / inner / case / GTIN, GS1 AI 01/10/17/21) and Lookup API _(2026-12-14; `/floor/lookup` + web `/wms/lookup`; quantities only, no cost)_
 - [x] P6-BE-06 Label rendering (ZPL + PDF) and `/floor/print`; print-agent contract documented _(2026-12-14; PDF written by hand, no new dependency; contract in `warehouse-management-service/docs/print-agent.md`; web `/wms/labels/print`)_
-- [ ] P6-FL-01 `/floor` PWA shell: service worker, install, offline indicator
-- [ ] P6-FL-02 Sign-in, idle lock (10 min), shift session (8 h), quick user switch, supervisor override
-- [ ] P6-FL-03 Scanner input (keyboard wedge + camera fallback), success / warning / error tones and haptics
-- [ ] P6-FL-04 IndexedDB outbox + sync worker + exceptions inbox + 4-hour offline block
-- [ ] P6-FL-05 Home (task queues), Lookup, Settings (scanner / printer / scale tests)
-- [ ] P6-FL-06 Receive, QC, Put-away and Move floor flows (offline)
+- [x] P6-FL-01 `/floor` PWA shell: service worker, install, offline indicator _(2026-12-18; `public/floor-sw.js`, `floor.webmanifest`, outside the platform shell)_
+- [x] P6-FL-02 Sign-in, idle lock (10 min), shift session (8 h), quick user switch, supervisor override _(2026-12-18; offline unlock checks a PBKDF2 hash of the PIN kept on the device)_
+- [x] P6-FL-03 Scanner input (keyboard wedge + camera fallback), success / warning / error tones and haptics _(2026-12-18; camera = native BarcodeDetector where the device has it)_
+- [x] P6-FL-04 IndexedDB outbox + sync worker + exceptions inbox + 4-hour offline block _(2026-12-18)_
+- [x] P6-FL-05 Home (task queues), Lookup, Settings (scanner / printer / scale tests) _(2026-12-18)_
+- [x] P6-FL-06 Receive, QC, Put-away and Move floor flows (offline) _(2026-12-18; QC checklist steps and photos stay on the web — no floor photo upload API yet)_
 - [x] P6-FE-01 Web: Stations, Devices (health, battery, pending outbox, last seen), Printers and scales (`/warehouse/setup/stations`) _(2026-12-14; + web Lookup screen at `/warehouse/inventory/lookup`)_
 - [x] P6-QA-01 Simulated handheld driver; sync idempotency; 20-minute offline replay; scenario 1 devices part _(2026-12-14; `test/floor-work.e2e-spec.ts`, 6 tests)_
 

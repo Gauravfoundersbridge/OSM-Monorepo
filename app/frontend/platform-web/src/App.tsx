@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AccountingSection } from './accounting/AccountingSection';
+import { FloorApp } from './floor/FloorApp';
 import { AppShell } from './layout/AppShell';
 import { platformModules } from './modules';
 import { OrdersSection } from './orders/OrdersSection';
@@ -19,6 +20,9 @@ const BUILT = new Set(['/orders', '/warehouse', '/accounting']);
 export function App(): JSX.Element {
   return (
     <Routes>
+      {/* Handheld floor app (P6): full screen, outside the platform shell. */}
+      <Route path="/floor/*" element={<FloorApp />} />
+
       {/* Public customer tracking page: no shell, no login (§6.5). */}
       <Route path="/track/:slug" element={<PublicTrackingPage />} />
       <Route path="/track/:slug/:ref" element={<PublicTrackingPage />} />
