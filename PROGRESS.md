@@ -5,9 +5,9 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 ## Where we are
 
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
-- **Current state (11 Dec 2026):** Order Management Phases 1–4 plus the client follow-ups (xlsx import, India Post pincodes, pickup locations per brand, brand switcher) are committed and **pushed to `origin/gaurav-feat`** (head `5578b34`). No PR into `development` yet. Other services are still skeletons.
-- **Current plan:** ClickPost replica in 10 phases — `docs/order-management/TRACKER.md` (P1 ✅, P2 ✅, P3 ✅, P4 ✅ built; P5 next).
-- **Next action:** raise the PR `gaurav-feat` → `development`, then start Phase 5 (allocation and SLA). Pending from client: Delhivery staging token, WhatsApp BSP + SES, production secrets (`CUSTOMER_HASH_PEPPER`, `COURIER_CREDENTIALS_KEY`), first pilot brand.
+- **Current state (18 Dec 2026):** All branches merged into `development` on 16 Dec. Order Management Phases 1–7 built; Phase 7 backend (returns, RTO, refunds, customers v2) merged into `development` 18 Dec, Phase 7 screens follow in a separate frontend PR. Phase 8 (all couriers and aggregators) started on `gaurav-feat`.
+- **Current plan:** ClickPost replica in 10 phases — `docs/order-management/TRACKER.md` (P1–P7 built; P8 in progress; P9, P10 left).
+- **Next action:** Phase 8 on `gaurav-feat`. Pending from client: Delhivery staging token, other courier sandbox accounts, payment gateway choice (refunds run on a sandbox gateway), WhatsApp BSP + SES, production secrets, first pilot brand.
 
 ## Module status
 
