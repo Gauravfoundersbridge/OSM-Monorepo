@@ -23,6 +23,7 @@ import {
 import {
   WMS_ALLOCATION_METHODS,
   WMS_CONSUMED_OMS_ORDER_EVENTS,
+  WMS_CONSUMED_OMS_SHIPMENT_EVENTS,
   WMS_OUTBOUND_ORDER_STATUSES,
   WMS_PICKLIST_KINDS,
   WMS_PICKLIST_STATUSES,
@@ -253,7 +254,8 @@ export class ListCountTasksQuery extends ListQueryDto {
 export class OmsEventDto {
   /** Event id; consumers de-duplicate on it. Generated when omitted. */
   @IsOptional() @IsString() @Length(1, 80) id?: string;
-  @IsIn(WMS_CONSUMED_OMS_ORDER_EVENTS) type!: WmsConsumedOmsOrderEvent;
+  @IsIn([...WMS_CONSUMED_OMS_ORDER_EVENTS, ...WMS_CONSUMED_OMS_SHIPMENT_EVENTS])
+  type!: WmsConsumedOmsOrderEvent | (typeof WMS_CONSUMED_OMS_SHIPMENT_EVENTS)[number];
   @IsOptional() @IsDateString() occurredAt?: string;
   @IsObject() data!: Record<string, unknown>;
 }
@@ -273,4 +275,10 @@ export class StubOrdersDto {
   /** Deterministic generator seed. */
   @IsOptional() @Type(() => Number) @IsInt() seed?: number;
   @IsOptional() @IsString() @Matches(/^[A-Z0-9-]{1,20}$/) prefix?: string;
+  /**
+   * P8: every `bundleEvery`-th order also gets one line of a bundle SKU from `bundleSkuIds`
+   * (OMS reserves its components under that order line; WMS explodes it on allocation).
+   */
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) bundleSkuIds?: string[];
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) bundleEvery?: number;
 }

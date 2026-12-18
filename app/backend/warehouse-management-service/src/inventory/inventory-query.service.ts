@@ -568,6 +568,40 @@ export class InventoryQueryService {
                  AND status = ANY($3) AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "flaggedOrders"`,
       [...p, OUTBOUND_STAGES],
     );
+    // P8: packing work, weight evidence and dispatch (task.md §10 "outbound by stage").
+    const inScope = `organisation_id = $1 AND ($2::uuid[] IS NULL OR location_id = ANY($2))`;
+    const [packing] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'open') AS "openPackages",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status IN ('closed', 'manifested', 'dispatched')
+                 AND closed_at >= current_date) AS "packedToday",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'closed'
+                 AND unpack_required_at IS NULL) AS "awaitingManifest",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'closed'
+                 AND unpack_required_at IS NOT NULL) AS "unpackRequired",
+              (SELECT count(*)::int FROM wms.outbound_orders o WHERE o.organisation_id = $1 AND ($2::uuid[] IS NULL OR o.location_id = ANY($2))
+                 AND o.status IN ('cancelled', 'returned_to_oms') AND o.put_back_at IS NULL
+                 AND EXISTS (SELECT 1 FROM wms.picklist_lines x WHERE x.outbound_order_id = o.id AND x.qty_picked > 0)
+                 AND (SELECT coalesce(sum(x.qty_picked), 0) FROM wms.picklist_lines x WHERE x.outbound_order_id = o.id)
+                   > (SELECT coalesce(sum(pi.qty), 0) FROM wms.package_items pi JOIN wms.packages p ON p.id = pi.package_id
+                       WHERE pi.outbound_order_id = o.id AND p.status <> 'unpacked')) AS "putBackOrders",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND weight_override_at >= current_date) AS "weightOverridesToday",
+              (SELECT count(DISTINCT pi.sku_id)::int FROM wms.package_items pi JOIN wms.packages p ON p.id = pi.package_id
+                 JOIN wms.skus s ON s.id = pi.sku_id
+                WHERE p.organisation_id = $1 AND ($2::uuid[] IS NULL OR p.location_id = ANY($2))
+                  AND s.weight_flagged_at IS NOT NULL) AS "flaggedSkuWeights"`,
+      p,
+    );
+    const [dispatch] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.manifests WHERE ${inScope} AND status = 'open') AS "openManifests",
+              (SELECT count(*)::int FROM wms.manifests WHERE ${inScope} AND status = 'closed') AS "awaitingSignature",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'dispatched'
+                 AND dispatched_at >= current_date) AS "dispatchedPackagesToday",
+              (SELECT count(*)::int FROM wms.outbound_orders WHERE ${inScope} AND status = 'dispatched'
+                 AND dispatched_at >= current_date) AS "dispatchedOrdersToday",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status IN ('closed', 'manifested')
+                 AND dispatch_exception_at IS NOT NULL) AS exceptions`,
+      p,
+    );
     return {
       stock,
       bins,
@@ -578,7 +612,12 @@ export class InventoryQueryService {
       negativeRisk: lowStock,
       operations,
       inbound: { ...inbound, putawayAgeing: ageing },
-      outbound: { stages: outboundStages(stageRows), ...picking },
+      outbound: {
+        stages: outboundStages(stageRows),
+        ...picking,
+        packing: packing ?? null,
+        dispatch: dispatch ?? null,
+      },
     };
   }
 }

@@ -286,6 +286,16 @@ export const WMS_ERROR_CODES = {
   WRONG_BATCH: 422,
   ORDER_NOT_READY: 409,
   TOTE_IN_USE: 409,
+  // P8: outbound II (packing, unpack, manifests, dispatch)
+  OVER_PACK: 422,
+  BUNDLE_INCOMPLETE: 422,
+  WEIGHT_OUT_OF_TOLERANCE: 422,
+  PHOTO_REQUIRED: 422,
+  LABEL_REQUIRED: 422,
+  AWB_MISMATCH: 422,
+  WRONG_COURIER: 422,
+  MANIFEST_EXCEPTIONS: 422,
+  ALREADY_MANIFESTED: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -320,6 +330,13 @@ export type WmsEventType =
   | 'wms.picklist.short_pick'
   | 'wms.outbound.returned_to_oms'
   | 'wms.count_task.created'
+  | 'wms.package.packed'
+  | 'wms.package.unpacked'
+  | 'wms.package.dispatch_exception'
+  | 'wms.manifest.scanned'
+  | 'wms.manifest.closed'
+  | 'wms.dispatch.completed'
+  | 'wms.sku.weight_flagged'
   | 'wms.system.ping';
 
 export interface WmsEventEnvelope<TPayload = Record<string, unknown>> {
@@ -651,8 +668,18 @@ export type WmsStationKind = (typeof WMS_STATION_KINDS)[number];
 export type WmsDeviceStatus =
   'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
 
-/** Floor task kinds the floor app can claim (pick since P7; pack / count arrive later). */
-export const WMS_FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway', 'pick'] as const;
+/**
+ * Floor task kinds the floor app can claim: pick since P7; pack (task id = the outbound order)
+ * and dispatch (task id = the manifest) since P8; count and return arrive in P9.
+ */
+export const WMS_FLOOR_TASK_KINDS = [
+  'receive',
+  'qc',
+  'putaway',
+  'pick',
+  'pack',
+  'dispatch',
+] as const;
 export type WmsFloorTaskKind = (typeof WMS_FLOOR_TASK_KINDS)[number];
 
 // ---------------------------------------------------------------- P7: outbound I (ready list, waves, picking)
@@ -779,6 +806,10 @@ export interface OmsOrderAllocatedPayload {
   locationId: string;
   channel?: string | null;
   channelId?: string | null;
+  /**
+   * A line may name a bundle SKU (P8): WMS explodes it into its components, keeping the
+   * order line id; OMS (or the stub) reserves each component under that order line id.
+   */
   lines: {
     orderLineId: string;
     sku?: string;
@@ -866,4 +897,142 @@ export interface WmsOrderReturnedToOmsPayload {
   reasonCode: string;
   note: string | null;
   releasedReservationIds: string[];
+}
+
+// ---------------------------------------------------------------- P8: outbound II (packing, manifests, dispatch)
+
+/** Package lifecycle (task.md §6.4 packages): open → closed (packed) → manifested → dispatched. */
+export const WMS_PACKAGE_STATUSES = [
+  'open',
+  'closed',
+  'manifested',
+  'dispatched',
+  'unpacked',
+] as const;
+export type WmsPackageStatus = (typeof WMS_PACKAGE_STATUSES)[number];
+
+/** Where a package weight came from; `manual` is weaker evidence for Recon (§14). */
+export const WMS_WEIGHT_SOURCES = ['scale', 'manual'] as const;
+export type WmsWeightSource = (typeof WMS_WEIGHT_SOURCES)[number];
+
+/**
+ * Weight check against Σ(SKU weight × qty) + box tare, tolerance max(pct × expected, 20 g)
+ * (§7.7). `unchecked`: some SKU has no weight, so there is nothing to compare against.
+ */
+export const WMS_WEIGHT_STATUSES = [
+  'pending',
+  'ok',
+  'out_of_tolerance',
+  'overridden',
+  'unchecked',
+] as const;
+export type WmsWeightStatus = (typeof WMS_WEIGHT_STATUSES)[number];
+
+/** Minimum weight tolerance in grams (§7.7: max(pct × expected, 20 g)). */
+export const WMS_MIN_WEIGHT_TOLERANCE_G = 20;
+/** Weight overrides on one SKU before its weights are flagged for review (§7.7). */
+export const WMS_WEIGHT_OVERRIDES_BEFORE_FLAG = 3;
+/** Packed but not dispatched for this long is a dispatch exception (§7.7). */
+export const WMS_DISPATCH_EXCEPTION_HOURS = 24;
+
+/** WMS-side courier manifest (one open per courier per warehouse). */
+export const WMS_MANIFEST_STATUSES = ['open', 'closed', 'dispatched'] as const;
+export type WmsManifestStatus = (typeof WMS_MANIFEST_STATUSES)[number];
+
+/** OMS shipment events WMS consumes at packing (task.md §9). */
+export const WMS_CONSUMED_OMS_SHIPMENT_EVENTS = ['oms.shipment.label_generated'] as const;
+
+/** `oms.shipment.label_generated` data: the courier label and AWB for one package. */
+export interface OmsShipmentLabelPayload {
+  orderId: string;
+  packageNo: number;
+  shipmentId: string;
+  awb: string;
+  courierAccountId?: string | null;
+}
+
+/** `wms.package.packed` (consumers: OMS, Recon). */
+export interface WmsPackagePackedPayload {
+  packageId: string;
+  packageRef: string;
+  orderId: string;
+  orderNo: string | null;
+  shipmentId: string | null;
+  awb: string | null;
+  courierAccountId: string | null;
+  locationId: string;
+  packageNo: number;
+  packageCount: number;
+  weightG: number;
+  weightSource: WmsWeightSource;
+  expectedWeightG: number | null;
+  weightStatus: WmsWeightStatus;
+  weightOverride: { by: string; reasonCode: string; note: string | null } | null;
+  dims: { lengthMm: number; widthMm: number; heightMm: number } | null;
+  boxPresetId: string | null;
+  photoFileIds: string[];
+  labelFileId: string | null;
+  invoiceFileId: string | null;
+  stationId: string | null;
+  packedBy: string | null;
+  items: {
+    orderLineId: string;
+    skuId: string;
+    batchId: string | null;
+    qty: number;
+    serials: string[];
+    bundleSkuId: string | null;
+  }[];
+  /** True when this close packed the last open units of the order. */
+  orderPacked: boolean;
+}
+
+/** `wms.package.unpacked` (consumer: OMS). */
+export interface WmsPackageUnpackedPayload {
+  packageId: string;
+  packageRef: string;
+  orderId: string;
+  locationId: string;
+  reason: string;
+  /** `restock`: units went back to stock (order cancelled); `repack`: back to picked. */
+  outcome: 'restock' | 'repack' | 'discarded_open';
+}
+
+/** `wms.manifest.scanned` (consumer: OMS). */
+export interface WmsManifestScannedPayload {
+  manifestId: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  courierAccountId: string;
+  locationId: string;
+  packageIds: string[];
+  awbs: string[];
+}
+
+/** `wms.manifest.closed` (consumer: OMS). */
+export interface WmsManifestClosedPayload {
+  manifestId: string;
+  manifestNo: string;
+  courierAccountId: string;
+  locationId: string;
+  packageIds: string[];
+  exceptions: { packageId: string; awb: string | null; orderId: string }[];
+  exceptionsAcceptedBy: string | null;
+}
+
+/** `wms.dispatch.completed` (consumers: OMS, Books via OMS). */
+export interface WmsDispatchCompletedPayload {
+  manifestId: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  courierAccountId: string;
+  locationId: string;
+  packageIds: string[];
+  orderIds: string[];
+  signature: {
+    courierRepName: string;
+    signatureFileId: string | null;
+    vehicleNo: string | null;
+    signedAt: string;
+  };
 }

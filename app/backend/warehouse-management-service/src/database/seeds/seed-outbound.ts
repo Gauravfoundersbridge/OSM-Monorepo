@@ -5,6 +5,7 @@ import { PickingService } from '../../outbound/picking.service';
 import { ReadyService } from '../../outbound/ready.service';
 import { WavesService } from '../../outbound/waves.service';
 import { actorCtx } from './seed-operations';
+import { seedPacking } from './seed-packing';
 import { SeedSetup } from './seed-setup';
 
 interface DetailLine {
@@ -20,6 +21,7 @@ interface DetailLine {
  * strategies, 20 totes; 30 allocated orders from the OMS stub (reserved through WMS); one
  * returned to OMS; a released wave with one pick list picked, one in progress with a short
  * pick (count task + hold) and the rest open; a draft wave; the rest on the ready list.
+ * Then the P8 packing and dispatch demo (`seed-packing.ts`).
  */
 export async function seedOutbound(
   app: INestApplicationContext,
@@ -130,8 +132,10 @@ export async function seedOutbound(
     })
     .catch(() => null);
 
+  // P8: packing, manifests and dispatch on top of the P7 state.
+  const packed = await seedPacking(app, organisationId, setup);
   const remaining = await ready.list(sup, { location_id: blr });
-  return `${stub.created} OMS stub orders, ${back ? 1 : 0} returned to OMS, ${wave ? 1 : 0} released wave (${picklists} pick lists, ${shorts} short pick), ${draft ? 1 : 0} draft wave, ${remaining.meta.total} ready`;
+  return `${packed}; ${stub.created} OMS stub orders, ${back ? 1 : 0} returned to OMS, ${wave ? 1 : 0} released wave (${picklists} pick lists, ${shorts} short pick), ${draft ? 1 : 0} draft wave, ${remaining.meta.total} ready`;
 }
 
 async function confirm(

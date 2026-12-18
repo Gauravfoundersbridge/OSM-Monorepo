@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   Ip,
@@ -9,9 +10,18 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
-import { WMS_FLOOR_POLICY } from '@oms/shared-types';
+import { WMS_FLOOR_HEADERS, WMS_FLOOR_POLICY, WmsPermission } from '@oms/shared-types';
+import { WmsError } from '../common/errors/wms-error';
+import { FilesService, MAX_FILE_BYTES, UploadedBlob } from '../files/files.service';
+import { DispatchService } from '../outbound/dispatch.service';
+import { CloseManifestDto, OverrideWeightDto, PackageLabelDto } from '../outbound/packing.dto';
+import { PackingService } from '../outbound/packing.service';
+import { FloorAuthService } from './floor-auth.service';
 import { RegisterDeviceDto } from './devices/devices.dto';
 import { DevicesService } from './devices/devices.service';
 import { CurrentDevice, CurrentSession, FloorAccess } from './floor-auth.decorators';
@@ -21,6 +31,8 @@ import { FloorSessionService } from './session/floor-session.service';
 import {
   BootstrapQuery,
   ClaimDto,
+  FloorOpenManifestDto,
+  FloorUploadDto,
   HeartbeatDto,
   LookupQuery,
   PrintDto,
@@ -42,6 +54,10 @@ export class FloorController {
     private readonly sessions: FloorSessionService,
     private readonly work: FloorWorkService,
     private readonly syncer: FloorSyncService,
+    private readonly packing: PackingService,
+    private readonly dispatch: DispatchService,
+    private readonly files: FilesService,
+    private readonly floorAuth: FloorAuthService,
   ) {}
 
   @Post('devices/register')
@@ -233,5 +249,150 @@ export class FloorController {
     @Body() dto: PrintDto,
   ) {
     return this.work.print(floorCtx(device, session), device.locationId, dto, device.deviceId);
+  }
+
+  // ---------------------------------------------------------------- packing and dispatch (P8-FL-01)
+  /** The pack session for an order (OMS order id, uuid or a tote code), cached for offline. */
+  @Get('pack/:orderId')
+  @FloorAccess('session')
+  packSession(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('orderId') orderId: string,
+  ) {
+    return this.work.packSession(device, session, orderId);
+  }
+
+  @Get('packages/:id')
+  @FloorAccess('session')
+  async getPackage(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.packing.get(floorCtx(device, session), id);
+  }
+
+  /** Label + packing slip; online only (the AWB comes from OMS / the courier). */
+  @Post('packages/:id/label')
+  @HttpCode(200)
+  @FloorAccess('session')
+  label(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PackageLabelDto,
+  ) {
+    this.need(session, 'wms.packing.execute');
+    return this.packing.label(floorCtx(device, session), id, dto);
+  }
+
+  /** Weight override: the user's own permission, or a supervisor token (`x-floor-supervisor`). */
+  @Post('packages/:id/override-weight')
+  @HttpCode(200)
+  @FloorAccess('session')
+  async overrideWeight(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OverrideWeightDto,
+    @Req() req: Request,
+  ) {
+    const supervisor = await this.supervisor(device, session, req, 'wms.packing.override_weight');
+    return this.packing.overrideWeight(floorCtx(device, session), id, dto, supervisor);
+  }
+
+  @Get('manifests/:id')
+  @FloorAccess('session')
+  manifest(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.dispatch.get(floorCtx(device, session), id);
+  }
+
+  @Get('dispatch/couriers')
+  @FloorAccess('session')
+  couriers(@CurrentDevice() device: FloorDeviceCtx, @CurrentSession() session: FloorSessionCtx) {
+    return this.dispatch.couriers(floorCtx(device, session), device.locationId);
+  }
+
+  @Post('manifests')
+  @HttpCode(200)
+  @FloorAccess('session')
+  openManifest(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Body() dto: FloorOpenManifestDto,
+  ) {
+    this.need(session, 'wms.dispatch.scan');
+    return this.dispatch.open(floorCtx(device, session), {
+      locationId: device.locationId,
+      courierAccountId: dto.courierAccountId,
+    });
+  }
+
+  /** Manifest close: the user's own `wms.dispatch.close`, or a supervisor token. */
+  @Post('manifests/:id/close')
+  @HttpCode(200)
+  @FloorAccess('session')
+  async closeManifest(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CloseManifestDto,
+    @Req() req: Request,
+  ) {
+    const supervisor = await this.supervisor(device, session, req, 'wms.dispatch.close');
+    return this.dispatch.close(floorCtx(device, session), id, dto, supervisor);
+  }
+
+  /** Pack photo or courier signature from the handheld (multipart `file`). */
+  @Post('files')
+  @HttpCode(200)
+  @FloorAccess('session')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_BYTES } }))
+  upload(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @UploadedFile() file: UploadedBlob | undefined,
+    @Body() dto: FloorUploadDto,
+  ) {
+    this.need(session, dto.kind === 'signature' ? 'wms.dispatch.scan' : 'wms.packing.execute');
+    return this.files.upload(floorCtx(device, session), file, {
+      kind: dto.kind,
+      locationId: device.locationId,
+      ownerKind: dto.ownerKind,
+      ownerId: dto.ownerId,
+    });
+  }
+
+  private need(session: FloorSessionCtx, permission: WmsPermission): void {
+    if (!session.actor.permissions.includes(permission))
+      throw new ForbiddenException(`Missing permission: ${permission}`);
+  }
+
+  /**
+   * Who approves a supervisor action: the signed-in user when they hold `permission`,
+   * otherwise the supervisor whose override token comes in `x-floor-supervisor`.
+   */
+  private async supervisor(
+    device: FloorDeviceCtx,
+    session: FloorSessionCtx,
+    req: Request,
+    permission: WmsPermission,
+  ): Promise<{ userId: string; deviceId: string } | undefined> {
+    if (session.actor.permissions.includes(permission)) return undefined;
+    const token = req.headers[WMS_FLOOR_HEADERS.supervisor];
+    if (typeof token !== 'string' || !token.trim())
+      throw new WmsError('SESSION_INVALID', `Supervisor override required (${permission})`);
+    const sup = await this.floorAuth.authenticateSupervisor(
+      device,
+      session,
+      token.trim(),
+      permission,
+    );
+    return { userId: sup.supervisorUserId, deviceId: device.deviceId };
   }
 }

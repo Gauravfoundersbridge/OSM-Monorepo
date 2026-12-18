@@ -5,6 +5,8 @@ import {
   OmsOrderAllocatedPayload,
   OmsOrderReleasedPayload,
   OmsOrderUpdatedPayload,
+  OmsShipmentLabelPayload,
+  WMS_CONSUMED_OMS_SHIPMENT_EVENTS,
   WmsConsumedOmsOrderEvent,
 } from '@oms/shared-types';
 import { AuditService } from '../audit/audit.service';
@@ -16,7 +18,7 @@ import { ReadyService } from './ready.service';
 
 export interface OmsEvent {
   id: string;
-  type: WmsConsumedOmsOrderEvent;
+  type: WmsConsumedOmsOrderEvent | (typeof WMS_CONSUMED_OMS_SHIPMENT_EVENTS)[number];
   occurredAt?: string;
   data: Record<string, unknown>;
 }
@@ -88,6 +90,9 @@ export class OmsEventsService {
         case 'oms.order.updated':
           result = await this.updated(m, ctx, event);
           break;
+        case 'oms.shipment.label_generated':
+          result = await this.labelGenerated(m, ctx, event);
+          break;
         default:
           result = {
             eventId: event.id,
@@ -119,12 +124,34 @@ export class OmsEventsService {
       if (!l.orderLineId || !(Number(l.qty) > 0))
         throw new BadRequestException('Every line needs orderLineId and qty > 0');
       const [sku] = await m.query(
-        `SELECT id, code FROM wms.skus WHERE organisation_id = $1
+        `SELECT id, code, is_bundle FROM wms.skus WHERE organisation_id = $1
             AND (($2::text IS NOT NULL AND id::text = $2) OR ($3::text IS NOT NULL AND code = $3))
           ORDER BY (id::text = $2) DESC NULLS LAST LIMIT 1`,
         [ctx.organisationId, l.skuId ?? null, l.sku ?? null],
       );
       if (!sku) throw new BadRequestException(`Unknown SKU ${l.sku ?? l.skuId} on ${d.orderId}`);
+      if (sku.is_bundle) {
+        // P8 bundle explosion: one component line per component, same order line id, so
+        // pick lists carry components and packing can require every one of them.
+        const components: { id: string; code: string; qty: number }[] = await m.query(
+          `SELECT s.id, s.code, c.qty FROM wms.bundle_components c JOIN wms.skus s ON s.id = c.component_sku_id
+            WHERE c.bundle_sku_id = $1 ORDER BY s.code`,
+          [sku.id],
+        );
+        if (components.length === 0)
+          throw new BadRequestException(`Bundle ${sku.code} on ${d.orderId} has no components`);
+        for (const c of components)
+          lines.push({
+            orderLineId: l.orderLineId,
+            skuId: c.id,
+            skuCode: c.code,
+            qty: Number(l.qty) * c.qty,
+            omsSkuId: l.skuId ?? null,
+            omsReservationId: null,
+            bundle: { skuId: sku.id, skuCode: sku.code, qty: Number(l.qty), perUnit: c.qty },
+          });
+        continue;
+      }
       lines.push({
         orderLineId: l.orderLineId,
         skuId: sku.id,
@@ -304,6 +331,45 @@ export class OmsEventsService {
     };
   }
 
+  /**
+   * `oms.shipment.label_generated` (§9: label at pack, AWB for dispatch): the courier AWB for
+   * one package of an order. A package that already printed with another AWB is flagged for a
+   * reprint (its label goes stale); a sealed package keeps the AWB it was scanned with.
+   */
+  private async labelGenerated(
+    m: EntityManager,
+    ctx: Ctx,
+    event: OmsEvent,
+  ): Promise<OmsEventResult> {
+    const d = event.data as unknown as OmsShipmentLabelPayload;
+    if (!d.orderId || !d.awb || !(Number(d.packageNo) > 0))
+      throw new BadRequestException(
+        'oms.shipment.label_generated needs orderId, packageNo and awb',
+      );
+    const [pkg] = await m.query(
+      `SELECT p.id, p.location_id, p.status, p.awb FROM wms.packages p
+        WHERE p.organisation_id = $1 AND p.order_id = $2 AND p.package_no = $3 FOR UPDATE`,
+      [ctx.organisationId, d.orderId, Number(d.packageNo)],
+    );
+    if (!pkg) return this.ignored(event, d.orderId, `no package ${d.packageNo} for this order yet`);
+    assertLocationInScope(ctx, pkg.location_id);
+    if (!['open', 'closed'].includes(pkg.status) || (pkg.status === 'closed' && pkg.awb))
+      return this.ignored(event, d.orderId, `package is ${pkg.status} with AWB ${pkg.awb}`);
+    await m.query(
+      `UPDATE wms.packages SET awb = $2, shipment_id = $3, courier_account_id = coalesce($4, courier_account_id),
+              label_stale = label_printed_at IS NOT NULL AND awb IS DISTINCT FROM $2, updated_at = now(),
+              version = version + 1 WHERE id = $1`,
+      [pkg.id, d.awb, d.shipmentId ?? null, d.courierAccountId ?? null],
+    );
+    return {
+      eventId: event.id,
+      type: event.type,
+      result: 'applied',
+      orderId: d.orderId,
+      detail: d.awb,
+    };
+  }
+
   private ignored(event: OmsEvent, orderId: string, detail: string): OmsEventResult {
     return { eventId: event.id, type: event.type, result: 'ignored', orderId, detail };
   }
@@ -347,6 +413,7 @@ export class OmsEventsService {
     const run = dto.seed != null ? String(dto.seed) : Date.now().toString(36).toUpperCase();
     const now = Date.now();
     const orders: { orderId: string; lines: number; units: number; result: string }[] = [];
+    const bundles = dto.bundleSkuIds?.length ? await this.bundleStock(wh.id, dto.bundleSkuIds) : [];
     let skipped = 0;
     for (let i = 1; i <= dto.count; i++) {
       const orderId = `${prefix}-${run}-${String(i).padStart(4, '0')}`;
@@ -381,6 +448,12 @@ export class OmsEventsService {
           sku.atp = 0; // someone else took it; skip this SKU from now on
         }
       }
+      if (bundles.length && i % (dto.bundleEvery ?? 5) === 0) {
+        const b = bundles[pickInt(0, bundles.length - 1)];
+        const orderLineId = `${orderId}-L${lines.length + 1}`;
+        if (await this.reserveBundle(ctx, wh.id, b, orderLineId))
+          lines.push({ orderLineId, sku: b.code, skuId: b.id, qty: 1, reservationId: null });
+      }
       if (lines.length === 0) {
         skipped += 1;
         continue;
@@ -411,5 +484,54 @@ export class OmsEventsService {
       });
     }
     return { locationId: wh.id, created: orders.length, skipped, orders };
+  }
+
+  /** Bundle SKUs with their components (stub orders, P8). */
+  private async bundleStock(locationId: string, bundleSkuIds: string[]) {
+    const rows: { id: string; code: string; componentId: string; qty: number }[] =
+      await this.dataSource.query(
+        `SELECT s.id, s.code, c.component_sku_id AS "componentId", c.qty
+           FROM wms.skus s JOIN wms.bundle_components c ON c.bundle_sku_id = s.id
+          WHERE s.id = ANY($1) AND s.is_bundle ORDER BY s.code, c.component_sku_id`,
+        [bundleSkuIds],
+      );
+    const map = new Map<
+      string,
+      { id: string; code: string; components: { skuId: string; qty: number }[] }
+    >();
+    for (const r of rows) {
+      const b = map.get(r.id) ?? { id: r.id, code: r.code, components: [] };
+      b.components.push({ skuId: r.componentId, qty: r.qty });
+      map.set(r.id, b);
+    }
+    void locationId;
+    return [...map.values()];
+  }
+
+  /** Reserves one bundle's components under the order line (OMS's job; stub only). */
+  private async reserveBundle(
+    ctx: Ctx,
+    locationId: string,
+    bundle: { components: { skuId: string; qty: number }[] },
+    orderLineId: string,
+  ): Promise<boolean> {
+    const made: string[] = [];
+    try {
+      for (const c of bundle.components) {
+        const [r] = await this.reservations.reserve(ctx, {
+          locationId,
+          skuId: c.skuId,
+          qty: c.qty,
+          ownerKind: 'order_line',
+          ownerId: orderLineId,
+          expiresAt: null,
+        });
+        if (r) made.push(r.id);
+      }
+      return true;
+    } catch {
+      for (const id of made) await this.reservations.release(ctx, id, 'stub bundle incomplete');
+      return false;
+    }
   }
 }

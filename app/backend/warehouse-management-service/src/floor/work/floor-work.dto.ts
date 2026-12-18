@@ -19,8 +19,11 @@ import {
 } from 'class-validator';
 import { LABEL_KINDS, LabelKind } from '../labels/labels';
 
-/** Floor task kinds (same set as `floor_task_claims.task_kind`); `pick` = a pick list (P7). */
-export const FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway', 'pick'] as const;
+/**
+ * Floor task kinds (same set as `floor_task_claims.task_kind`); `pick` = a pick list (P7),
+ * `pack` = an outbound order to pack and `dispatch` = a courier manifest (P8).
+ */
+export const FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway', 'pick', 'pack', 'dispatch'] as const;
 export type FloorTaskKind = (typeof FLOOR_TASK_KINDS)[number];
 
 export class BootstrapQuery {
@@ -82,6 +85,15 @@ export const FLOOR_EVENT_KINDS = [
   'pick.short',
   'pick.skip',
   'pick.complete',
+  // P8-FL-01 pack flow (`taskId` = the outbound order) and dispatch flow (`taskId` = the manifest)
+  'pack.start',
+  'pack.item',
+  'pack.box',
+  'pack.weight',
+  'pack.photo',
+  'pack.close',
+  'dispatch.scan',
+  'dispatch.signature',
 ] as const;
 export type FloorEventKind = (typeof FLOOR_EVENT_KINDS)[number];
 
@@ -103,4 +115,14 @@ export class SyncDto {
   events!: FloorEventDto[];
   /** Task deltas since this time come back with the results. */
   @IsOptional() @IsISO8601() since?: string;
+}
+
+export class FloorUploadDto {
+  @IsIn(['photo', 'signature']) kind!: 'photo' | 'signature';
+  @IsOptional() @IsIn(['package', 'manifest']) ownerKind?: 'package' | 'manifest';
+  @IsOptional() @IsUUID() ownerId?: string;
+}
+
+export class FloorOpenManifestDto {
+  @IsString() @Length(1, 80) courierAccountId!: string;
 }

@@ -50,6 +50,28 @@ function harness() {
           flaggedOrders: 0,
         },
       ];
+    if (sql.includes('"openPackages"'))
+      return [
+        {
+          openPackages: 2,
+          packedToday: 5,
+          awaitingManifest: 4,
+          unpackRequired: 1,
+          putBackOrders: 1,
+          weightOverridesToday: 1,
+          flaggedSkuWeights: 0,
+        },
+      ];
+    if (sql.includes('"openManifests"'))
+      return [
+        {
+          openManifests: 1,
+          awaitingSignature: 0,
+          dispatchedPackagesToday: 7,
+          dispatchedOrdersToday: 6,
+          exceptions: 1,
+        },
+      ];
     if (sql.includes('putaway_tasks t JOIN')) return [{ tasks: 0, units: 0, oldest: null }];
     if (sql.includes("l.kind = 'in_transit'")) return [{ qty: 0 }];
     if (sql.includes('EXPIRY') || sql.includes('GROUP BY 1')) return [];
@@ -104,14 +126,36 @@ describe('dashboard summary: outbound block (P7)', () => {
     expect(JSON.stringify(d.outbound)).not.toMatch(/paise|cost|value/i);
   });
 
+  it('adds packing and dispatch figures (P8)', async () => {
+    const { service } = harness();
+    const d = await service.dashboard(ctx(null));
+    expect(d.outbound.packing).toMatchObject({
+      openPackages: 2,
+      unpackRequired: 1,
+      putBackOrders: 1,
+    });
+    expect(d.outbound.dispatch).toMatchObject({
+      openManifests: 1,
+      dispatchedPackagesToday: 7,
+      exceptions: 1,
+    });
+  });
+
   it('scopes the outbound queries to the caller locations, like the other blocks', async () => {
     const { service, calls } = harness();
     await service.dashboard(ctx([BLR]));
     const outbound = calls.filter(
-      (c) => c.sql.includes('outbound_orders') || c.sql.includes('picklists'),
+      (c) =>
+        (c.sql.includes('outbound_orders') || c.sql.includes('picklists')) &&
+        !c.sql.includes('wms.packages'),
     );
     expect(outbound).toHaveLength(2);
     for (const c of outbound) expect(c.params.slice(0, 3)).toEqual([ORG, [BLR], OUTBOUND_STAGES]);
+    const p8 = calls.filter(
+      (c) => c.sql.includes('wms.packages') || c.sql.includes('wms.manifests'),
+    );
+    expect(p8).toHaveLength(2);
+    for (const c of p8) expect(c.params).toEqual([ORG, [BLR]]);
 
     const narrowed = harness();
     await narrowed.service.dashboard(ctx(null), DEL);

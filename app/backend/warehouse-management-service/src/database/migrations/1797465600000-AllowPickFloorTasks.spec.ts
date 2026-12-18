@@ -28,9 +28,10 @@ describe('AllowPickFloorTasks migration (P7-FL-01)', () => {
     expect(sql.at(-1)).toContain(`CHECK ("task_kind" IN ('receive', 'qc', 'putaway'))`);
   });
 
-  it('runs after the outbound migration', () => {
+  it('runs right after the outbound migration', () => {
     const names = WMS_MIGRATIONS.map((m) => m.name);
-    expect(names.indexOf('AllowPickFloorTasks1797465600000')).toBe(names.length - 1);
-    expect(names.indexOf('CreateOutbound1797379200000')).toBe(names.length - 2);
+    expect(names.indexOf('AllowPickFloorTasks1797465600000')).toBe(
+      names.indexOf('CreateOutbound1797379200000') + 1,
+    );
   });
 });

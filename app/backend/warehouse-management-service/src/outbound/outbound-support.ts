@@ -26,6 +26,8 @@ export interface OrderLineSnapshot {
   qty: number;
   omsSkuId?: string | null;
   omsReservationId?: string | null;
+  /** Set when OMS sent a bundle SKU and this is one of its exploded components (P8). */
+  bundle?: { skuId: string; skuCode: string; qty: number; perUnit: number } | null;
 }
 
 export interface WarehouseRow {

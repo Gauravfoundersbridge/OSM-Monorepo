@@ -10,6 +10,7 @@ import { ReservationsService } from '../inventory/reservations/reservations.serv
 import { OutboxService } from '../outbox/outbox.service';
 import { ListReadyQuery, ReturnToOmsDto } from './outbound.dto';
 import { OrderLineSnapshot } from './outbound-support';
+import { PackingService } from './packing.service';
 import { PickingService } from './picking.service';
 
 export interface OutboundOrderRow {
@@ -65,6 +66,7 @@ export class ReadyService {
     private readonly dataSource: DataSource,
     private readonly reservations: ReservationsService,
     private readonly picking: PickingService,
+    private readonly packing: PackingService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
   ) {}
@@ -225,7 +227,8 @@ export class ReadyService {
   /**
    * OMS cancelled or deallocated the order (§9): off the ready list, reservations released.
    * After release the open pick lines are cancelled too; picked units stay in the tote and the
-   * order is flagged for put-back. From packing on, the order is only flagged (unpack is P8).
+   * order is flagged for put-back. From packing on, open packages are dropped and closed ones
+   * get an unpack task (P8); once a package is on a manifest the order is only flagged (RTO).
    */
   async closeFromOms(
     m: EntityManager,
@@ -236,11 +239,12 @@ export class ReadyService {
     if (['returned_to_oms', 'cancelled', 'dispatched'].includes(order.status))
       return { outcome: `already ${order.status}`, released: [] };
     if (['packing', 'packed'].includes(order.status)) {
-      await m.query(
-        `UPDATE wms.outbound_orders SET flagged_at = now(), flag_reason = $2, updated_at = now(), version = version + 1 WHERE id = $1`,
-        [order.id, `OMS ${reason} after packing: unpack needed`],
-      );
-      return { outcome: 'flagged', released: [] };
+      const r = await this.packing.cancelAfterPacking(m, ctx, order, reason);
+      const released =
+        r.outcome === 'cancelled'
+          ? await this.releaseReservations(m, ctx, order, `oms:${reason}`)
+          : [];
+      return { outcome: r.outcome, released };
     }
     let flag: string | null = null;
     if (order.wave_status && order.wave_status !== 'draft') {

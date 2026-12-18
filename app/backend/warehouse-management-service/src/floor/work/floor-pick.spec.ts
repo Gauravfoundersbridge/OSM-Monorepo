@@ -6,6 +6,8 @@ import { GrnsService } from '../../inbound/grns.service';
 import { PutawayService } from '../../inbound/putaway.service';
 import { QcService } from '../../inbound/qc.service';
 import { MovesService } from '../../inventory/operations/moves.service';
+import { DispatchService } from '../../outbound/dispatch.service';
+import { PackingService } from '../../outbound/packing.service';
 import { PickingService } from '../../outbound/picking.service';
 import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
 import { FLOOR_EVENT_KINDS, FloorEventDto } from './floor-work.dto';
@@ -93,6 +95,8 @@ function harness(permissions: WmsPermission[] = ['wms.read', 'wms.picking.execut
     {} as PutawayService,
     {} as MovesService,
     picking as unknown as PickingService,
+    {} as PackingService,
+    {} as DispatchService,
   );
   const session = sessionWith(permissions);
   return {
@@ -257,6 +261,7 @@ describe('floor pick claims (P7-FL-01)', () => {
       {
         assign,
       } as unknown as PickingService,
+      {} as PackingService,
     );
     jest.spyOn(service, 'tasks').mockResolvedValue([
       {
