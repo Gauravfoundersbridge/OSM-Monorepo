@@ -53,7 +53,7 @@ export class DelhiveryAdapter implements CourierAdapter {
           country: req.receiver.country || 'India',
           phone: req.receiver.phone,
           order: req.shipmentNo,
-          payment_mode: req.paymentMode === 'cod' ? 'COD' : 'Prepaid',
+          payment_mode: req.reverse ? 'Pickup' : req.paymentMode === 'cod' ? 'COD' : 'Prepaid',
           return_pin: req.returnAddress.pincode,
           return_city: req.returnAddress.city,
           return_phone: req.returnAddress.phone,

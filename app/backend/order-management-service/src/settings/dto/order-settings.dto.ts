@@ -13,6 +13,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { RETURN_REASONS, ReturnReason } from '@oms/oms-domain';
 
 export class BalancedWeightsDto {
   @IsNumber() @Min(0) @Max(1) cost!: number;
@@ -61,5 +62,43 @@ export class NdrSettingsPatchDto {
   @IsOptional() @IsInt() @Min(0) @Max(1_000_000_000) priorityValuePaise?: number;
   @IsOptional() @IsString() @MaxLength(32) defaultReattemptSlot?: string | null;
   @IsOptional() @IsObject() courierNdrEmails?: Record<string, string>;
+  @IsOptional() @IsInt() @Min(0) version?: number;
+}
+
+/** `PATCH /settings/returns` (design note 08). */
+export class ReturnsSettingsPatchDto {
+  @IsOptional() @IsInt() @Min(0) @Max(365) returnWindowDays?: number;
+  @IsOptional() @IsObject() windowByChannel?: Record<string, number>;
+  @IsOptional() @IsBoolean() autoApprove?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000_000) autoApproveMaxPaise?: number;
+  @IsOptional() @IsArray() @IsIn(RETURN_REASONS, { each: true }) allowedReasons?: ReturnReason[];
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  nonReturnableSkus?: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_000) reverseShippingDeductionPaise?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) restockingFeePercent?: number;
+  @IsOptional() @IsBoolean() requireQc?: boolean;
+  @IsOptional() @IsBoolean() refundOnPickup?: boolean;
+  @IsOptional()
+  @IsIn(['original_payment', 'store_credit'])
+  refundMethodDefault?: 'original_payment' | 'store_credit';
+  @IsOptional() @IsString() @MaxLength(64) returnLocationId?: string | null;
+  @IsOptional() @IsInt() @Min(0) version?: number;
+}
+
+/** `PATCH /settings/refunds`. */
+export class RefundsSettingsPatchDto {
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000_000) autoApproveUpToPaise?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(10_000_000_000) secondApprovalAbovePaise?: number;
+  @IsOptional() @IsInt() @Min(0) version?: number;
+}
+
+/** `PATCH /settings/rto`. */
+export class RtoSettingsPatchDto {
+  @IsOptional() @IsInt() @Min(1) @Max(60) claimAfterDays?: number;
+  @IsOptional() @IsObject() rtoTatDaysByProvider?: Record<string, number>;
+  @IsOptional() @IsInt() @Min(1) @Max(60) defaultRtoTatDays?: number;
   @IsOptional() @IsInt() @Min(0) version?: number;
 }

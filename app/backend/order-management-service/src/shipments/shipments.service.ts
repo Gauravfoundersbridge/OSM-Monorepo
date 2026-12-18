@@ -309,7 +309,11 @@ export class ShipmentsService {
   ): SelectQueryBuilder<Shipment> {
     const b = this.shipments
       .createQueryBuilder('s')
-      .where('s.organisation_id = :organisationId', { organisationId });
+      .where('s.organisation_id = :organisationId', { organisationId })
+      // Return pickups (design note 08) are listed on the return, not with forward shipments.
+      .andWhere('s.direction = :direction', {
+        direction: (q as { direction?: string }).direction === 'reverse' ? 'reverse' : 'forward',
+      });
     if (!forFacet) {
       if (q.tab && q.tab !== 'all')
         b.andWhere('s.status IN (:...tabStatuses)', { tabStatuses: TAB_STATUSES[q.tab] });
@@ -1077,8 +1081,11 @@ export class ShipmentsService {
       invoiceDate: s.invoiceDate,
       pickupLocationName: registered?.courierCode ?? location.code,
       sender,
+      // For a reverse pickup (ClickPost RVP, design note 08) `receiver` is still the customer: it
+      // is the pickup point, and the return address (our location) is where the parcel goes.
       receiver,
       returnAddress: sender,
+      reverse: s.direction === 'reverse',
       packages: packages.map((p) => ({
         packageNo: p.packageNo,
         lengthMm: p.lengthMm,

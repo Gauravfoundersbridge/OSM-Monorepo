@@ -1,3 +1,4 @@
+import { RETURN_REASONS, ReturnReason } from '@oms/oms-domain';
 /**
  * Default OMS order settings (Build Spec 1 §8.8). Money is integer paise; durations are hours
  * unless the name says otherwise. Values are conservative starting points: nothing automatic is
@@ -70,6 +71,68 @@ export const DEFAULT_NDR_SETTINGS: NdrSettings = {
   courierNdrEmails: {},
 };
 
+/** Returns policy (Build Spec 1 §7.2, §10; design note 08). */
+export interface ReturnsSettings {
+  returnWindowDays: number;
+  /** Per-channel window override, e.g. `{ shopify: 15 }`. */
+  windowByChannel: Record<string, number>;
+  autoApprove: boolean;
+  /** Auto-approve only when the refund proposal is at most this. */
+  autoApproveMaxPaise: number;
+  allowedReasons: ReturnReason[];
+  nonReturnableSkus: string[];
+  reverseShippingDeductionPaise: number;
+  restockingFeePercent: number;
+  /** false → the refund starts at `received`, without waiting for QC. */
+  requireQc: boolean;
+  /** Refund at pickup for customers tagged `trusted` (§10 `refund_on_pickup`). */
+  refundOnPickup: boolean;
+  refundMethodDefault: 'original_payment' | 'store_credit';
+  /** Where reverse pickups go; null → the order's ship-from location. */
+  returnLocationId: string | null;
+}
+
+export const DEFAULT_RETURNS_SETTINGS: ReturnsSettings = {
+  returnWindowDays: 7,
+  windowByChannel: {},
+  autoApprove: false,
+  autoApproveMaxPaise: 300000,
+  allowedReasons: [...RETURN_REASONS],
+  nonReturnableSkus: [],
+  reverseShippingDeductionPaise: 0,
+  restockingFeePercent: 0,
+  requireQc: true,
+  refundOnPickup: false,
+  refundMethodDefault: 'original_payment',
+  returnLocationId: null,
+};
+
+/** Refund approval chain by amount (§7.4). */
+export interface RefundsSettings {
+  autoApproveUpToPaise: number;
+  secondApprovalAbovePaise: number;
+}
+
+export const DEFAULT_REFUNDS_SETTINGS: RefundsSettings = {
+  autoApproveUpToPaise: 100000,
+  secondApprovalAbovePaise: 2000000,
+};
+
+/** RTO tracking (§7.3). */
+export interface RtoSettings {
+  /** Days after the expected arrival before a lost-in-RTO claim draft is raised. */
+  claimAfterDays: number;
+  /** RTO transit days per courier provider; missing → the shipment's TAT, else `defaultRtoTatDays`. */
+  rtoTatDaysByProvider: Record<string, number>;
+  defaultRtoTatDays: number;
+}
+
+export const DEFAULT_RTO_SETTINGS: RtoSettings = {
+  claimAfterDays: 7,
+  rtoTatDaysByProvider: {},
+  defaultRtoTatDays: 7,
+};
+
 export const DEFAULT_ALLOCATION_SETTINGS: AllocationSettings = {
   autoAllocateOnConfirm: false,
   courierChosenAt: 'pack',
@@ -113,11 +176,6 @@ const OTHER_SECTIONS = {
   packaging: {
     boxPresets: [],
   },
-  returns: {
-    returnWindowDays: 7,
-    autoApprove: false,
-    refundMethodDefault: 'original_payment',
-  },
   notifications: {
     shipped: { whatsapp: false, email: true, sms: false },
     outForDelivery: { whatsapp: false, email: true, sms: false },
@@ -131,10 +189,20 @@ export type OrderSettings = typeof OTHER_SECTIONS & {
   allocation: AllocationSettings;
   sla: SlaSettings;
   ndr: NdrSettings;
+  returns: ReturnsSettings;
+  refunds: RefundsSettings;
+  rto: RtoSettings;
 };
 
 /** Sections a brand can save today (`PATCH /settings/:section`). */
-export const EDITABLE_SETTINGS_SECTIONS = ['allocation', 'sla', 'ndr'] as const;
+export const EDITABLE_SETTINGS_SECTIONS = [
+  'allocation',
+  'sla',
+  'ndr',
+  'returns',
+  'refunds',
+  'rto',
+] as const;
 export type EditableSettingsSection = (typeof EDITABLE_SETTINGS_SECTIONS)[number];
 
 export const DEFAULT_ORDER_SETTINGS: OrderSettings = {
@@ -145,7 +213,9 @@ export const DEFAULT_ORDER_SETTINGS: OrderSettings = {
   sla: DEFAULT_SLA_SETTINGS,
   invoicing: OTHER_SECTIONS.invoicing,
   packaging: OTHER_SECTIONS.packaging,
-  returns: OTHER_SECTIONS.returns,
+  returns: DEFAULT_RETURNS_SETTINGS,
   notifications: OTHER_SECTIONS.notifications,
   ndr: DEFAULT_NDR_SETTINGS,
+  refunds: DEFAULT_REFUNDS_SETTINGS,
+  rto: DEFAULT_RTO_SETTINGS,
 };

@@ -245,6 +245,8 @@ export class NdrService {
     reached: string[],
     ndrScan: NdrScanFacts | null,
   ): Promise<string | null> {
+    // Return pickups have no NDR desk flow (design note 08).
+    if (shipment.direction === 'reverse') return null;
     const active = await manager
       .getRepository(NdrCase)
       .createQueryBuilder('c')

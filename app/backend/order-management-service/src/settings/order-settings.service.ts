@@ -7,6 +7,9 @@ import {
   AllocationSettingsPatchDto,
   SlaSettingsPatchDto,
   NdrSettingsPatchDto,
+  RefundsSettingsPatchDto,
+  ReturnsSettingsPatchDto,
+  RtoSettingsPatchDto,
 } from './dto/order-settings.dto';
 import {
   DEFAULT_ORDER_SETTINGS,
@@ -26,6 +29,9 @@ const PATCH_DTOS = {
   allocation: AllocationSettingsPatchDto,
   sla: SlaSettingsPatchDto,
   ndr: NdrSettingsPatchDto,
+  returns: ReturnsSettingsPatchDto,
+  refunds: RefundsSettingsPatchDto,
+  rto: RtoSettingsPatchDto,
 } as const;
 
 /** Stored sections merged over the defaults, one level deep (nested objects replaced whole). */
