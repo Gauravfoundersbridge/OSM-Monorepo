@@ -280,6 +280,22 @@ export const WMS_ERROR_CODES = {
   SESSION_IDLE_LOCKED: 401,
   TASK_CLAIMED: 409,
   SYNC_REQUIRED: 409,
+  // P7: outbound I (ready list, waves, picking)
+  WRONG_BIN: 422,
+  WRONG_SKU: 422,
+  WRONG_BATCH: 422,
+  ORDER_NOT_READY: 409,
+  TOTE_IN_USE: 409,
+  // P8: outbound II (packing, unpack, manifests, dispatch)
+  OVER_PACK: 422,
+  BUNDLE_INCOMPLETE: 422,
+  WEIGHT_OUT_OF_TOLERANCE: 422,
+  PHOTO_REQUIRED: 422,
+  LABEL_REQUIRED: 422,
+  AWB_MISMATCH: 422,
+  WRONG_COURIER: 422,
+  MANIFEST_EXCEPTIONS: 422,
+  ALREADY_MANIFESTED: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -306,6 +322,21 @@ export type WmsEventType =
   | 'wms.putaway.completed'
   | 'wms.device.registered'
   | 'wms.device.revoked'
+  | 'wms.wave.created'
+  | 'wms.wave.released'
+  | 'wms.wave.cancelled'
+  | 'wms.picklist.created'
+  | 'wms.picklist.completed'
+  | 'wms.picklist.short_pick'
+  | 'wms.outbound.returned_to_oms'
+  | 'wms.count_task.created'
+  | 'wms.package.packed'
+  | 'wms.package.unpacked'
+  | 'wms.package.dispatch_exception'
+  | 'wms.manifest.scanned'
+  | 'wms.manifest.closed'
+  | 'wms.dispatch.completed'
+  | 'wms.sku.weight_flagged'
   | 'wms.system.ping';
 
 export interface WmsEventEnvelope<TPayload = Record<string, unknown>> {
@@ -637,6 +668,371 @@ export type WmsStationKind = (typeof WMS_STATION_KINDS)[number];
 export type WmsDeviceStatus =
   'pending_registration' | 'online' | 'offline' | 'token_expiring' | 'token_expired' | 'revoked';
 
-/** Floor task kinds the floor app can claim in P6 (pick / pack / count arrive later). */
-export const WMS_FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway'] as const;
+/**
+ * Floor task kinds the floor app can claim: pick since P7; pack (task id = the outbound order)
+ * and dispatch (task id = the manifest) since P8; count and return arrive in P9.
+ */
+export const WMS_FLOOR_TASK_KINDS = [
+  'receive',
+  'qc',
+  'putaway',
+  'pick',
+  'pack',
+  'dispatch',
+] as const;
 export type WmsFloorTaskKind = (typeof WMS_FLOOR_TASK_KINDS)[number];
+
+// ---------------------------------------------------------------- P7: outbound I (ready list, waves, picking)
+
+/** Ready-to-pick projection of an OMS order (task.md §6.4 outbound_orders, §7.7). */
+export const WMS_OUTBOUND_ORDER_STATUSES = [
+  'ready',
+  'waved',
+  'picking',
+  'picked',
+  'packing',
+  'packed',
+  'dispatched',
+  'returned_to_oms',
+  'cancelled',
+] as const;
+export type WmsOutboundOrderStatus = (typeof WMS_OUTBOUND_ORDER_STATUSES)[number];
+
+/**
+ * Stock check on the ready list: every line holds an active WMS reservation (`not_reserved`
+ * otherwise) and the SKU's pickable stock covers its open unpinned claims (`at_risk` otherwise).
+ */
+export const WMS_STOCK_CHECKS = ['ok', 'at_risk', 'not_reserved'] as const;
+export type WmsStockCheck = (typeof WMS_STOCK_CHECKS)[number];
+
+/** Wave kinds; `mixed` = one wave that produced more than one pick-list mode (§16 scenario 3). */
+export const WMS_WAVE_KINDS = ['single', 'batch', 'cluster', 'transfer', 'mixed'] as const;
+export type WmsWaveKind = (typeof WMS_WAVE_KINDS)[number];
+
+export const WMS_WAVE_STATUSES = [
+  'draft',
+  'released',
+  'picking',
+  'picked',
+  'packing',
+  'complete',
+  'cancelled',
+] as const;
+export type WmsWaveStatus = (typeof WMS_WAVE_STATUSES)[number];
+
+/** Pick-list modes (§7.7): one order per tote, one SKU across single-line orders, N orders per cart. */
+export const WMS_PICKLIST_KINDS = ['single', 'batch', 'cluster'] as const;
+export type WmsPicklistKind = (typeof WMS_PICKLIST_KINDS)[number];
+/** `auto`: same-SKU single-line orders → batch, the rest → cluster (a lone leftover → single). */
+export const WMS_WAVE_PICK_MODES = ['auto', 'single', 'batch', 'cluster'] as const;
+export type WmsWavePickMode = (typeof WMS_WAVE_PICK_MODES)[number];
+
+export const WMS_PICKLIST_STATUSES = [
+  'open',
+  'assigned',
+  'in_progress',
+  'completed',
+  'cancelled',
+] as const;
+export type WmsPicklistStatus = (typeof WMS_PICKLIST_STATUSES)[number];
+
+export const WMS_PICKLIST_LINE_STATUSES = ['open', 'picked', 'short', 'cancelled'] as const;
+export type WmsPicklistLineStatus = (typeof WMS_PICKLIST_LINE_STATUSES)[number];
+
+export const WMS_TOTE_STATUSES = ['available', 'in_use', 'inactive'] as const;
+export type WmsToteStatus = (typeof WMS_TOTE_STATUSES)[number];
+
+/** Count tasks: created by a short pick in P7; plans, lines and submission arrive in P9. */
+export const WMS_COUNT_TASK_STATUSES = ['open', 'in_progress', 'submitted', 'cancelled'] as const;
+export type WmsCountTaskStatus = (typeof WMS_COUNT_TASK_STATUSES)[number];
+export const WMS_COUNT_TASK_SOURCES = ['short_pick', 'manual', 'plan'] as const;
+export type WmsCountTaskSource = (typeof WMS_COUNT_TASK_SOURCES)[number];
+
+/** Allocation order (§7.3). */
+export const WMS_ALLOCATION_METHODS = ['fefo', 'fifo'] as const;
+export type WmsAllocationMethod = (typeof WMS_ALLOCATION_METHODS)[number];
+
+/** Wave rule conditions (which ready orders join the wave); every set condition must match. */
+export interface WmsWaveRuleConditions {
+  /** Orders whose courier cut-off is within this many hours (or already past). */
+  cutoffWithinHours?: number;
+  courierAccountIds?: string[];
+  channelIds?: string[];
+  /** Only OMS priority orders. */
+  priorityOnly?: boolean;
+  /** Single-line and multi-line orders are waved separately. */
+  lineMode?: 'single' | 'multi' | 'any';
+}
+
+/** Wave rule outcome (caps and pick-list building). */
+export interface WmsWaveRuleOutcome {
+  pickMode?: WmsWavePickMode;
+  maxOrders?: number;
+  maxLines?: number;
+  /** Orders per cart in cluster mode (one tote slot each). */
+  clusterSize?: number;
+  /** Max orders in one batch pick list. */
+  batchMaxOrders?: number;
+}
+
+/** Ad-hoc wave criteria = rule conditions + outcome; request values override the rule. */
+export type WmsWaveCriteria = WmsWaveRuleConditions & WmsWaveRuleOutcome;
+
+/** Pick strategy: the first active matching rule (priority order) picks FEFO or FIFO. */
+export interface WmsPickStrategyConditions {
+  itemClass?: string;
+  category?: string;
+  skuId?: string;
+  expiryTracked?: boolean;
+}
+export interface WmsPickStrategyOutcome {
+  allocation: WmsAllocationMethod;
+}
+
+/** OMS events WMS consumes for the ready list (task.md §9 "Consumed by WMS"). */
+export const WMS_CONSUMED_OMS_ORDER_EVENTS = [
+  'oms.order.allocated',
+  'oms.order.deallocated',
+  'oms.order.cancelled',
+  'oms.order.updated',
+] as const;
+export type WmsConsumedOmsOrderEvent = (typeof WMS_CONSUMED_OMS_ORDER_EVENTS)[number];
+
+/** `oms.order.allocated` data as order-management-service emits it (plus optional stub fields). */
+export interface OmsOrderAllocatedPayload {
+  orderId: string;
+  orderNo?: string;
+  allocationId?: string | null;
+  locationId: string;
+  channel?: string | null;
+  channelId?: string | null;
+  /**
+   * A line may name a bundle SKU (P8): WMS explodes it into its components, keeping the
+   * order line id; OMS (or the stub) reserves each component under that order line id.
+   */
+  lines: {
+    orderLineId: string;
+    sku?: string;
+    skuId?: string | null;
+    qty: number;
+    reservationId?: string | null;
+  }[];
+  reservationIds?: string[];
+  courier?: { courierAccountId: string; mode?: string | null } | null;
+  cutoffAt?: string | null;
+  priority?: boolean | number;
+  shipBy?: string | null;
+  /** Channel minimum shelf life (§7.3); batches closer to expiry are not allocated. */
+  minShelfLifeDays?: number | null;
+  reason?: string | null;
+}
+
+/** `oms.order.deallocated` / `oms.order.cancelled` data. */
+export interface OmsOrderReleasedPayload {
+  orderId: string;
+  orderNo?: string;
+  reservationIds?: string[];
+  reason?: string | null;
+}
+
+/** `oms.order.updated` data (fields WMS reads; anything else is ignored). */
+export interface OmsOrderUpdatedPayload {
+  orderId: string;
+  orderNo?: string;
+  changes?: string[];
+  priority?: boolean | number;
+  shipBy?: string | null;
+  cutoffAt?: string | null;
+  courier?: { courierAccountId: string; mode?: string | null } | null;
+}
+
+/** `wms.picklist.created` (consumer: OMS). */
+export interface WmsPicklistCreatedPayload {
+  picklistId: string;
+  picklistNo: string;
+  waveId: string;
+  waveNo: string;
+  locationId: string;
+  kind: WmsPicklistKind;
+  orderIds: string[];
+  lines: number;
+  units: number;
+}
+
+/** `wms.picklist.completed` (consumer: OMS). */
+export interface WmsPicklistCompletedPayload {
+  picklistId: string;
+  picklistNo: string;
+  waveId: string;
+  locationId: string;
+  orders: {
+    orderId: string;
+    lines: { orderLineId: string; skuId: string; qtyPicked: number; qtyShort: number }[];
+  }[];
+  shortLines: number;
+}
+
+/** `wms.picklist.short_pick` (consumer: OMS decides split, hold or cancel). */
+export interface WmsPicklistShortPickPayload {
+  picklistId: string;
+  picklistNo: string;
+  waveId: string;
+  locationId: string;
+  orderId: string;
+  orderLineId: string;
+  skuId: string;
+  binId: string;
+  batchId: string | null;
+  qtyShort: number;
+  reasonCode: string;
+  countTaskId: string;
+  reservationId: string | null;
+}
+
+/** `wms.outbound.returned_to_oms` (consumer: OMS re-allocates or holds the order). */
+export interface WmsOrderReturnedToOmsPayload {
+  orderId: string;
+  orderNo: string | null;
+  locationId: string;
+  reasonCode: string;
+  note: string | null;
+  releasedReservationIds: string[];
+}
+
+// ---------------------------------------------------------------- P8: outbound II (packing, manifests, dispatch)
+
+/** Package lifecycle (task.md §6.4 packages): open → closed (packed) → manifested → dispatched. */
+export const WMS_PACKAGE_STATUSES = [
+  'open',
+  'closed',
+  'manifested',
+  'dispatched',
+  'unpacked',
+] as const;
+export type WmsPackageStatus = (typeof WMS_PACKAGE_STATUSES)[number];
+
+/** Where a package weight came from; `manual` is weaker evidence for Recon (§14). */
+export const WMS_WEIGHT_SOURCES = ['scale', 'manual'] as const;
+export type WmsWeightSource = (typeof WMS_WEIGHT_SOURCES)[number];
+
+/**
+ * Weight check against Σ(SKU weight × qty) + box tare, tolerance max(pct × expected, 20 g)
+ * (§7.7). `unchecked`: some SKU has no weight, so there is nothing to compare against.
+ */
+export const WMS_WEIGHT_STATUSES = [
+  'pending',
+  'ok',
+  'out_of_tolerance',
+  'overridden',
+  'unchecked',
+] as const;
+export type WmsWeightStatus = (typeof WMS_WEIGHT_STATUSES)[number];
+
+/** Minimum weight tolerance in grams (§7.7: max(pct × expected, 20 g)). */
+export const WMS_MIN_WEIGHT_TOLERANCE_G = 20;
+/** Weight overrides on one SKU before its weights are flagged for review (§7.7). */
+export const WMS_WEIGHT_OVERRIDES_BEFORE_FLAG = 3;
+/** Packed but not dispatched for this long is a dispatch exception (§7.7). */
+export const WMS_DISPATCH_EXCEPTION_HOURS = 24;
+
+/** WMS-side courier manifest (one open per courier per warehouse). */
+export const WMS_MANIFEST_STATUSES = ['open', 'closed', 'dispatched'] as const;
+export type WmsManifestStatus = (typeof WMS_MANIFEST_STATUSES)[number];
+
+/** OMS shipment events WMS consumes at packing (task.md §9). */
+export const WMS_CONSUMED_OMS_SHIPMENT_EVENTS = ['oms.shipment.label_generated'] as const;
+
+/** `oms.shipment.label_generated` data: the courier label and AWB for one package. */
+export interface OmsShipmentLabelPayload {
+  orderId: string;
+  packageNo: number;
+  shipmentId: string;
+  awb: string;
+  courierAccountId?: string | null;
+}
+
+/** `wms.package.packed` (consumers: OMS, Recon). */
+export interface WmsPackagePackedPayload {
+  packageId: string;
+  packageRef: string;
+  orderId: string;
+  orderNo: string | null;
+  shipmentId: string | null;
+  awb: string | null;
+  courierAccountId: string | null;
+  locationId: string;
+  packageNo: number;
+  packageCount: number;
+  weightG: number;
+  weightSource: WmsWeightSource;
+  expectedWeightG: number | null;
+  weightStatus: WmsWeightStatus;
+  weightOverride: { by: string; reasonCode: string; note: string | null } | null;
+  dims: { lengthMm: number; widthMm: number; heightMm: number } | null;
+  boxPresetId: string | null;
+  photoFileIds: string[];
+  labelFileId: string | null;
+  invoiceFileId: string | null;
+  stationId: string | null;
+  packedBy: string | null;
+  items: {
+    orderLineId: string;
+    skuId: string;
+    batchId: string | null;
+    qty: number;
+    serials: string[];
+    bundleSkuId: string | null;
+  }[];
+  /** True when this close packed the last open units of the order. */
+  orderPacked: boolean;
+}
+
+/** `wms.package.unpacked` (consumer: OMS). */
+export interface WmsPackageUnpackedPayload {
+  packageId: string;
+  packageRef: string;
+  orderId: string;
+  locationId: string;
+  reason: string;
+  /** `restock`: units went back to stock (order cancelled); `repack`: back to picked. */
+  outcome: 'restock' | 'repack' | 'discarded_open';
+}
+
+/** `wms.manifest.scanned` (consumer: OMS). */
+export interface WmsManifestScannedPayload {
+  manifestId: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  courierAccountId: string;
+  locationId: string;
+  packageIds: string[];
+  awbs: string[];
+}
+
+/** `wms.manifest.closed` (consumer: OMS). */
+export interface WmsManifestClosedPayload {
+  manifestId: string;
+  manifestNo: string;
+  courierAccountId: string;
+  locationId: string;
+  packageIds: string[];
+  exceptions: { packageId: string; awb: string | null; orderId: string }[];
+  exceptionsAcceptedBy: string | null;
+}
+
+/** `wms.dispatch.completed` (consumers: OMS, Books via OMS). */
+export interface WmsDispatchCompletedPayload {
+  manifestId: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  courierAccountId: string;
+  locationId: string;
+  packageIds: string[];
+  orderIds: string[];
+  signature: {
+    courierRepName: string;
+    signatureFileId: string | null;
+    vehicleNo: string | null;
+    signedAt: string;
+  };
+}

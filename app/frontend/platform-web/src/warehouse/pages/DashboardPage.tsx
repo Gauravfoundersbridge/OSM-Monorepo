@@ -8,6 +8,7 @@ import {
 } from '../api/warehouseApi';
 import type { DashboardSummary } from '../api/types';
 import type { Tone } from '../components/kit-utils';
+import { formatDateTime } from './page-utils';
 import {
   ErrorState,
   PageHeader,
@@ -30,11 +31,11 @@ const inr = new Intl.NumberFormat('en-IN', {
  * "show all metrics", the inbound flow as a pipeline, stock by state beside what needs attention,
  * then expiry, movements and what comes next; system checks fold away at the bottom.
  * Stock, bin and expiry KPIs are live aggregates from GET /wms/dashboard/summary (P3), inbound
- * from P5. KPIs whose data arrives in a later phase show that phase instead of a fake number.
+ * from P5, outbound by stage and short picks from P7, packing and dispatch from P8. KPIs whose
+ * data arrives in a later phase
+ * show that phase instead of a fake number.
  */
 const LATER_KPIS: { label: string; from: string }[] = [
-  { label: 'Outbound by stage vs cut-off', from: 'P7' },
-  { label: 'Short picks', from: 'P7' },
   { label: 'Count variances pending', from: 'P9' },
   { label: 'Returns pending grading', from: 'P9' },
   { label: 'Station health', from: 'P6' },
@@ -47,6 +48,28 @@ const BUCKETS: { key: DashboardSummary['expiry'][number]['bucket']; label: strin
     { key: '30to90', label: '31–90 days', tone: 'amber' },
     { key: 'gt90', label: '> 90 days', tone: 'green' },
   ];
+
+/** Outbound stages on the dashboard: ready → wave → picking → picked → packing → packed. */
+const OUTBOUND_FLOW: {
+  stage: 'ready' | 'waved' | 'picking' | 'picked' | 'packing' | 'packed';
+  label: string;
+  to: string;
+}[] = [
+  { stage: 'ready', label: 'Ready to pick', to: '/warehouse/outbound/ready' },
+  { stage: 'waved', label: 'In a wave', to: '/warehouse/outbound/ready?status=waved' },
+  { stage: 'picking', label: 'Picking', to: '/warehouse/outbound/ready?status=picking' },
+  { stage: 'picked', label: 'Picked', to: '/warehouse/outbound/ready?status=picked' },
+  { stage: 'packing', label: 'Packing', to: '/warehouse/outbound/pack?status=packing' },
+  { stage: 'packed', label: 'Packed', to: '/warehouse/outbound/packed' },
+];
+
+/** One line under a stage: cut-off pressure first, otherwise the units in it. */
+function cutoffHint(s: { units: number; pastCutoff: number; dueSoon: number }): string {
+  const parts = [`${fmt.format(s.units)} units`];
+  if (s.pastCutoff) parts.push(`${s.pastCutoff} past cut-off`);
+  if (s.dueSoon) parts.push(`${s.dueSoon} due within 2 h`);
+  return parts.join(' · ');
+}
 
 const REASON_LABELS: Record<string, string> = {
   opening_balance: 'Opening balance',
@@ -185,6 +208,14 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
 
   const inbound = d.inbound;
   const ops = d.operations;
+  const outbound = d.outbound;
+  const packing = outbound?.packing;
+  const dispatch = outbound?.dispatch;
+  const stage = (key: string) => outbound?.stages.find((x) => x.stage === key);
+  const pastCutoff = OUTBOUND_FLOW.reduce((n, f) => n + (stage(f.stage)?.pastCutoff ?? 0), 0);
+  const nextCutoff = OUTBOUND_FLOW.map((f) => stage(f.stage)?.nextCutoffAt)
+    .filter((x): x is string => !!x)
+    .sort()[0];
   return (
     <>
       {/* Headline strip: the numbers a warehouse head checks first, in one row. */}
@@ -347,6 +378,93 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
         </section>
       )}
 
+      {/* Outbound as one flow against cut-offs: ready → wave → picking → picked → packed. */}
+      {outbound && (
+        <section className="wd-panel" aria-label="Outbound flow">
+          <div className="wd-panel-head">
+            <h2>
+              Outbound flow{' '}
+              <span className="live">
+                {nextCutoff ? `next cut-off ${formatDateTime(nextCutoff)}` : 'no cut-off pending'}
+              </span>
+            </h2>
+            <Link className="wms-btn" to="/warehouse/outbound/waves">
+              {outbound.draftWaves
+                ? `${outbound.draftWaves} draft wave${outbound.draftWaves === 1 ? '' : 's'}`
+                : 'Waves'}
+            </Link>
+          </div>
+          <ol className="wd-flow">
+            {OUTBOUND_FLOW.map((f) => {
+              const s = stage(f.stage);
+              return (
+                <li key={f.stage}>
+                  <span className="step">{f.label}</span>
+                  <Link className="n" to={f.to} aria-label={`${f.label}: ${s?.orders ?? 0} orders`}>
+                    {fmt.format(s?.orders ?? 0)}
+                  </Link>
+                  <span className="hint">
+                    {s ? cutoffHint(s) : '0 units'}
+                    {f.stage === 'picking' &&
+                      ` · ${outbound.openPicklists} pick list${outbound.openPicklists === 1 ? '' : 's'} open`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {/* P8: packing and dispatch, today and what is waiting. */}
+      {packing && dispatch && (
+        <section className="wd-panel" aria-label="Packing and dispatch">
+          <div className="wd-panel-head">
+            <h2>Packing and dispatch</h2>
+            <Link className="wms-btn" to="/warehouse/outbound/manifests">
+              {dispatch.openManifests
+                ? `${dispatch.openManifests} open manifest${dispatch.openManifests === 1 ? '' : 's'}`
+                : 'Manifests'}
+            </Link>
+          </div>
+          <div className="wd-strip">
+            <Stat
+              label="Boxes being packed"
+              value={
+                <Link to="/warehouse/outbound/pack?status=packing">
+                  {fmt.format(packing.openPackages)}
+                </Link>
+              }
+              hint={`${fmt.format(packing.packedToday)} packed today`}
+            />
+            <Stat
+              label="Packed, awaiting manifest"
+              value={
+                <Link to="/warehouse/outbound/packed">{fmt.format(packing.awaitingManifest)}</Link>
+              }
+              hint="Closed boxes not yet scanned onto a manifest"
+            />
+            <Stat
+              label="Awaiting courier signature"
+              value={
+                <Link to="/warehouse/outbound/manifests?status=closed">
+                  {fmt.format(dispatch.awaitingSignature)}
+                </Link>
+              }
+              hint="Closed manifests"
+            />
+            <Stat
+              label="Dispatched today"
+              value={
+                <Link to="/warehouse/outbound/dispatch-log">
+                  {fmt.format(dispatch.dispatchedPackagesToday)}
+                </Link>
+              }
+              hint={`${fmt.format(dispatch.dispatchedOrdersToday)} orders · ${fmt.format(packing.weightOverridesToday)} weight override${packing.weightOverridesToday === 1 ? '' : 's'} today`}
+            />
+          </div>
+        </section>
+      )}
+
       <div className="wd-cols">
         <section className="wd-panel">
           <div className="wd-panel-head">
@@ -402,6 +520,58 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
                 detail="Expected date has passed"
                 tone="warn"
               />
+            )}
+            {outbound && (
+              <>
+                <Attention
+                  label="Orders past cut-off"
+                  count={pastCutoff}
+                  to="/warehouse/outbound/ready?status=all"
+                  detail="Still in the warehouse after their cut-off"
+                  tone="bad"
+                />
+                <Attention
+                  label="Short picks today"
+                  count={outbound.shortLinesToday}
+                  to="/warehouse/outbound/picklists?view=counts"
+                  detail={`${fmt.format(outbound.shortUnitsToday)} units · ${outbound.openShortCounts} bin count${outbound.openShortCounts === 1 ? '' : 's'} open`}
+                  tone="warn"
+                />
+                <Attention
+                  label="Unassigned pick lists"
+                  count={outbound.unassignedPicklists}
+                  to="/warehouse/outbound/picklists?view=unassigned"
+                  detail={`${outbound.openPicklists} open in total`}
+                  tone="warn"
+                />
+                {packing && (
+                  <>
+                    <Attention
+                      label="Unpack and put-back"
+                      count={packing.unpackRequired + packing.putBackOrders}
+                      to="/warehouse/outbound/pack?view=unpack"
+                      detail={`${packing.unpackRequired} package${packing.unpackRequired === 1 ? '' : 's'} to unpack · ${packing.putBackOrders} order${packing.putBackOrders === 1 ? '' : 's'} to put back`}
+                      tone="warn"
+                    />
+                    <Attention
+                      label="SKU weights flagged"
+                      count={packing.flaggedSkuWeights}
+                      to="/warehouse/outbound/pack?view=weights"
+                      detail="Overridden 3 times: check the catalogue weight"
+                      tone="warn"
+                    />
+                  </>
+                )}
+                {dispatch && (
+                  <Attention
+                    label="Packed over 24 h, not dispatched"
+                    count={dispatch.exceptions}
+                    to="/warehouse/outbound/packed?view=exceptions"
+                    detail="Dispatch exceptions"
+                    tone="bad"
+                  />
+                )}
+              </>
             )}
             <Attention
               label="Reservations expiring within 2 h"

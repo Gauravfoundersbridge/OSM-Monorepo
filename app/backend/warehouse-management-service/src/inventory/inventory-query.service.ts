@@ -21,6 +21,44 @@ const UTIL_SQL = `(CASE bt.capacity_measure WHEN 'units' THEN b.used_units * 100
 /** inventory_items row `i` is covered by an active hold (task.md §7.5). */
 const HELD_SQL = `wms.position_held(i.organisation_id, i.id, i.location_id, i.bin_id, i.sku_id, i.batch_id)`;
 
+/** Outbound orders still in the warehouse's hands, in flow order (dashboard, task.md §10). */
+export const OUTBOUND_STAGES = [
+  'ready',
+  'waved',
+  'picking',
+  'picked',
+  'packing',
+  'packed',
+] as const;
+export type OutboundStage = (typeof OUTBOUND_STAGES)[number];
+
+export interface OutboundStageRow {
+  stage: OutboundStage;
+  orders: number;
+  units: number;
+  /** Cut-off already passed. */
+  pastCutoff: number;
+  /** Cut-off within the next 2 hours. */
+  dueSoon: number;
+  nextCutoffAt: string | null;
+}
+
+/** Every stage once, in flow order; stages with no orders read as zero. */
+export function outboundStages(rows: Partial<OutboundStageRow>[]): OutboundStageRow[] {
+  const byStage = new Map(rows.map((r) => [r.stage, r]));
+  return OUTBOUND_STAGES.map((stage) => {
+    const r = byStage.get(stage);
+    return {
+      stage,
+      orders: r?.orders ?? 0,
+      units: r?.units ?? 0,
+      pastCutoff: r?.pastCutoff ?? 0,
+      dueSoon: r?.dueSoon ?? 0,
+      nextCutoffAt: r?.nextCutoffAt ? new Date(r.nextCutoffAt).toISOString() : null,
+    };
+  });
+}
+
 /** Read side of the stock engine (P3-BE-06/07/08). Never writes. */
 @Injectable()
 export class InventoryQueryService {
@@ -499,6 +537,71 @@ export class InventoryQueryService {
           AND t.created_at < now() - make_interval(hours => wp.putaway_ageing_hours)`,
       p,
     );
+    // P7: outbound by stage against cut-offs, pick work and short picks (task.md §10).
+    const stageRows = await this.dataSource.query(
+      `SELECT status AS stage, count(*)::int AS orders, coalesce(sum(unit_count), 0)::float AS units,
+              count(*) FILTER (WHERE cutoff_at < now())::int AS "pastCutoff",
+              count(*) FILTER (WHERE cutoff_at >= now() AND cutoff_at < now() + interval '2 hours')::int AS "dueSoon",
+              min(cutoff_at) FILTER (WHERE cutoff_at >= now()) AS "nextCutoffAt"
+         FROM wms.outbound_orders WHERE organisation_id = $1 AND ($2::uuid[] IS NULL OR location_id = ANY($2))
+          AND status = ANY($3) GROUP BY status`,
+      [...p, OUTBOUND_STAGES],
+    );
+    const [picking] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.waves WHERE organisation_id = $1 AND status = 'draft'
+                 AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "draftWaves",
+              (SELECT count(*)::int FROM wms.picklists WHERE organisation_id = $1
+                 AND status IN ('open', 'assigned', 'in_progress') AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "openPicklists",
+              (SELECT count(*)::int FROM wms.picklists WHERE organisation_id = $1 AND status = 'open'
+                 AND assigned_to IS NULL AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "unassignedPicklists",
+              (SELECT count(*)::int FROM wms.picklist_lines pl JOIN wms.picklists l ON l.id = pl.picklist_id
+                 WHERE l.organisation_id = $1 AND ($2::uuid[] IS NULL OR l.location_id = ANY($2))
+                 AND pl.qty_short > 0 AND pl.updated_at >= current_date) AS "shortLinesToday",
+              (SELECT coalesce(sum(pl.qty_short), 0)::float FROM wms.picklist_lines pl JOIN wms.picklists l ON l.id = pl.picklist_id
+                 WHERE l.organisation_id = $1 AND ($2::uuid[] IS NULL OR l.location_id = ANY($2))
+                 AND pl.qty_short > 0 AND pl.updated_at >= current_date) AS "shortUnitsToday",
+              (SELECT count(*)::int FROM wms.count_tasks WHERE organisation_id = $1 AND source = 'short_pick'
+                 AND status IN ('open', 'in_progress') AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "openShortCounts",
+              (SELECT count(*)::int FROM wms.outbound_orders WHERE organisation_id = $1 AND has_short
+                 AND status = ANY($3) AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "ordersWithShort",
+              (SELECT count(*)::int FROM wms.outbound_orders WHERE organisation_id = $1 AND flagged_at IS NOT NULL
+                 AND status = ANY($3) AND ($2::uuid[] IS NULL OR location_id = ANY($2))) AS "flaggedOrders"`,
+      [...p, OUTBOUND_STAGES],
+    );
+    // P8: packing work, weight evidence and dispatch (task.md §10 "outbound by stage").
+    const inScope = `organisation_id = $1 AND ($2::uuid[] IS NULL OR location_id = ANY($2))`;
+    const [packing] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'open') AS "openPackages",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status IN ('closed', 'manifested', 'dispatched')
+                 AND closed_at >= current_date) AS "packedToday",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'closed'
+                 AND unpack_required_at IS NULL) AS "awaitingManifest",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'closed'
+                 AND unpack_required_at IS NOT NULL) AS "unpackRequired",
+              (SELECT count(*)::int FROM wms.outbound_orders o WHERE o.organisation_id = $1 AND ($2::uuid[] IS NULL OR o.location_id = ANY($2))
+                 AND o.status IN ('cancelled', 'returned_to_oms') AND o.put_back_at IS NULL
+                 AND EXISTS (SELECT 1 FROM wms.picklist_lines x WHERE x.outbound_order_id = o.id AND x.qty_picked > 0)
+                 AND (SELECT coalesce(sum(x.qty_picked), 0) FROM wms.picklist_lines x WHERE x.outbound_order_id = o.id)
+                   > (SELECT coalesce(sum(pi.qty), 0) FROM wms.package_items pi JOIN wms.packages p ON p.id = pi.package_id
+                       WHERE pi.outbound_order_id = o.id AND p.status <> 'unpacked')) AS "putBackOrders",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND weight_override_at >= current_date) AS "weightOverridesToday",
+              (SELECT count(DISTINCT pi.sku_id)::int FROM wms.package_items pi JOIN wms.packages p ON p.id = pi.package_id
+                 JOIN wms.skus s ON s.id = pi.sku_id
+                WHERE p.organisation_id = $1 AND ($2::uuid[] IS NULL OR p.location_id = ANY($2))
+                  AND s.weight_flagged_at IS NOT NULL) AS "flaggedSkuWeights"`,
+      p,
+    );
+    const [dispatch] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.manifests WHERE ${inScope} AND status = 'open') AS "openManifests",
+              (SELECT count(*)::int FROM wms.manifests WHERE ${inScope} AND status = 'closed') AS "awaitingSignature",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status = 'dispatched'
+                 AND dispatched_at >= current_date) AS "dispatchedPackagesToday",
+              (SELECT count(*)::int FROM wms.outbound_orders WHERE ${inScope} AND status = 'dispatched'
+                 AND dispatched_at >= current_date) AS "dispatchedOrdersToday",
+              (SELECT count(*)::int FROM wms.packages WHERE ${inScope} AND status IN ('closed', 'manifested')
+                 AND dispatch_exception_at IS NOT NULL) AS exceptions`,
+      p,
+    );
     return {
       stock,
       bins,
@@ -509,6 +612,12 @@ export class InventoryQueryService {
       negativeRisk: lowStock,
       operations,
       inbound: { ...inbound, putawayAgeing: ageing },
+      outbound: {
+        stages: outboundStages(stageRows),
+        ...picking,
+        packing: packing ?? null,
+        dispatch: dispatch ?? null,
+      },
     };
   }
 }

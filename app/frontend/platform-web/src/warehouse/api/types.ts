@@ -475,6 +475,43 @@ export interface DashboardSummary {
     putawayOpen: number;
     putawayAgeing: { tasks: number; units: number; oldest: string | null };
   };
+  /** P7: outbound by stage against cut-offs, pick work and short picks; P8 packing and dispatch. No costs. */
+  outbound?: {
+    stages: {
+      stage: 'ready' | 'waved' | 'picking' | 'picked' | 'packing' | 'packed';
+      orders: number;
+      units: number;
+      pastCutoff: number;
+      dueSoon: number;
+      nextCutoffAt: string | null;
+    }[];
+    draftWaves: number;
+    openPicklists: number;
+    unassignedPicklists: number;
+    shortLinesToday: number;
+    shortUnitsToday: number;
+    openShortCounts: number;
+    ordersWithShort: number;
+    flaggedOrders: number;
+    /** P8: packing work and weight evidence. */
+    packing?: {
+      openPackages: number;
+      packedToday: number;
+      awaitingManifest: number;
+      unpackRequired: number;
+      putBackOrders: number;
+      weightOverridesToday: number;
+      flaggedSkuWeights: number;
+    };
+    /** P8: manifests and dispatch; `exceptions` = packed over 24 h and not dispatched. */
+    dispatch?: {
+      openManifests: number;
+      awaitingSignature: number;
+      dispatchedPackagesToday: number;
+      dispatchedOrdersToday: number;
+      exceptions: number;
+    };
+  };
 }
 
 // ---------------------------------------------------------------- P4: inventory screens
@@ -1376,4 +1413,611 @@ export interface LookupResult {
     fromBin: string | null;
     toBin: string | null;
   }[];
+}
+
+// ---------------------------------------------------------------- outbound I (P7-FE-01)
+
+export type OutboundOrderStatus =
+  | 'ready'
+  | 'waved'
+  | 'picking'
+  | 'picked'
+  | 'packing'
+  | 'packed'
+  | 'dispatched'
+  | 'returned_to_oms'
+  | 'cancelled';
+export type StockCheck = 'ok' | 'at_risk' | 'not_reserved';
+export type WaveStatus =
+  'draft' | 'released' | 'picking' | 'picked' | 'packing' | 'complete' | 'cancelled';
+export type WaveKind = 'single' | 'batch' | 'cluster' | 'transfer' | 'mixed';
+export type PicklistKind = 'single' | 'batch' | 'cluster';
+export type PicklistStatus = 'open' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+export type WavePickMode = 'auto' | 'single' | 'batch' | 'cluster';
+
+/** GET /wms/outbound/ready row: an OMS order allocated to this warehouse. */
+export interface ReadyOrderRow {
+  id: string;
+  orderId: string;
+  orderNo: string | null;
+  status: OutboundOrderStatus;
+  locationId: string;
+  locationCode: string;
+  channelId: string | null;
+  courierAccountId: string | null;
+  courierMode: string | null;
+  cutoffAt: string | null;
+  priority: number;
+  shipBy: string | null;
+  minShelfLifeDays: number | null;
+  lineCount: number;
+  unitCount: number;
+  lines: { orderLineId: string; skuId: string; skuCode: string; qty: number }[];
+  waveId: string | null;
+  waveNo: string | null;
+  allocatedAt: string;
+  hasShort: boolean;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  closedAt: string | null;
+  closedReason: string | null;
+  closedNote: string | null;
+  version: number;
+  cutoffMissed: boolean;
+  stockCheck: StockCheck | null;
+}
+
+export interface ReadySummary {
+  orders: number;
+  units: number;
+  ok: number;
+  atRisk: number;
+  notReserved: number;
+  cutoffMissed: number;
+}
+export type ReadyList = ListResponse<ReadyOrderRow> & { summary: ReadySummary };
+
+/** Wave rule conditions + outcome; ad-hoc criteria override the chosen rule's. */
+export interface WaveCriteria {
+  cutoffWithinHours?: number;
+  courierAccountIds?: string[];
+  channelIds?: string[];
+  priorityOnly?: boolean;
+  lineMode?: 'single' | 'multi' | 'any';
+  pickMode?: WavePickMode;
+  maxOrders?: number;
+  maxLines?: number;
+  clusterSize?: number;
+  batchMaxOrders?: number;
+}
+
+export interface WaveRule {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  name: string;
+  priority: number;
+  conditions: WaveCriteria;
+  outcome: WaveCriteria;
+  isActive: boolean;
+  version: number;
+}
+
+export interface WaveRequest {
+  locationId: string;
+  ruleId?: string;
+  criteria?: WaveCriteria;
+  orderIds?: string[];
+}
+
+export interface WaveExcluded {
+  orderId: string;
+  orderNo: string | null;
+  reason: 'not_reserved' | 'stock_short';
+  skuId: string;
+  skuCode: string | null;
+  shortQty: number | null;
+}
+
+export interface WaveTotals {
+  orders: number;
+  lines: number;
+  units: number;
+  picklists: number;
+  picklistsByKind: Partial<Record<PicklistKind, number>>;
+}
+
+/** POST /wms/waves/preview: what a wave would hold, nothing written. */
+export interface WavePreview {
+  locationId: string;
+  ruleId: string | null;
+  criteria: WaveCriteria;
+  readyOrders: number;
+  matched: number;
+  cappedOut: number;
+  kind: WaveKind | null;
+  totals: WaveTotals;
+  excluded: WaveExcluded[];
+  picklists: {
+    kind: PicklistKind;
+    orderIds: string[];
+    lineCount: number;
+    units: number;
+    bins: number;
+  }[];
+}
+
+export interface WaveRow {
+  id: string;
+  waveNo: string;
+  kind: WaveKind;
+  status: WaveStatus;
+  locationId: string;
+  locationCode: string;
+  ruleId: string | null;
+  ruleName: string | null;
+  criteria: WaveCriteria;
+  orderCount: number;
+  lineCount: number;
+  unitCount: number;
+  picklistCount: number;
+  releasedAt: string | null;
+  releasedByName: string | null;
+  completedAt: string | null;
+  cancelledReason: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  version: number;
+}
+
+export interface WaveDetail extends WaveRow {
+  orders: {
+    id: string;
+    orderId: string;
+    orderNo: string | null;
+    status: OutboundOrderStatus;
+    cutoffAt: string | null;
+    courierAccountId: string | null;
+    channelId: string | null;
+    priority: number;
+    lineCount: number;
+    unitCount: number;
+    hasShort: boolean;
+    flagReason: string | null;
+  }[];
+  picklists: {
+    id: string;
+    picklistNo: string;
+    kind: PicklistKind;
+    status: PicklistStatus;
+    orderCount: number;
+    lineCount: number;
+    unitCount: number;
+    assignedTo: string | null;
+    assignedToName: string | null;
+    unitsPicked: number;
+    unitsShort: number;
+  }[];
+}
+
+export interface PicklistRow {
+  id: string;
+  picklistNo: string;
+  kind: PicklistKind;
+  status: PicklistStatus;
+  locationId: string;
+  locationCode: string;
+  waveId: string;
+  waveNo: string;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  toteCodes: string[] | null;
+  orderCount: number;
+  lineCount: number;
+  unitCount: number;
+  unitsPicked: number;
+  unitsShort: number;
+  binCount: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  binVisits: number | null;
+  durationS: number | null;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface PicklistLineRow {
+  id: string;
+  sequence: number;
+  status: 'open' | 'picked' | 'short' | 'cancelled';
+  orderId: string;
+  orderNo: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  binId: string;
+  binCode: string;
+  zoneCode: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  qtyToPick: number;
+  qtyPicked: number;
+  qtyShort: number;
+  remaining: number;
+  toteSlot: number | null;
+  toteCode: string | null;
+  shortReason: string | null;
+  skippedAt: string | null;
+  pickedAt: string | null;
+  pickedByName: string | null;
+}
+
+export interface PicklistDetail extends PicklistRow {
+  lines: PicklistLineRow[];
+  totes: { id: string; code: string; status: string }[];
+  next: {
+    binId: string;
+    binCode: string;
+    zoneCode: string;
+    lineIds: string[];
+    remaining: number;
+  } | null;
+}
+
+export interface CountTaskRow {
+  id: string;
+  taskNo: string;
+  locationId: string;
+  locationCode: string;
+  binId: string;
+  binCode: string;
+  source: 'short_pick' | 'manual' | 'plan';
+  sourceRef: string | null;
+  reasonCode: string | null;
+  status: 'open' | 'in_progress' | 'submitted' | 'cancelled';
+  assignedTo: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------- P8: outbound II (packing, unpack, manifests, dispatch)
+
+export type PackageStatus = 'open' | 'closed' | 'manifested' | 'dispatched' | 'unpacked';
+export type WeightSource = 'scale' | 'manual';
+export type WeightStatus = 'pending' | 'ok' | 'out_of_tolerance' | 'overridden' | 'unchecked';
+export type ManifestStatus = 'open' | 'closed' | 'dispatched';
+
+export interface PackageItem {
+  id: string;
+  orderLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  binId: string;
+  binCode: string;
+  qty: number;
+  serials: string[];
+  bundleSkuId: string | null;
+}
+
+/** GET /wms/packages/:id (list rows carry `items: []`). */
+export interface PackageDetail {
+  id: string;
+  ref: string;
+  outboundOrderId: string;
+  orderId: string;
+  orderNo: string | null;
+  locationId: string;
+  locationCode: string;
+  packageNo: number;
+  packageCount: number;
+  status: PackageStatus;
+  stationId: string | null;
+  stationCode: string | null;
+  boxPresetId: string | null;
+  boxCode: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightG: number | null;
+  weightSource: WeightSource | null;
+  expectedWeightG: number | null;
+  expectedWeightMinG: number | null;
+  expectedWeightMaxG: number | null;
+  weightStatus: WeightStatus;
+  weightOverrideBy: string | null;
+  weightOverrideByName: string | null;
+  weightOverrideReason: string | null;
+  weightOverrideNote: string | null;
+  photoFileIds: string[];
+  labelFileId: string | null;
+  invoiceFileId: string | null;
+  awb: string | null;
+  shipmentId: string | null;
+  courierAccountId: string | null;
+  labelPrintedAt: string | null;
+  labelStale: boolean;
+  awbVerifiedAt: string | null;
+  manifestId: string | null;
+  manifestNo: string | null;
+  packedBy: string | null;
+  packedByName: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  dispatchedAt: string | null;
+  unpackRequiredAt: string | null;
+  unpackReason: string | null;
+  unpackedAt: string | null;
+  dispatchExceptionAt: string | null;
+  clientEventId: string | null;
+  units: number;
+  items: PackageItem[];
+  version: number;
+}
+
+/** GET /wms/pack-queue row. */
+export interface PackQueueRow {
+  id: string;
+  orderId: string;
+  orderNo: string | null;
+  locationId: string;
+  locationCode: string;
+  status: string;
+  courierAccountId: string | null;
+  channelId: string | null;
+  cutoffAt: string | null;
+  cutoffMissed: boolean;
+  priority: number;
+  waveId: string | null;
+  waveNo: string | null;
+  lineCount: number;
+  unitsPicked: number;
+  unitsPacked: number;
+  unitsToPack: number;
+  packageCount: number;
+  openPackageId: string | null;
+  toteCodes: string[];
+  hasBundle: boolean;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  updatedAt: string;
+}
+export type PackQueueList = ListResponse<PackQueueRow> & {
+  summary: { orders: number; units: number; pastCutoff: number; packing: number };
+};
+
+export interface PackBox {
+  id: string;
+  code: string;
+  name: string;
+  lengthMm: number;
+  widthMm: number;
+  heightMm: number;
+  tareG: number;
+  maxWeightG: number | null;
+}
+
+export interface PackLine {
+  orderLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  imageUrl: string | null;
+  unitWeightG: number | null;
+  isBatchTracked: boolean;
+  isSerialCaptured: boolean;
+  barcodes: { barcode: string; kind: string; qtyPer: number }[];
+  picked: number;
+  packed: number;
+  remaining: number;
+  bundle: null | {
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    perUnit: number;
+    bundleQty: number;
+  };
+  batches: {
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    picked: number;
+    packed: number;
+    remaining: number;
+  }[];
+}
+
+/** GET /wms/pack-queue/:orderId: everything the desk packer needs for one order. */
+export interface PackSession {
+  order: {
+    id: string;
+    orderId: string;
+    orderNo: string | null;
+    status: string;
+    locationId: string;
+    locationCode: string;
+    courierAccountId: string | null;
+    channelId: string | null;
+    cutoffAt: string | null;
+    flaggedAt: string | null;
+    flagReason: string | null;
+    toteCodes: string[];
+  };
+  lines: PackLine[];
+  bundles: {
+    orderLineId: string;
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    qty: number;
+    components: { skuId: string; skuCode: string; perUnit: number }[];
+  }[];
+  packages: PackageDetail[];
+  boxes: PackBox[];
+  settings: { weightTolerancePct: number; minToleranceG: number; photoRequired: boolean };
+  complete: boolean;
+}
+
+export interface PackItemResult {
+  package: PackageDetail;
+  added: {
+    itemId: string;
+    orderLineId: string;
+    skuId: string;
+    batchId: string | null;
+    qty: number;
+  }[];
+  remaining: number;
+  warnings: string[];
+}
+export interface LabelResult {
+  package: PackageDetail;
+  awb: string;
+  shipmentId: string;
+  zpl: string;
+  pdfBase64: string;
+  labelFileId: string;
+  invoiceFileId: string;
+  reprint: string[];
+}
+export interface CloseResult {
+  package: PackageDetail;
+  orderStatus: string;
+  orderPacked: boolean;
+  postingId: string;
+}
+export interface UnpackResult {
+  package: PackageDetail;
+  outcome: 'restock' | 'repack' | 'discarded_open';
+  postingId: string | null;
+}
+
+export interface PutBackOrder {
+  outboundOrderId: string;
+  orderId: string;
+  orderNo: string | null;
+  status: string;
+  flagReason: string | null;
+  units: number;
+  positions: {
+    skuId: string;
+    skuCode: string;
+    batchId: string | null;
+    batchNo: string | null;
+    binId: string;
+    binCode: string;
+    qty: number;
+  }[];
+}
+export interface UnpackQueue {
+  packages: PackageDetail[];
+  putBack: PutBackOrder[];
+}
+
+export interface WeightFlag {
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  weightG: number | null;
+  flaggedAt: string;
+  overrides: number;
+}
+
+export interface ManifestRow {
+  id: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  locationId: string;
+  locationCode: string;
+  courierAccountId: string;
+  status: ManifestStatus;
+  scannedCount: number;
+  pendingCount: number;
+  exceptionCount: number;
+  createdAt: string;
+  createdByName: string | null;
+  closedAt: string | null;
+  closedByName: string | null;
+  exceptionsAcceptedByName: string | null;
+  exceptionReason: string | null;
+  dispatchedAt: string | null;
+  courierRepName: string | null;
+  version: number;
+}
+export interface ManifestDetail extends ManifestRow {
+  packages: {
+    id: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    orderNo: string | null;
+    packageNo: number;
+    packageCount: number;
+    weightG: number | null;
+    scannedAt: string;
+    scannedByName: string | null;
+  }[];
+  pending: {
+    id: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    orderNo: string | null;
+    packageNo: number;
+    packageCount: number;
+    closedAt: string | null;
+  }[];
+  exceptions: {
+    packageId: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    reason: string;
+  }[];
+  signature: null | {
+    courierRepName: string;
+    vehicleNo: string | null;
+    signatureFileId: string | null;
+    signedAt: string;
+    signedByName: string | null;
+  };
+}
+
+export interface DispatchCourier {
+  courierAccountId: string;
+  packedPackages: number;
+  openManifestId: string | null;
+  openManifestNo: string | null;
+}
+export interface DispatchScanResult {
+  manifest: ManifestRow;
+  package: { id: string; ref: string; awb: string | null; orderId: string };
+  duplicate: boolean;
+}
+export interface SignatureResult {
+  manifest: ManifestDetail;
+  postingId: string;
+  dispatchedPackages: number;
+  dispatchedOrders: number;
+}
+export interface DispatchLogRow {
+  manifestId: string;
+  manifestNo: string;
+  locationCode: string;
+  courierAccountId: string;
+  packageCount: number;
+  orderCount: number;
+  units: number;
+  closedAt: string | null;
+  dispatchedAt: string | null;
+  courierRepName: string | null;
+  vehicleNo: string | null;
+  signatureFileId: string | null;
+  exceptionCount: number;
+  exceptionsAcceptedByName: string | null;
 }

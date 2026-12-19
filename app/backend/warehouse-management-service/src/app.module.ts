@@ -20,6 +20,7 @@ import { OutboxModule } from './outbox/outbox.module';
 import { SystemModule } from './system/system.module';
 import { SetupModule } from './setup/setup.module';
 import { InboundModule } from './inbound/inbound.module';
+import { OutboundModule } from './outbound/outbound.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { FloorModule } from './floor/floor.module';
 import { UsersModule } from './users/users.module';
@@ -88,6 +89,7 @@ import { UsersModule } from './users/users.module';
     SetupModule,
     InventoryModule,
     InboundModule,
+    OutboundModule,
     FloorModule,
     UsersModule,
   ],

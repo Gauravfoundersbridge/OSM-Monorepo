@@ -30,7 +30,12 @@ export class FilesService {
   async upload(
     ctx: Ctx,
     file: UploadedBlob | undefined,
-    meta: { kind: 'photo' | 'document'; locationId?: string; ownerKind?: string; ownerId?: string },
+    meta: {
+      kind: 'photo' | 'document' | 'label' | 'signature';
+      locationId?: string;
+      ownerKind?: string;
+      ownerId?: string;
+    },
   ) {
     if (!file) throw new BadRequestException('Attach a file in the "file" field');
     if (!ALLOWED.includes(file.mimetype))

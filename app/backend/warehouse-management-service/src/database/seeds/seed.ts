@@ -11,6 +11,7 @@ import { DEMO_ORGANISATION_ID, DEMO_USERS } from './demo-users';
 import { seedSetup } from './seed-setup';
 import { seedInbound } from './seed-inbound';
 import { seedOperations } from './seed-operations';
+import { seedOutbound } from './seed-outbound';
 import { seedStock } from './seed-stock';
 
 /**
@@ -72,6 +73,9 @@ async function seed(): Promise<void> {
 
     const inbound = await seedInbound(app, DEMO_ORGANISATION_ID, setup);
     console.log(`  inbound: ${inbound}`);
+
+    const outbound = await seedOutbound(app, DEMO_ORGANISATION_ID, setup);
+    console.log(`  outbound: ${outbound}`);
 
     const violations: { invariant: string; detail: string }[] = await dataSource.query(
       `SELECT * FROM wms.check_invariants($1)`,

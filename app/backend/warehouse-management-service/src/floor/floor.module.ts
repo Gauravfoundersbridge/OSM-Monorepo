@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserLocationScope } from '../access/entities/user-location-scope.entity';
 import { InboundModule } from '../inbound/inbound.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { OutboundModule } from '../outbound/outbound.module';
 import { SetupModule } from '../setup/setup.module';
 import { DevicesController } from './devices/devices.controller';
 import { DevicesService } from './devices/devices.service';
@@ -33,6 +34,7 @@ import { WorkWebController } from './work/work-web.controller';
     SetupModule,
     InboundModule,
     InventoryModule,
+    OutboundModule,
   ],
   controllers: [
     HardwareController,
