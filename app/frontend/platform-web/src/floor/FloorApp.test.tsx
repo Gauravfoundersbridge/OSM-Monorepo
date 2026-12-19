@@ -200,10 +200,11 @@ describe('floor app', () => {
     );
     const putawayTile = await screen.findByRole('button', { name: /Put-away/ });
     expect(putawayTile).toHaveTextContent('1');
-    // Pick, Pack and Dispatch need their permissions; Count is still a later phase.
+    // Pick, Pack, Dispatch, Count and Return need their permissions (P7–P9).
     expect(screen.queryByRole('button', { name: /^Pick/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Pack/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Count/ })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Count/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Return/ })).not.toBeInTheDocument();
   });
 
   it('puts away into another bin with a reason, offline, then sends it when back online', async () => {

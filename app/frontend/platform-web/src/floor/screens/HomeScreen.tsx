@@ -5,7 +5,7 @@ import { Screen } from '../components/Shell';
 import { locallyFinished, useFloor } from '../floor-state';
 import { floorErrorMessage, isOffline } from '../lib/api';
 import { signal } from '../lib/feedback';
-import { QUEUE_PERMISSION, useTaskActions } from '../lib/use-task';
+import { canUseQueue, useTaskActions } from '../lib/use-task';
 import type { DispatchCourier, FloorTask, FloorTaskKind } from '../lib/types';
 
 const QUEUES: { kind: FloorTaskKind | 'move'; label: string; hint: string }[] = [
@@ -15,13 +15,9 @@ const QUEUES: { kind: FloorTaskKind | 'move'; label: string; hint: string }[] = 
   { kind: 'pick', label: 'Pick', hint: 'Released pick lists' },
   { kind: 'pack', label: 'Pack', hint: 'Orders ready to box' },
   { kind: 'dispatch', label: 'Dispatch', hint: 'Courier manifests' },
+  { kind: 'count', label: 'Count', hint: 'Bins to count' },
+  { kind: 'return', label: 'Return', hint: 'Returns and RTOs to grade' },
   { kind: 'move', label: 'Move', hint: 'Bin to bin' },
-];
-
-/** Arrive with later phases (task.md §11): shown so the floor knows they are coming. */
-const LATER = [
-  { label: 'Count', phase: 'P9' },
-  { label: 'Return', phase: 'P9' },
 ];
 
 function useVisibleTasks(): FloorTask[] {
@@ -81,7 +77,7 @@ export function HomeScreen() {
       <section>
         <h2>Queues</h2>
         <div className="fl-tiles">
-          {QUEUES.filter((q) => perms.includes(QUEUE_PERMISSION[q.kind])).map((q) => {
+          {QUEUES.filter((q) => canUseQueue(q.kind, perms)).map((q) => {
             const count = q.kind === 'move' ? null : tasks.filter((t) => t.kind === q.kind).length;
             return (
               <button
@@ -99,12 +95,6 @@ export function HomeScreen() {
               </button>
             );
           })}
-          {LATER.map((q) => (
-            <button key={q.label} type="button" className="fl-tile" disabled>
-              <span className="fl-tile-label">{q.label}</span>
-              <span className="fl-tile-hint">Coming in {q.phase}</span>
-            </button>
-          ))}
         </div>
       </section>
       <button
@@ -151,6 +141,8 @@ const QUEUE_TITLE: Record<FloorTaskKind, string> = {
   pick: 'Pick',
   pack: 'Pack',
   dispatch: 'Dispatch',
+  count: 'Count',
+  return: 'Return',
 };
 
 /** A task row for work opened by scan or from the courier list rather than the task list. */
@@ -273,6 +265,29 @@ function CourierList({ tasks }: { tasks: FloorTask[] }) {
   );
 }
 
+/** Return queue: scan any parcel (AWB / order) to receive it, expected or not. */
+function ReturnOpener() {
+  const f = useFloor();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const open = (code: string) => {
+    if (f.blocked) {
+      signal('error');
+      setError(
+        `No sync for ${f.policy.offlineBlockHours} hours: connect and sync before starting new tasks.`,
+      );
+      return;
+    }
+    navigate(`/floor/task/return/new?code=${encodeURIComponent(code.trim())}`);
+  };
+  return (
+    <>
+      <ScanInput prompt="Scan AWB or order" onScan={open} />
+      {error && <p className="fl-error-text">{error}</p>}
+    </>
+  );
+}
+
 /** One queue; every task starts with a tap or a scan of its reference. */
 export function QueueScreen() {
   const f = useFloor();
@@ -294,6 +309,7 @@ export function QueueScreen() {
         </button>
       )}
       {kind === 'pack' && <PackOpener tasks={tasks} />}
+      {kind === 'return' && <ReturnOpener />}
       <TaskList tasks={tasks} onPick={(t) => void start(t)} />
       {kind === 'dispatch' && <CourierList tasks={tasks} />}
     </Screen>

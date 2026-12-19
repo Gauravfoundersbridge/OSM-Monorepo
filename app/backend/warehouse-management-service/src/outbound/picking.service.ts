@@ -17,7 +17,6 @@ import { OutboxService } from '../outbox/outbox.service';
 import {
   AssignPicklistDto,
   ConfirmPickDto,
-  ListCountTasksQuery,
   ListPicklistsQuery,
   PicklistTotesDto,
   ShortPickDto,
@@ -746,46 +745,6 @@ export class PickingService {
         throw new WmsError('INVALID_STATUS', 'Only an open line can be skipped');
       return { picklistId: id, next: (await this.next(ctx, id, m)).next };
     });
-  }
-
-  // ---------------------------------------------------------------- count tasks
-  async listCountTasks(ctx: Ctx, query: ListCountTasksQuery) {
-    const parsed = parseListQuery(query, ['created_at', 'task_no', 'status'] as const, 'DESC');
-    if (query.location_id) assertLocationInScope(ctx, query.location_id);
-    const params: unknown[] = [
-      ctx.organisationId,
-      query.location_id ? [query.location_id] : scopedLocations(ctx),
-    ];
-    const where = ['c.organisation_id = $1', '($2::uuid[] IS NULL OR c.location_id = ANY($2))'];
-    for (const [col, v] of [
-      ['c.status', query.status],
-      ['c.source', query.source],
-    ] as const)
-      if (v) {
-        params.push(v);
-        where.push(`${col} = $${params.length}`);
-      }
-    if (parsed.q) {
-      params.push(`%${parsed.q}%`);
-      where.push(`(c.task_no ILIKE $${params.length} OR b.code ILIKE $${params.length})`);
-    }
-    const from = `FROM wms.count_tasks c JOIN wms.bins b ON b.id = c.bin_id JOIN wms.locations l ON l.id = c.location_id
-      WHERE ${where.join(' AND ')}`;
-    const [{ total }] = await this.dataSource.query(
-      `SELECT count(*)::int AS total ${from}`,
-      params,
-    );
-    const order = { created_at: 'c.created_at', task_no: 'c.task_no', status: 'c.status' }[
-      parsed.sort.field
-    ];
-    const rows = await this.dataSource.query(
-      `SELECT c.id, c.task_no AS "taskNo", c.location_id AS "locationId", l.code AS "locationCode", c.bin_id AS "binId",
-              b.code AS "binCode", c.source, c.source_ref AS "sourceRef", c.reason_code AS "reasonCode", c.status,
-              c.assigned_to AS "assignedTo", c.note, c.created_at AS "createdAt"
-       ${from} ORDER BY ${order} ${parsed.sort.direction}, c.task_no LIMIT ${parsed.take} OFFSET ${parsed.skip}`,
-      params,
-    );
-    return toListResponse(rows, total, parsed);
   }
 
   // ---------------------------------------------------------------- OMS cancel after release

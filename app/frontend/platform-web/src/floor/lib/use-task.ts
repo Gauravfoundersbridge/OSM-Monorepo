@@ -13,8 +13,20 @@ export const QUEUE_PERMISSION: Record<FloorTaskKind | 'move', string> = {
   pick: 'wms.picking.execute',
   pack: 'wms.packing.execute',
   dispatch: 'wms.dispatch.scan',
+  count: 'wms.counts.execute',
+  return: 'wms.returns.grade',
   move: 'wms.stock.move',
 };
+
+/** Queues that need more than one permission (a return is received and graded in one go). */
+const EXTRA_PERMISSIONS: Partial<Record<FloorTaskKind | 'move', string[]>> = {
+  return: ['wms.returns.receive'],
+};
+
+export const canUseQueue = (kind: FloorTaskKind | 'move', permissions: string[]): boolean =>
+  [QUEUE_PERMISSION[kind], ...(EXTRA_PERMISSIONS[kind] ?? [])].every((p) =>
+    permissions.includes(p),
+  );
 
 /**
  * Claim and release (task.md §7.9: the first server-accepted claim wins). Offline, a task can

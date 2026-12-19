@@ -512,6 +512,32 @@ export interface DashboardSummary {
       exceptions: number;
     };
   };
+  /** P9: returns, counts, transfers and kitting (absent on older servers). */
+  returns?: {
+    expected: number;
+    expectedOverdue: number;
+    awaitingGrading: number;
+    gradedToday: number;
+    exceptions: number;
+    restockedUnitsToday: number;
+  };
+  counts?: {
+    openTasks: number;
+    inProgress: number;
+    recountsOpen: number;
+    pendingVariances: number;
+    binsCounted30d: number;
+    accuracyPct30d: number | null;
+  };
+  transfers?: {
+    drafts: number;
+    awaitingDispatch: number;
+    inTransitOut: number;
+    inTransitIn: number;
+    overdue: number;
+    disputed: number;
+  };
+  kitting?: { drafts: number; completedToday: number; unitsBuiltToday: number };
 }
 
 // ---------------------------------------------------------------- P4: inventory screens
@@ -1667,21 +1693,8 @@ export interface PicklistDetail extends PicklistRow {
   } | null;
 }
 
-export interface CountTaskRow {
-  id: string;
-  taskNo: string;
-  locationId: string;
-  locationCode: string;
-  binId: string;
-  binCode: string;
-  source: 'short_pick' | 'manual' | 'plan';
-  sourceRef: string | null;
-  reasonCode: string | null;
-  status: 'open' | 'in_progress' | 'submitted' | 'cancelled';
-  assignedTo: string | null;
-  note: string | null;
-  createdAt: string;
-}
+/** Count task as listed (P7 short-pick counts; the full P9 shape). */
+export type CountTaskRow = CountTask;
 
 // ---------------------------------------------------------------- P8: outbound II (packing, unpack, manifests, dispatch)
 
@@ -2020,4 +2033,503 @@ export interface DispatchLogRow {
   signatureFileId: string | null;
   exceptionCount: number;
   exceptionsAcceptedByName: string | null;
+}
+
+// ---------------------------------------------------------------- P9: returns, counts, transfers, kitting
+// Mirrors the P9 enums in @oms/shared-types (wms.ts), which platform-web does not depend on.
+
+export const RETURN_GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
+export type ReturnGrade = (typeof RETURN_GRADES)[number];
+export const RETURN_DISPOSITIONS = [
+  'restock',
+  'refurbish',
+  'damaged',
+  'claim',
+  'quarantine',
+] as const;
+export type ReturnDisposition = (typeof RETURN_DISPOSITIONS)[number];
+export type ReturnSourceKind = 'return' | 'rto' | 'unexpected';
+export type ExpectedReturnStatus = 'expected' | 'received' | 'cancelled';
+export type ReturnReceiptStatus = 'open' | 'received' | 'graded' | 'cancelled';
+
+export interface ReturnLineRef {
+  orderLineId: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  qty: number;
+  batchId: string | null;
+  batchNo: string | null;
+}
+
+export interface ExpectedReturn {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  kind: 'return' | 'rto';
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string;
+  orderNo: string | null;
+  awb: string | null;
+  courierAccountId: string | null;
+  expectedOn: string | null;
+  reasonCode: string | null;
+  status: ExpectedReturnStatus;
+  receiptId: string | null;
+  receiptNo: string | null;
+  lines: ReturnLineRef[];
+  unitCount: number;
+  ageDays: number;
+  createdAt: string;
+}
+
+export type BinRef = { binId: string; binCode: string } | null;
+
+export interface ReturnReceipt {
+  id: string;
+  receiptNo: string;
+  locationId: string;
+  locationCode: string;
+  sourceKind: ReturnSourceKind;
+  expectedReturnId: string | null;
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string | null;
+  awb: string | null;
+  status: ReturnReceiptStatus;
+  exception: boolean;
+  exceptionReason: string | null;
+  itemCount: number;
+  unitCount: number;
+  gradedCount: number;
+  receivedBy: string | null;
+  receivedByName: string | null;
+  receivedAt: string | null;
+  gradedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface ReturnItem {
+  id: string;
+  orderLineId: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  qty: number;
+  missing: boolean;
+  unexpected: boolean;
+  grade: ReturnGrade | null;
+  disposition: ReturnDisposition | null;
+  reasonCode: string | null;
+  photoFileIds: string[];
+  toBinId: string | null;
+  toBinCode: string | null;
+  suggestedBinId: string | null;
+  suggestedBinCode: string | null;
+  /** Stripped by the server without wms.valuation.read. */
+  unitCostPaise?: string | null;
+  note: string | null;
+  gradedBy: string | null;
+  gradedByName: string | null;
+  gradedAt: string | null;
+}
+
+export interface ReturnReceiptDetail extends ReturnReceipt {
+  expectedLines: ReturnLineRef[];
+  items: ReturnItem[];
+  suggestions: { returns: BinRef; refurbish: BinRef; damaged: BinRef; quarantine: BinRef };
+}
+
+export interface ReturnItemRow extends ReturnItem {
+  receiptId: string;
+  receiptNo: string;
+  receiptStatus: ReturnReceiptStatus;
+  sourceKind: ReturnSourceKind;
+  awb: string | null;
+  orderId: string | null;
+  locationCode: string;
+  receivedAt: string | null;
+}
+
+export interface ReturnLookup {
+  expected: ExpectedReturn | null;
+  receipt: ReturnReceipt | null;
+}
+
+export interface StartReturnInput {
+  locationId: string;
+  expectedReturnId?: string;
+  code?: string;
+  sourceKind?: ReturnSourceKind;
+  awb?: string;
+  orderId?: string;
+  notes?: string;
+  clientEventId?: string;
+}
+
+export interface ReturnItemInput {
+  skuId?: string;
+  barcode?: string;
+  qty: number;
+  batchId?: string;
+  batchNo?: string;
+  expiresOn?: string;
+  orderLineId?: string;
+  reasonCode?: string;
+  missing?: boolean;
+  note?: string;
+}
+
+export interface GradeItemInput {
+  itemId: string;
+  grade: ReturnGrade;
+  reasonCode?: string;
+  photoFileIds?: string[];
+  toBinId?: string;
+  note?: string;
+}
+
+// ---- counts
+
+export type CountPlanStatus = 'active' | 'paused' | 'archived';
+export const COUNT_FREQUENCIES = ['once', 'daily', 'weekly', 'monthly'] as const;
+export type CountFrequency = (typeof COUNT_FREQUENCIES)[number];
+export type CountTaskStatus = 'open' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
+export type CountLineStatus = 'match' | 'recount' | 'pending_approval' | 'posted' | 'rejected';
+
+export interface CountPlanScope {
+  zoneIds?: string[];
+  binIds?: string[];
+  skuIds?: string[];
+  abcClasses?: ('A' | 'B' | 'C')[];
+  onlyWithStock?: boolean;
+  notCountedForDays?: number;
+}
+
+export interface CountPlanSchedule {
+  frequency: CountFrequency;
+  dayOfWeek?: number;
+  dayOfMonth?: number;
+}
+
+export interface CountPlan {
+  id: string;
+  planNo: string;
+  locationId: string;
+  locationCode: string;
+  name: string;
+  scope: CountPlanScope;
+  schedule: CountPlanSchedule;
+  blind: boolean;
+  tolerancePct: number;
+  status: CountPlanStatus;
+  lastGeneratedAt: string | null;
+  nextRunOn: string | null;
+  openTasks: number;
+  createdAt: string;
+  version: number;
+}
+
+export interface CountAccuracy {
+  binsCounted: number;
+  binsZeroVariance: number;
+  accuracyPct: number | null;
+  linesWithVariance: number;
+  netVarianceQty: number;
+  pendingApprovals: number;
+  byZone: {
+    zoneCode: string;
+    binsCounted: number;
+    binsZeroVariance: number;
+    accuracyPct: number | null;
+  }[];
+}
+
+export interface CountPlanDetail extends CountPlan {
+  taskCounts: Partial<Record<CountTaskStatus, number>>;
+  accuracy: CountAccuracy;
+}
+
+export interface CountPlanInput {
+  locationId?: string;
+  name?: string;
+  scope?: CountPlanScope;
+  schedule?: CountPlanSchedule;
+  blind?: boolean;
+  tolerancePct?: number;
+  status?: CountPlanStatus;
+  version?: number;
+}
+
+export interface CountTask {
+  id: string;
+  taskNo: string;
+  locationId: string;
+  locationCode: string;
+  binId: string;
+  binCode: string;
+  zoneCode: string;
+  planId: string | null;
+  planNo: string | null;
+  planName: string | null;
+  source: 'short_pick' | 'manual' | 'plan';
+  sourceRef: string | null;
+  reasonCode: string | null;
+  status: CountTaskStatus;
+  blind: boolean;
+  tolerancePct: number;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  countedBy: string | null;
+  countedByName: string | null;
+  recountOf: string | null;
+  recountOfNo: string | null;
+  recountTaskId: string | null;
+  startedAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  varianceLines: number;
+  zeroVariance: boolean | null;
+  note: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface CountLine {
+  id: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expectedQty: number | null;
+  countedQty: number;
+  varianceQty: number | null;
+  variancePct: number | null;
+  varianceValuePaise?: string;
+  status: CountLineStatus;
+  approvalLevel: 'supervisor' | 'manager' | 'owner' | null;
+  approvedBy: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  adjustmentId: string | null;
+  adjustmentNo: string | null;
+  note: string | null;
+  countedAt: string | null;
+}
+
+export interface CountExpected {
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expectedQty: number | null;
+}
+
+export interface CountTaskDetail extends CountTask {
+  expectedHidden: boolean;
+  expected: CountExpected[];
+  lines: CountLine[];
+}
+
+export interface CountSubmitInput {
+  lines: { skuId: string; batchId?: string; batchNo?: string; countedQty: number }[];
+  emptyBin?: boolean;
+  occurredAt?: string;
+  clientEventId?: string;
+  note?: string;
+}
+
+export interface VarianceRow extends CountLine {
+  taskId: string;
+  taskNo: string;
+  binCode: string;
+  locationId: string;
+  locationCode: string;
+  countedByName: string | null;
+  canApprove: boolean;
+  refusal: string | null;
+}
+
+// ---- transfers
+
+export type TransferStatus =
+  | 'draft'
+  | 'approved'
+  | 'picking'
+  | 'dispatched'
+  | 'in_transit'
+  | 'received'
+  | 'closed'
+  | 'disputed'
+  | 'cancelled';
+export type TransferResolution = 'lost_in_transit' | 'found_at_destination';
+
+export interface Transfer {
+  id: string;
+  stnNo: string;
+  fromLocationId: string;
+  fromLocationCode: string;
+  toLocationId: string;
+  toLocationCode: string;
+  toLocationKind: 'warehouse' | 'owned_not_controlled';
+  status: TransferStatus;
+  expectedDays: number;
+  expectedArrivalOn: string | null;
+  valuePaise?: string;
+  approvalRequired: boolean;
+  approvedBy: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  challanNo: string | null;
+  challanFileId: string | null;
+  ewayBillNo: string | null;
+  vehicleNo: string | null;
+  transporterName: string | null;
+  dispatchedAt: string | null;
+  receivedAt: string | null;
+  grnId: string | null;
+  grnNo: string | null;
+  lineCount: number;
+  unitCount: number;
+  dispatchedUnits: number;
+  receivedUnits: number;
+  discrepancyUnits: number;
+  overdue: boolean;
+  inTransitAlertAt: string | null;
+  disputeReason: string | null;
+  disputeNote: string | null;
+  resolution: TransferResolution | null;
+  resolvedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  version: number;
+}
+
+export interface TransferLine {
+  id: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  qty: number;
+  dispatchedQty: number;
+  receivedQty: number;
+  unitCostPaise?: string | null;
+  picks: {
+    id: string;
+    binId: string;
+    binCode: string;
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    qty: number;
+    receivedQty: number;
+  }[];
+}
+
+export interface TransferDetail extends Transfer {
+  lines: TransferLine[];
+  history: {
+    action: string;
+    actorName: string | null;
+    occurredAt: string;
+    reason: string | null;
+  }[];
+}
+
+export interface TransferInput {
+  fromLocationId: string;
+  toLocationId: string;
+  expectedDays?: number;
+  notes?: string;
+  lines: { skuId: string; batchId?: string; qty: number }[];
+}
+
+// ---- kitting
+
+export type KittingKind = 'build' | 'break';
+export type KittingStatus = 'draft' | 'completed' | 'cancelled';
+
+export interface KittingOrder {
+  id: string;
+  orderNo: string;
+  locationId: string;
+  locationCode: string;
+  kind: KittingKind;
+  bundleSkuId: string;
+  bundleSkuCode: string;
+  bundleSkuName: string;
+  qty: number;
+  outputBinId: string | null;
+  outputBinCode: string | null;
+  sourceBinId: string | null;
+  sourceBinCode: string | null;
+  outputBatchId: string | null;
+  outputBatchNo: string | null;
+  outputExpiresOn: string | null;
+  labourCostPaise?: string;
+  unitCostPaise?: string | null;
+  totalCostPaise?: string | null;
+  status: KittingStatus;
+  executedBy: string | null;
+  executedByName: string | null;
+  executedAt: string | null;
+  note: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface KittingDetail extends KittingOrder {
+  components: {
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    perKit: number;
+    requiredQty: number;
+    availableQty: number;
+    short: boolean;
+  }[];
+  lines: {
+    id: string | null;
+    componentSkuId: string;
+    skuCode: string;
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    fromBinId: string | null;
+    fromBinCode: string | null;
+    toBinId: string | null;
+    toBinCode: string | null;
+    qty: number;
+    unitCostPaise?: string | null;
+  }[];
+}
+
+export interface KittingBundle {
+  bundleSkuId: string;
+  code: string;
+  name: string;
+  components: { skuId: string; code: string; name: string; qty: number }[];
+  buildable: number;
+  onHand: number;
+}
+
+export interface KittingInput {
+  locationId: string;
+  kind: KittingKind;
+  bundleSkuId: string;
+  qty: number;
+  outputBinId: string;
+  sourceBinId?: string;
+  labourCostPaise?: string;
+  note?: string;
 }

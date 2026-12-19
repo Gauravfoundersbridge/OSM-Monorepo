@@ -54,7 +54,9 @@ export async function loadWarehouse(
 
 /**
  * Pickable `available` positions for SKUs at a warehouse: active pickable bins in active
- * sellable zones, not held, and not in a bin locked by an open count task (§7.8).
+ * sellable zones, not held, and not in a bin locked by an open count task (§7.8). A warehouse
+ * with `count_bin_lock` off reconciles counts with moves instead (expected = ledger as of the
+ * count), so only short-pick counts lock their bin there.
  */
 export async function loadPickCandidates(
   m: EntityManager,
@@ -73,7 +75,9 @@ export async function loadPickCandidates(
        LEFT JOIN wms.batches bt ON bt.id = i.batch_id
       WHERE i.location_id = $1 AND i.sku_id = ANY($2) AND i.state = 'available' AND i.qty > 0
         AND NOT wms.position_held(i.organisation_id, i.id, i.location_id, i.bin_id, i.sku_id, i.batch_id)
-        AND NOT EXISTS (SELECT 1 FROM wms.count_tasks ct WHERE ct.bin_id = i.bin_id AND ct.status IN ('open', 'in_progress'))
+        AND NOT EXISTS (SELECT 1 FROM wms.count_tasks ct LEFT JOIN wms.warehouse_profiles wp ON wp.location_id = ct.location_id
+                         WHERE ct.bin_id = i.bin_id AND ct.status IN ('open', 'in_progress')
+                           AND (ct.source = 'short_pick' OR coalesce(wp.count_bin_lock, true)))
       ORDER BY i.sku_id, b.pick_sequence, b.code`,
     [locationId, skuIds],
   );

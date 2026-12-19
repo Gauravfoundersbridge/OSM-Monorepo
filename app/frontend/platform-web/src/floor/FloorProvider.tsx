@@ -148,6 +148,7 @@ export function FloorProvider({
       masters,
       tasks: res.tasks,
       packing: res.packing ?? cached?.packing ?? null,
+      returns: res.returns ?? cached?.returns ?? null,
       mastersAt: res.serverTime,
       tasksAt: res.serverTime,
     });

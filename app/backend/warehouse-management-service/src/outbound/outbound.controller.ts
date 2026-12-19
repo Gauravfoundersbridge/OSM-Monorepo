@@ -10,7 +10,6 @@ import {
   CreatePickStrategyDto,
   CreateTotesDto,
   CreateWaveRuleDto,
-  ListCountTasksQuery,
   ListPicklistsQuery,
   ListReadyQuery,
   ListRulesQuery,
@@ -246,12 +245,6 @@ export class OutboundController {
     @Param('lineId', ParseUUIDPipe) lineId: string,
   ) {
     return this.picking.skip(ctx, id, lineId);
-  }
-
-  @Get('count-tasks')
-  @RequirePermission('wms.read')
-  listCountTasks(@RequestCtx() ctx: Ctx, @Query() q: ListCountTasksQuery) {
-    return this.picking.listCountTasks(ctx, q);
   }
 
   // ---------------------------------------------------------------- OMS stub (P7-INT-01)

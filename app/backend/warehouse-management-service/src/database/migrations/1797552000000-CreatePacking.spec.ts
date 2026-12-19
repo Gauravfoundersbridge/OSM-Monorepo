@@ -58,8 +58,10 @@ describe('CreatePacking migration (P8-DB-01)', () => {
     expect(sql.filter((s) => s.startsWith('DROP SEQUENCE'))).toHaveLength(3);
   });
 
-  it('is the last migration', () => {
+  it('is registered right after AllowPickFloorTasks', () => {
     const names = WMS_MIGRATIONS.map((m) => m.name);
-    expect(names.at(-1)).toBe('CreatePacking1797552000000');
+    expect(names.indexOf('CreatePacking1797552000000')).toBe(
+      names.indexOf('AllowPickFloorTasks1797465600000') + 1,
+    );
   });
 });

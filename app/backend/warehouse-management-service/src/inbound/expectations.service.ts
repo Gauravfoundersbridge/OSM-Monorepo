@@ -24,7 +24,7 @@ import {
 } from './inbound.dto';
 import { loadWarehouse, nextInboundNo, updatedRows } from './inbound-support';
 
-type Source = { kind: 'manual' | 'csv' | 'books'; id?: string | null };
+export type Source = { kind: 'manual' | 'csv' | 'books' | 'transfer'; id?: string | null };
 
 export interface ImportRowProblem {
   row: number;
@@ -158,7 +158,7 @@ export class ExpectationsService implements OnModuleInit, OnModuleDestroy {
     return this.dataSource.transaction((m) => this.insert(m, ctx, dto, source));
   }
 
-  private async insert(m: EntityManager, ctx: Ctx, dto: CreateExpectationDto, source: Source) {
+  async insert(m: EntityManager, ctx: Ctx, dto: CreateExpectationDto, source: Source) {
     const location = await loadWarehouse(m, ctx.organisationId, dto.locationId);
     const skuIds = dto.lines.map((l) => l.skuId);
     if (new Set(skuIds).size !== skuIds.length)

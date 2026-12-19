@@ -1,3 +1,5 @@
+import { CountsService } from '../../counts/counts.service';
+import { ReturnsService } from '../../returns/returns.service';
 import { WmsPermission } from '@oms/shared-types';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
@@ -97,6 +99,8 @@ function harness(permissions: WmsPermission[] = ['wms.read', 'wms.picking.execut
     picking as unknown as PickingService,
     {} as PackingService,
     {} as DispatchService,
+    {} as CountsService,
+    {} as ReturnsService,
   );
   const session = sessionWith(permissions);
   return {
@@ -262,6 +266,8 @@ describe('floor pick claims (P7-FL-01)', () => {
         assign,
       } as unknown as PickingService,
       {} as PackingService,
+      {} as CountsService,
+      {} as ReturnsService,
     );
     jest.spyOn(service, 'tasks').mockResolvedValue([
       {

@@ -33,6 +33,7 @@ import {
   ClaimDto,
   FloorOpenManifestDto,
   FloorUploadDto,
+  ReturnLookupFloorQuery,
   HeartbeatDto,
   LookupQuery,
   PrintDto,
@@ -212,6 +213,28 @@ export class FloorController {
     return this.syncer.sync(device, session, dto);
   }
 
+  /** A count task (P9-FL-01): cached on the handheld; blind tasks carry no expected qty. */
+  @Get('count-tasks/:id')
+  @FloorAccess('session')
+  countTask(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.work.countTask(device, session, id);
+  }
+
+  /** Scanned AWB / order → the expected return and suggested bins (P9-FL-01). */
+  @Get('returns/lookup')
+  @FloorAccess('session')
+  returnLookup(
+    @CurrentDevice() device: FloorDeviceCtx,
+    @CurrentSession() session: FloorSessionCtx,
+    @Query() q: ReturnLookupFloorQuery,
+  ) {
+    return this.work.returnLookup(device, session, q.code);
+  }
+
   /** A pick list with its lines (P7-FL-01): the app caches it and picks offline from it. */
   @Get('picklists/:id')
   @FloorAccess('session')
@@ -359,7 +382,14 @@ export class FloorController {
     @UploadedFile() file: UploadedBlob | undefined,
     @Body() dto: FloorUploadDto,
   ) {
-    this.need(session, dto.kind === 'signature' ? 'wms.dispatch.scan' : 'wms.packing.execute');
+    this.need(
+      session,
+      dto.kind === 'signature'
+        ? 'wms.dispatch.scan'
+        : dto.ownerKind === 'return_receipt'
+          ? 'wms.returns.grade'
+          : 'wms.packing.execute',
+    );
     return this.files.upload(floorCtx(device, session), file, {
       kind: dto.kind,
       locationId: device.locationId,

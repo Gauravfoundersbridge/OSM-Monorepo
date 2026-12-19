@@ -602,7 +602,74 @@ export class InventoryQueryService {
                  AND dispatch_exception_at IS NOT NULL) AS exceptions`,
       p,
     );
+    // P9: returns, counts, transfers and kitting (task.md §10 "count variances pending, returns pending").
+    const [returns] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.expected_returns WHERE ${inScope} AND status = 'expected') AS expected,
+              (SELECT count(*)::int FROM wms.expected_returns WHERE ${inScope} AND status = 'expected'
+                 AND expected_on < current_date) AS "expectedOverdue",
+              (SELECT count(*)::int FROM wms.return_receipts WHERE ${inScope} AND status = 'received') AS "awaitingGrading",
+              (SELECT count(*)::int FROM wms.return_receipts WHERE ${inScope} AND status = 'graded'
+                 AND graded_at >= current_date) AS "gradedToday",
+              (SELECT count(*)::int FROM wms.return_receipts WHERE ${inScope} AND exception
+                 AND status IN ('open', 'received')) AS exceptions,
+              (SELECT coalesce(sum(i.qty), 0)::float FROM wms.return_receipt_items i JOIN wms.return_receipts r ON r.id = i.receipt_id
+                WHERE r.organisation_id = $1 AND ($2::uuid[] IS NULL OR r.location_id = ANY($2))
+                  AND i.disposition = 'restock' AND r.graded_at >= current_date) AS "restockedUnitsToday"`,
+      p,
+    );
+    const [counts] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.count_tasks WHERE ${inScope} AND status = 'open') AS "openTasks",
+              (SELECT count(*)::int FROM wms.count_tasks WHERE ${inScope} AND status = 'in_progress') AS "inProgress",
+              (SELECT count(*)::int FROM wms.count_tasks WHERE ${inScope} AND recount_of IS NOT NULL
+                 AND status IN ('open', 'in_progress')) AS "recountsOpen",
+              (SELECT count(*)::int FROM wms.count_lines cl JOIN wms.count_tasks c ON c.id = cl.task_id
+                WHERE c.organisation_id = $1 AND ($2::uuid[] IS NULL OR c.location_id = ANY($2))
+                  AND cl.status = 'pending_approval') AS "pendingVariances",
+              (SELECT count(*)::int FROM wms.count_tasks WHERE ${inScope} AND recount_of IS NULL
+                 AND status IN ('submitted', 'completed') AND submitted_at >= now() - interval '30 days') AS "binsCounted30d",
+              (SELECT count(*)::int FROM wms.count_tasks WHERE ${inScope} AND recount_of IS NULL AND zero_variance
+                 AND status IN ('submitted', 'completed') AND submitted_at >= now() - interval '30 days') AS "zero30d"`,
+      p,
+    );
+    const transferScope = `organisation_id = $1`;
+    const [transfers] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.transfers WHERE ${transferScope} AND status = 'draft'
+                 AND ($2::uuid[] IS NULL OR from_location_id = ANY($2))) AS drafts,
+              (SELECT count(*)::int FROM wms.transfers WHERE ${transferScope} AND status IN ('approved', 'picking')
+                 AND ($2::uuid[] IS NULL OR from_location_id = ANY($2))) AS "awaitingDispatch",
+              (SELECT count(*)::int FROM wms.transfers WHERE ${transferScope} AND status IN ('dispatched', 'in_transit')
+                 AND ($2::uuid[] IS NULL OR from_location_id = ANY($2))) AS "inTransitOut",
+              (SELECT count(*)::int FROM wms.transfers WHERE ${transferScope} AND status IN ('dispatched', 'in_transit')
+                 AND ($2::uuid[] IS NULL OR to_location_id = ANY($2))) AS "inTransitIn",
+              (SELECT count(*)::int FROM wms.transfers WHERE ${transferScope} AND status IN ('dispatched', 'in_transit')
+                 AND dispatched_at + make_interval(days => expected_days + 3) < now()
+                 AND ($2::uuid[] IS NULL OR from_location_id = ANY($2) OR to_location_id = ANY($2))) AS overdue,
+              (SELECT count(*)::int FROM wms.transfers WHERE ${transferScope} AND status IN ('received', 'disputed')
+                 AND ($2::uuid[] IS NULL OR from_location_id = ANY($2) OR to_location_id = ANY($2))) AS disputed`,
+      p,
+    );
+    const [kitting] = await this.dataSource.query(
+      `SELECT (SELECT count(*)::int FROM wms.kitting_orders WHERE ${inScope} AND status = 'draft') AS drafts,
+              (SELECT count(*)::int FROM wms.kitting_orders WHERE ${inScope} AND status = 'completed'
+                 AND executed_at >= current_date) AS "completedToday",
+              (SELECT coalesce(sum(qty), 0)::float FROM wms.kitting_orders WHERE ${inScope} AND status = 'completed'
+                 AND kind = 'build' AND executed_at >= current_date) AS "unitsBuiltToday"`,
+      p,
+    );
+    const { zero30d, ...countBlock } = counts ?? {};
     return {
+      returns: returns ?? null,
+      counts: counts
+        ? {
+            ...countBlock,
+            accuracyPct30d:
+              counts.binsCounted30d > 0
+                ? Math.round((zero30d / counts.binsCounted30d) * 1000) / 10
+                : null,
+          }
+        : null,
+      transfers: transfers ?? null,
+      kitting: kitting ?? null,
       stock,
       bins,
       expiry,

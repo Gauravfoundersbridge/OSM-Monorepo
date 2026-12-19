@@ -3,6 +3,7 @@ import type {
   Bootstrap,
   DeviceInfo,
   DispatchCourier,
+  FloorCountTask,
   FloorTask,
   FloorTaskKind,
   LabelResponse,
@@ -15,6 +16,7 @@ import type {
   PickAlternatives,
   PickListDetail,
   RegisterResponse,
+  ReturnLookup,
   SupervisorOverride,
   SyncResponse,
   UploadedFile,
@@ -289,6 +291,14 @@ export class FloorApi {
     if (fields.ownerKind) form.append('ownerKind', fields.ownerKind);
     if (fields.ownerId) form.append('ownerId', fields.ownerId);
     return this.call<UploadedFile>('POST', '/floor/files', form);
+  }
+  // ---------------------------------------------------------------- P9: counts and returns
+  countTask(id: string) {
+    return this.call<FloorCountTask>('GET', `/floor/count-tasks/${encodeURIComponent(id)}`);
+  }
+  /** code: AWB, OMS order id / no or OMS return id. */
+  returnLookup(code: string) {
+    return this.call<ReturnLookup>('GET', `/floor/returns/lookup?code=${encodeURIComponent(code)}`);
   }
   print(kind: 'bin' | 'sku' | 'putaway' | 'tote', codes: string[]) {
     return this.call<{ format: string; count: number; printer: unknown }>('POST', '/floor/print', {

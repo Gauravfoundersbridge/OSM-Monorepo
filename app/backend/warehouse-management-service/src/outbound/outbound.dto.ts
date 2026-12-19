@@ -244,12 +244,6 @@ export class ShortPickDto {
   @IsOptional() @IsString() @Length(1, 80) clientEventId?: string;
 }
 
-export class ListCountTasksQuery extends ListQueryDto {
-  @IsOptional() @IsUUID() location_id?: string;
-  @IsOptional() @IsIn(['open', 'in_progress', 'submitted', 'cancelled']) status?: string;
-  @IsOptional() @IsIn(['short_pick', 'manual', 'plan']) source?: string;
-}
-
 // ---------------------------------------------------------------- OMS stub (P7-INT-01)
 export class OmsEventDto {
   /** Event id; consumers de-duplicate on it. Generated when omitted. */

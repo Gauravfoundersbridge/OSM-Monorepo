@@ -21,9 +21,19 @@ import { LABEL_KINDS, LabelKind } from '../labels/labels';
 
 /**
  * Floor task kinds (same set as `floor_task_claims.task_kind`); `pick` = a pick list (P7),
- * `pack` = an outbound order to pack and `dispatch` = a courier manifest (P8).
+ * `pack` = an outbound order to pack and `dispatch` = a courier manifest (P8), `count` = a
+ * count task and `return` = an expected return (P9).
  */
-export const FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway', 'pick', 'pack', 'dispatch'] as const;
+export const FLOOR_TASK_KINDS = [
+  'receive',
+  'qc',
+  'putaway',
+  'pick',
+  'pack',
+  'dispatch',
+  'count',
+  'return',
+] as const;
 export type FloorTaskKind = (typeof FLOOR_TASK_KINDS)[number];
 
 export class BootstrapQuery {
@@ -94,6 +104,9 @@ export const FLOOR_EVENT_KINDS = [
   'pack.close',
   'dispatch.scan',
   'dispatch.signature',
+  // P9-FL-01: `count.submit` (taskId = count task), `return.complete` (taskId = expected return, optional)
+  'count.submit',
+  'return.complete',
 ] as const;
 export type FloorEventKind = (typeof FLOOR_EVENT_KINDS)[number];
 
@@ -119,8 +132,13 @@ export class SyncDto {
 
 export class FloorUploadDto {
   @IsIn(['photo', 'signature']) kind!: 'photo' | 'signature';
-  @IsOptional() @IsIn(['package', 'manifest']) ownerKind?: 'package' | 'manifest';
+  @IsOptional() @IsIn(['package', 'manifest', 'return_receipt']) ownerKind?:
+    'package' | 'manifest' | 'return_receipt';
   @IsOptional() @IsUUID() ownerId?: string;
+}
+
+export class ReturnLookupFloorQuery {
+  @IsString() @Length(1, 120) code!: string;
 }
 
 export class FloorOpenManifestDto {

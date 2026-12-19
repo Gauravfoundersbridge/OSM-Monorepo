@@ -30,6 +30,10 @@ import {
 } from '../../outbound/packing.dto';
 import { PackingService } from '../../outbound/packing.service';
 import { PickingService } from '../../outbound/picking.service';
+import { SubmitCountDto } from '../../counts/counts.dto';
+import { CountsService } from '../../counts/counts.service';
+import { CompleteReturnDto } from '../../returns/returns.dto';
+import { ReturnsService } from '../../returns/returns.service';
 import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
 import { FloorEventDto, FloorEventKind, SyncDto } from './floor-work.dto';
 import { FloorWorkService, floorCtx } from './floor-work.service';
@@ -63,6 +67,8 @@ export const EVENT_PERMISSION: Record<FloorEventKind, WmsPermission> = {
   'pack.close': 'wms.packing.execute',
   'dispatch.scan': 'wms.dispatch.scan',
   'dispatch.signature': 'wms.dispatch.scan',
+  'count.submit': 'wms.counts.execute',
+  'return.complete': 'wms.returns.grade',
 };
 
 /**
@@ -122,6 +128,8 @@ export class FloorSyncService {
     private readonly picking: PickingService,
     private readonly packing: PackingService,
     private readonly dispatch: DispatchService,
+    private readonly counts: CountsService,
+    private readonly returns: ReturnsService,
   ) {}
 
   async sync(device: FloorDeviceCtx, session: FloorSessionCtx, dto: SyncDto) {
@@ -437,6 +445,48 @@ export class FloorSyncService {
         return {
           result: 'applied',
           response: await this.dispatch.signature(ctx, manifestId, dto, device.deviceId),
+        };
+      }
+      case 'count.submit': {
+        // §7.9: an offline count is evaluated as of its occurred_at.
+        if (event.taskKind !== 'count')
+          throw new HttpException(
+            'count.submit needs taskKind "count" and the count task as taskId',
+            400,
+          );
+        const taskId = uuidOf(event.taskId, 'taskId (the count task)');
+        const dto = await this.dto(SubmitCountDto, {
+          ...p,
+          occurredAt: event.occurredAt,
+          clientEventId: event.clientEventId,
+        });
+        const response = await this.counts.submit(ctx, taskId, dto, { floor: true });
+        if (response.locationId !== device.locationId)
+          throw new HttpException('This count task is at another warehouse', 404);
+        const recount = (response.lines as { status: string }[]).filter(
+          (l) => l.status === 'recount',
+        ).length;
+        return {
+          result: 'applied',
+          ...(recount
+            ? {
+                warning: `RECOUNT: ${recount} line(s) above tolerance; another person will recount the bin`,
+              }
+            : {}),
+          response: { ...response, lines: response.lines, expected: [] },
+        };
+      }
+      case 'return.complete': {
+        if (!ctx.actor.permissions.includes('wms.returns.receive'))
+          throw new HttpException('Your role cannot receive returns', 403);
+        const dto = await this.dto(CompleteReturnDto, {
+          ...p,
+          expectedReturnId:
+            p.expectedReturnId ?? (event.taskKind === 'return' ? event.taskId : undefined),
+        });
+        return {
+          result: 'applied',
+          response: await this.returns.complete(ctx, device.locationId, dto, event.clientEventId),
         };
       }
     }

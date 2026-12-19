@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { CountsService } from '../../counts/counts.service';
+import { ReturnsService } from '../../returns/returns.service';
 import { WmsPermission } from '@oms/shared-types';
 import { DataSource } from 'typeorm';
 import { GrnsService } from '../../inbound/grns.service';
@@ -108,6 +110,8 @@ function harness(
     {} as PickingService,
     packing as unknown as PackingService,
     dispatch as unknown as DispatchService,
+    {} as CountsService,
+    {} as ReturnsService,
   );
   const session = sessionWith(permissions);
   return {

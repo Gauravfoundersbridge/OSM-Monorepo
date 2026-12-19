@@ -54,7 +54,7 @@ interface AdjustmentRow {
   positive_value_paise: string;
   approval_id: string | null;
   submitted_by: string | null;
-  source_kind: 'manual' | 'batch_sweep';
+  source_kind: 'manual' | 'batch_sweep' | 'count';
   version: number;
 }
 
@@ -236,7 +236,10 @@ export class AdjustmentsService {
     ctx: Ctx,
     dto: CreateAdjustmentDto,
     manager?: EntityManager,
-    source: { kind: 'manual' | 'batch_sweep'; id: string | null } = { kind: 'manual', id: null },
+    source: { kind: 'manual' | 'batch_sweep' | 'count'; id: string | null } = {
+      kind: 'manual',
+      id: null,
+    },
   ) {
     const checkStock = source.kind === 'manual';
     assertLocationInScope(ctx, dto.locationId);
@@ -463,9 +466,60 @@ export class AdjustmentsService {
     });
   }
 
+  /**
+   * A count variance approved under the count limits (P9-BE-02): the adjustment is drafted,
+   * recorded as approved by the variance approver and posted (`adjust_count`) in the caller's
+   * transaction. The count approval replaces the adjustment approval chain.
+   */
+  async postFromCount(
+    m: EntityManager,
+    ctx: Ctx,
+    input: {
+      locationId: string;
+      countTaskId: string;
+      taskNo: string;
+      level: WmsApprovalLevel;
+      countedBy: string | null;
+      note: string | null;
+      lines: AdjustmentLineDto[];
+    },
+  ) {
+    const draft = await this.create(
+      ctx,
+      {
+        locationId: input.locationId,
+        kind: 'count',
+        reasonCode: 'count_correction',
+        note: input.note ?? `Count ${input.taskNo}`,
+        lines: input.lines,
+      },
+      m,
+      { kind: 'count', id: input.countTaskId },
+    );
+    const [approval] = await m.query(
+      `INSERT INTO wms.approvals (organisation_id, location_id, subject_kind, subject_id, required_permission,
+          amount_paise, status, requested_by, decided_by, decided_at, note, created_by, updated_by)
+       SELECT organisation_id, location_id, 'adjustment', id::text, 'wms.counts.approve', total_value_paise,
+              'approved', $2, $3, now(), $4, $3, $3 FROM wms.adjustments WHERE id = $1 RETURNING id`,
+      [draft.id, input.countedBy, ctx.actor.userId, `Count ${input.taskNo}`],
+    );
+    await m.query(
+      `UPDATE wms.adjustments SET status = 'approved', required_level = $2, approval_id = $3, submitted_by = $4,
+              submitted_at = now(), decided_by = $5, decided_at = now(), updated_by = $5, updated_at = now(),
+              version = version + 1 WHERE id = $1`,
+      [draft.id, input.level, approval.id, input.countedBy, ctx.actor.userId],
+    );
+    const posted = await this.postIn(m, ctx, draft.id);
+    return { ...posted, adjustmentNo: draft.adjustmentNo };
+  }
+
   /** Approved → posted: one ledger posting for all lines, then `wms.stock.adjusted`. */
   async post(ctx: Ctx, id: string) {
-    return this.dataSource.transaction(async (m) => {
+    return this.dataSource.transaction((m) => this.postIn(m, ctx, id));
+  }
+
+  private async postIn(m: EntityManager, ctx: Ctx, id: string) {
+    {
       const a = await this.lock(m, ctx, id);
       if (a.status !== 'approved')
         throw new WmsError(
@@ -531,7 +585,7 @@ export class AdjustmentsService {
         after: { postingId: result.postingId, totalValuePaise: a.total_value_paise },
       });
       return { id, status: 'posted' as const, postingId: result.postingId };
-    });
+    }
   }
 
   async cancel(ctx: Ctx, id: string, reason?: string) {

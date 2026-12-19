@@ -5,11 +5,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { WMS_FLOOR_POLICY, WMS_MIN_WEIGHT_TOLERANCE_G, WmsPermission } from '@oms/shared-types';
+import {
+  WMS_FLOOR_POLICY,
+  WMS_MIN_WEIGHT_TOLERANCE_G,
+  WMS_RETURN_GRADE_RULES,
+  WmsPermission,
+} from '@oms/shared-types';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { Ctx } from '../../common/request-context';
+import { CountsService } from '../../counts/counts.service';
 import { PackingService } from '../../outbound/packing.service';
+import { ReturnsService } from '../../returns/returns.service';
 import { PickingService } from '../../outbound/picking.service';
 import { LabelTemplate } from '../../setup/entities/label-template.entity';
 import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
@@ -33,6 +40,8 @@ export const TASK_PERMISSION: Record<FloorTaskKind, WmsPermission> = {
   pick: 'wms.picking.execute',
   pack: 'wms.packing.execute',
   dispatch: 'wms.dispatch.scan',
+  count: 'wms.counts.execute',
+  return: 'wms.returns.grade',
 };
 
 export interface FloorTask {
@@ -65,6 +74,8 @@ export class FloorWorkService {
     private readonly audit: AuditService,
     private readonly picking: PickingService,
     private readonly packing: PackingService,
+    private readonly counts: CountsService,
+    private readonly returns: ReturnsService,
   ) {}
 
   // ---------------------------------------------------------------- bootstrap
@@ -101,10 +112,15 @@ export class FloorWorkService {
       [org],
     );
     const packing = await this.packingSetup(device);
+    const returns = {
+      gradeRules: WMS_RETURN_GRADE_RULES,
+      suggestions: await this.returns.zoneSuggestions(this.dataSource.manager, device.locationId),
+    };
     return {
       serverTime: new Date().toISOString(),
       location,
       packing,
+      returns,
       device: { deviceId: device.deviceId, label: device.label, stationId: device.stationId },
       user: {
         userId: session.actor.userId,
@@ -210,8 +226,33 @@ export class FloorWorkService {
            FROM wms.manifests m WHERE m.organisation_id = $1 AND m.location_id = $2
             AND ($3::timestamptz IS NULL AND m.status IN ('open','closed') OR m.updated_at > $3)`,
       );
+    if (kinds.includes('count'))
+      // Count tasks (P9-FL-01): open, or in progress and mine; never the detail of a blind count.
+      parts.push(
+        `SELECT 'count' AS kind, c.id, c.task_no AS ref, b.code AS title,
+                CASE WHEN c.blind THEN 'blind' ELSE 'informed' END
+                  || CASE WHEN c.recount_of IS NOT NULL THEN ' · recount' ELSE '' END AS detail,
+                NULL::numeric AS qty,
+                c.status IN ('open','in_progress') AND (c.assigned_to IS NULL OR c.assigned_to = $4) AS open,
+                c.updated_at
+           FROM wms.count_tasks c JOIN wms.bins b ON b.id = c.bin_id
+          WHERE c.organisation_id = $1 AND c.location_id = $2
+            AND ($3::timestamptz IS NULL AND c.status IN ('open','in_progress') OR c.updated_at > $3)`,
+      );
+    if (kinds.includes('return'))
+      // Expected returns and RTOs (P9-FL-01): ref = AWB to scan; qty = units expected.
+      parts.push(
+        `SELECT 'return' AS kind, e.id, coalesce(e.awb, e.order_no, e.order_id) AS ref,
+                coalesce(e.order_no, e.order_id) || CASE e.kind WHEN 'rto' THEN ' · RTO' ELSE ' · Return' END AS title,
+                jsonb_array_length(e.lines) || ' line(s)' AS detail,
+                (SELECT coalesce(sum((x->>'qty')::numeric), 0) FROM jsonb_array_elements(e.lines) x) AS qty,
+                e.status = 'expected' AS open, e.updated_at
+           FROM wms.expected_returns e WHERE e.organisation_id = $1 AND e.location_id = $2
+            AND ($3::timestamptz IS NULL AND e.status = 'expected' OR e.updated_at > $3)`,
+      );
     if (!parts.length) return [];
-    if (kinds.includes('putaway') || kinds.includes('pick')) params.push(session.actor.userId);
+    if (kinds.includes('putaway') || kinds.includes('pick') || kinds.includes('count'))
+      params.push(session.actor.userId);
     const rows = (await this.dataSource.query(
       `SELECT * FROM (${parts.join(' UNION ALL ')}) t ORDER BY updated_at LIMIT 1000`,
       params,
@@ -278,6 +319,14 @@ export class FloorWorkService {
   async claim(device: FloorDeviceCtx, session: FloorSessionCtx, dto: ClaimDto) {
     await this.assertTask(device, session, dto);
     const claimed = await this.insertClaim(device, session, dto);
+    if (dto.taskKind === 'count')
+      try {
+        // A count task is assigned to whoever claims it (a recount never to the first counter).
+        await this.counts.claim(floorCtx(device, session), dto.taskId);
+      } catch (error) {
+        await this.release(device, session, { ...dto, reason: 'problem' });
+        throw error;
+      }
     if (dto.taskKind === 'pick')
       try {
         // A pick list is assigned to whoever claims it (same rules as the web "Take").
@@ -359,6 +408,12 @@ export class FloorWorkService {
           WHERE id = $1 AND assigned_to = $2 AND status IN ('open','in_progress')`,
         [dto.taskId, session.userId],
       );
+    if (dto.taskKind === 'count' && released && dto.reason !== 'done')
+      await this.dataSource.query(
+        `UPDATE wms.count_tasks SET assigned_to = NULL, status = 'open', updated_at = now(), version = version + 1
+          WHERE id = $1 AND assigned_to = $2 AND status = 'in_progress'`,
+        [dto.taskId, session.userId],
+      );
     return { released: released > 0 };
   }
 
@@ -372,7 +427,9 @@ export class FloorWorkService {
           OR (c.task_kind = 'receive' AND EXISTS (SELECT 1 FROM wms.grns g WHERE g.id = c.task_id AND g.status NOT IN ('open','counting')))
           OR (c.task_kind = 'pick' AND EXISTS (SELECT 1 FROM wms.picklists p WHERE p.id = c.task_id AND p.status IN ('completed','cancelled')))
           OR (c.task_kind = 'pack' AND EXISTS (SELECT 1 FROM wms.outbound_orders o WHERE o.id = c.task_id AND o.status NOT IN ('picked','packing')))
-          OR (c.task_kind = 'dispatch' AND EXISTS (SELECT 1 FROM wms.manifests m WHERE m.id = c.task_id AND m.status = 'dispatched')))`,
+          OR (c.task_kind = 'dispatch' AND EXISTS (SELECT 1 FROM wms.manifests m WHERE m.id = c.task_id AND m.status = 'dispatched'))
+          OR (c.task_kind = 'count' AND EXISTS (SELECT 1 FROM wms.count_tasks t WHERE t.id = c.task_id AND t.status NOT IN ('open','in_progress')))
+          OR (c.task_kind = 'return' AND EXISTS (SELECT 1 FROM wms.expected_returns e WHERE e.id = c.task_id AND e.status <> 'expected')))`,
       [organisationId],
     );
   }
@@ -400,6 +457,43 @@ export class FloorWorkService {
   ) {
     await this.picklist(device, session, id);
     return this.picking.alternatives(floorCtx(device, session), id, lineId);
+  }
+
+  // ---------------------------------------------------------------- counts and returns (P9-FL-01)
+  /** A count task for the handheld to cache; expected quantities never shown for blind tasks. */
+  async countTask(device: FloorDeviceCtx, session: FloorSessionCtx, id: string) {
+    if (!session.actor.permissions.includes(TASK_PERMISSION.count))
+      throw new ForbiddenException('Your role cannot count');
+    const t = await this.counts.getTask(floorCtx(device, session), id, { floor: true });
+    if (t.locationId !== device.locationId)
+      throw new NotFoundException(`Count task ${id} is not at this warehouse`);
+    return {
+      id: t.id,
+      taskNo: t.taskNo,
+      status: t.status,
+      binId: t.binId,
+      binCode: t.binCode,
+      blind: t.blind,
+      recountOf: t.recountOf,
+      tolerancePct: t.tolerancePct,
+      expected: (
+        t.expected as {
+          skuId: string;
+          skuCode: string;
+          skuName: string;
+          batchId: string | null;
+          batchNo: string | null;
+          expectedQty: number;
+        }[]
+      ).map((e) => (t.blind ? { ...e, expectedQty: undefined } : e)),
+    };
+  }
+
+  /** The expected return for a scanned AWB / order at this warehouse, with suggested bins. */
+  async returnLookup(device: FloorDeviceCtx, session: FloorSessionCtx, code: string) {
+    if (!session.actor.permissions.includes(TASK_PERMISSION.return))
+      throw new ForbiddenException('Your role cannot grade returns');
+    return this.returns.floorLookup(floorCtx(device, session), device.locationId, code);
   }
 
   // ---------------------------------------------------------------- packing (P8-FL-01)

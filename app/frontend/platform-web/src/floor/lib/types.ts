@@ -69,7 +69,8 @@ export interface LoginResponse {
   locationId: string;
 }
 
-export type FloorTaskKind = 'receive' | 'qc' | 'putaway' | 'pick' | 'pack' | 'dispatch';
+export type FloorTaskKind =
+  'receive' | 'qc' | 'putaway' | 'pick' | 'pack' | 'dispatch' | 'count' | 'return';
 
 export interface FloorTask {
   kind: FloorTaskKind;
@@ -125,6 +126,8 @@ export interface Bootstrap {
   tasks: FloorTask[];
   /** Pack-station set-up (P8); absent from servers before P8. */
   packing?: PackingConfig;
+  /** Return grading set-up (P9); absent from servers before P9. */
+  returns?: ReturnsConfig;
 }
 
 export interface BoxPreset {
@@ -182,7 +185,9 @@ export type FloorEventKind =
   | 'pack.photo'
   | 'pack.close'
   | 'dispatch.scan'
-  | 'dispatch.signature';
+  | 'dispatch.signature'
+  | 'count.submit'
+  | 'return.complete';
 
 /** One outbox row (task.md §11 Offline: IndexedDB outbox `floor_events`). */
 export interface OutboxEvent {
@@ -518,4 +523,90 @@ export interface UploadedFile {
   contentType: string;
   sizeBytes: number;
   sha256: string;
+}
+
+// ---------------------------------------------------------------- P9: counts and returns
+
+/** `GET /floor/count-tasks/:id` (P9 contract). `expectedQty` is omitted on blind tasks. */
+export interface FloorCountTask {
+  id: string;
+  taskNo: string;
+  status: 'open' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
+  binId: string;
+  binCode: string;
+  blind: boolean;
+  recountOf: string | null;
+  tolerancePct: number;
+  expected: {
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    batchId: string | null;
+    batchNo: string | null;
+    expectedQty?: number;
+  }[];
+}
+
+export type ReturnGrade = 'A' | 'B' | 'C' | 'D' | 'E';
+export type ReturnDisposition = 'restock' | 'refurbish' | 'damaged' | 'claim' | 'quarantine';
+
+export interface GradeRule {
+  disposition: ReturnDisposition;
+  toState: string | null;
+  zoneKind: string | null;
+  photoRequired: boolean;
+}
+
+export type BinRef = { binId: string; binCode: string } | null;
+
+export interface ReturnSuggestions {
+  returns: BinRef;
+  refurbish: BinRef;
+  damaged: BinRef;
+  quarantine: BinRef;
+}
+
+/** `GET /floor/bootstrap` → `returns` (P9). */
+export interface ReturnsConfig {
+  gradeRules: Record<ReturnGrade, GradeRule>;
+  suggestions: ReturnSuggestions;
+}
+
+export interface ReturnLineRef {
+  orderLineId: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  qty: number;
+  batchId: string | null;
+  batchNo: string | null;
+}
+
+export interface ExpectedReturn {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  kind: 'return' | 'rto';
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string;
+  orderNo: string | null;
+  awb: string | null;
+  courierAccountId: string | null;
+  expectedOn: string | null;
+  reasonCode: string | null;
+  status: 'expected' | 'received' | 'cancelled';
+  receiptId: string | null;
+  receiptNo: string | null;
+  lines: ReturnLineRef[];
+  unitCount: number;
+  ageDays: number;
+  createdAt: string;
+}
+
+/** `GET /floor/returns/lookup?code=` (P9 contract; no costs). */
+export interface ReturnLookup {
+  expected: ExpectedReturn | null;
+  receipt: { id: string; receiptNo: string; status: string } | null;
+  suggestions: ReturnSuggestions & { restockBySku: Record<string, BinRef> };
 }

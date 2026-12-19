@@ -296,6 +296,11 @@ export const WMS_ERROR_CODES = {
   WRONG_COURIER: 422,
   MANIFEST_EXCEPTIONS: 422,
   ALREADY_MANIFESTED: 409,
+  // P9: returns, counts, transfers, kitting
+  GRADE_REQUIRED: 422,
+  RECOUNT_SAME_USER: 409,
+  TRANSFER_APPROVAL_REQUIRED: 403,
+  COMPONENTS_SHORT: 409,
 } as const;
 export type WmsErrorCode = keyof typeof WMS_ERROR_CODES;
 
@@ -337,6 +342,19 @@ export type WmsEventType =
   | 'wms.manifest.closed'
   | 'wms.dispatch.completed'
   | 'wms.sku.weight_flagged'
+  | 'wms.return.expected'
+  | 'wms.return.received'
+  | 'wms.rto.received'
+  | 'wms.return.graded'
+  | 'wms.count.posted'
+  | 'wms.count_task.submitted'
+  | 'wms.transfer.approved'
+  | 'wms.transfer.dispatched'
+  | 'wms.transfer.received'
+  | 'wms.transfer.disputed'
+  | 'wms.transfer.resolved'
+  | 'wms.transfer.in_transit_alert'
+  | 'wms.kitting.completed'
   | 'wms.system.ping';
 
 export interface WmsEventEnvelope<TPayload = Record<string, unknown>> {
@@ -436,7 +454,14 @@ export type WmsApprovalLevel = 'none' | 'manager' | 'owner';
 /** Move and replenishment tasks share one table (task.md §6.4 move_tasks). */
 export const WMS_MOVE_TASK_KINDS = ['move', 'replenishment'] as const;
 export type WmsMoveTaskKind = (typeof WMS_MOVE_TASK_KINDS)[number];
-export const WMS_MOVE_TASK_SOURCES = ['manual', 'min_max', 'wave_shortfall', 'quarantine'] as const;
+/** `returns` (P9): a grade-A return restocked in the returns zone, waiting for put-away. */
+export const WMS_MOVE_TASK_SOURCES = [
+  'manual',
+  'min_max',
+  'wave_shortfall',
+  'quarantine',
+  'returns',
+] as const;
 export type WmsMoveTaskSource = (typeof WMS_MOVE_TASK_SOURCES)[number];
 export const WMS_MOVE_TASK_STATUSES = ['open', 'in_progress', 'done', 'cancelled'] as const;
 export type WmsMoveTaskStatus = (typeof WMS_MOVE_TASK_STATUSES)[number];
@@ -670,7 +695,8 @@ export type WmsDeviceStatus =
 
 /**
  * Floor task kinds the floor app can claim: pick since P7; pack (task id = the outbound order)
- * and dispatch (task id = the manifest) since P8; count and return arrive in P9.
+ * and dispatch (task id = the manifest) since P8; count (task id = the count task) and return
+ * (task id = the expected return) since P9.
  */
 export const WMS_FLOOR_TASK_KINDS = [
   'receive',
@@ -679,6 +705,8 @@ export const WMS_FLOOR_TASK_KINDS = [
   'pick',
   'pack',
   'dispatch',
+  'count',
+  'return',
 ] as const;
 export type WmsFloorTaskKind = (typeof WMS_FLOOR_TASK_KINDS)[number];
 
@@ -742,8 +770,17 @@ export type WmsPicklistLineStatus = (typeof WMS_PICKLIST_LINE_STATUSES)[number];
 export const WMS_TOTE_STATUSES = ['available', 'in_use', 'inactive'] as const;
 export type WmsToteStatus = (typeof WMS_TOTE_STATUSES)[number];
 
-/** Count tasks: created by a short pick in P7; plans, lines and submission arrive in P9. */
-export const WMS_COUNT_TASK_STATUSES = ['open', 'in_progress', 'submitted', 'cancelled'] as const;
+/**
+ * Count tasks: created by a short pick in P7; plans, lines and submission in P9.
+ * open → in_progress (claimed) → submitted (variances waiting for approval) → completed.
+ */
+export const WMS_COUNT_TASK_STATUSES = [
+  'open',
+  'in_progress',
+  'submitted',
+  'completed',
+  'cancelled',
+] as const;
 export type WmsCountTaskStatus = (typeof WMS_COUNT_TASK_STATUSES)[number];
 export const WMS_COUNT_TASK_SOURCES = ['short_pick', 'manual', 'plan'] as const;
 export type WmsCountTaskSource = (typeof WMS_COUNT_TASK_SOURCES)[number];
@@ -1035,4 +1072,271 @@ export interface WmsDispatchCompletedPayload {
     vehicleNo: string | null;
     signedAt: string;
   };
+}
+
+// ---------------------------------------------------------------- P9: returns, counts, transfers, kitting
+
+/** Where a return receipt came from (task.md §6.4 return_receipts.source_kind). */
+export const WMS_RETURN_SOURCE_KINDS = ['return', 'rto', 'unexpected'] as const;
+export type WmsReturnSourceKind = (typeof WMS_RETURN_SOURCE_KINDS)[number];
+
+/** Expected returns (from `oms.return.approved` / `oms.shipment.rto_*`). */
+export const WMS_EXPECTED_RETURN_STATUSES = ['expected', 'received', 'cancelled'] as const;
+export type WmsExpectedReturnStatus = (typeof WMS_EXPECTED_RETURN_STATUSES)[number];
+
+/**
+ * Return receipt lifecycle: open (scanning items) → received (ledger `return_receipt` into
+ * `returned`; grading queue) → graded (dispositions posted). Cancel only while open.
+ */
+export const WMS_RETURN_RECEIPT_STATUSES = ['open', 'received', 'graded', 'cancelled'] as const;
+export type WmsReturnReceiptStatus = (typeof WMS_RETURN_RECEIPT_STATUSES)[number];
+
+/** Return grades (task.md §7.8). */
+export const WMS_RETURN_GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
+export type WmsReturnGrade = (typeof WMS_RETURN_GRADES)[number];
+
+export const WMS_RETURN_DISPOSITIONS = [
+  'restock',
+  'refurbish',
+  'damaged',
+  'claim',
+  'quarantine',
+] as const;
+export type WmsReturnDisposition = (typeof WMS_RETURN_DISPOSITIONS)[number];
+
+/**
+ * Grade → disposition (task.md §7.8): A `available` (restock), B refurbish bin (`qc_hold`),
+ * C `damaged`, D missing (claim; no stock), E wrong item (quarantine, stays `returned`).
+ * Unexpected returns always go to quarantine.
+ */
+export const WMS_RETURN_GRADE_RULES: Record<
+  WmsReturnGrade,
+  {
+    disposition: WmsReturnDisposition;
+    toState: WmsStockState | null;
+    zoneKind: WmsZoneKind | null;
+    photoRequired: boolean;
+  }
+> = {
+  A: { disposition: 'restock', toState: 'available', zoneKind: 'returns', photoRequired: false },
+  B: { disposition: 'refurbish', toState: 'qc_hold', zoneKind: 'qc', photoRequired: true },
+  C: { disposition: 'damaged', toState: 'damaged', zoneKind: 'damaged', photoRequired: true },
+  D: { disposition: 'claim', toState: null, zoneKind: null, photoRequired: true },
+  E: {
+    disposition: 'quarantine',
+    toState: 'returned',
+    zoneKind: 'quarantine',
+    photoRequired: true,
+  },
+};
+
+/** OMS events that create expected returns (task.md §9 "Consumed by WMS"). */
+export const WMS_CONSUMED_OMS_RETURN_EVENTS = [
+  'oms.return.approved',
+  'oms.shipment.rto_initiated',
+  'oms.shipment.rto_delivered',
+] as const;
+export type WmsConsumedOmsReturnEvent = (typeof WMS_CONSUMED_OMS_RETURN_EVENTS)[number];
+
+/** `oms.return.approved` / `oms.shipment.rto_*` data (fields WMS reads). */
+export interface OmsReturnExpectedPayload {
+  /** OMS return id (customer returns) — absent for RTOs. */
+  returnId?: string | null;
+  shipmentId?: string | null;
+  orderId: string;
+  orderNo?: string | null;
+  /** Reverse-pickup AWB for returns; the forward AWB for RTOs. */
+  awb?: string | null;
+  courierAccountId?: string | null;
+  locationId?: string | null;
+  expectedOn?: string | null;
+  reasonCode?: string | null;
+  lines: { orderLineId: string; skuId?: string | null; skuCode?: string | null; qty: number }[];
+}
+
+/** `wms.return.received` / `wms.rto.received` (consumers: OMS, Books, Recon). */
+export interface WmsReturnReceivedPayload {
+  receiptId: string;
+  receiptNo: string;
+  locationId: string;
+  sourceKind: WmsReturnSourceKind;
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string | null;
+  awb: string | null;
+  receivedAt: string;
+  items: {
+    itemId: string;
+    orderLineId: string | null;
+    skuId: string;
+    batchId: string | null;
+    qty: number;
+    missing: boolean;
+  }[];
+}
+
+/** `wms.return.graded` (consumers: OMS refund, Books credit note, Recon claims). */
+export interface WmsReturnGradedPayload {
+  receiptId: string;
+  receiptNo: string;
+  locationId: string;
+  sourceKind: WmsReturnSourceKind;
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string | null;
+  awb: string | null;
+  exception: boolean;
+  items: {
+    itemId: string;
+    orderLineId: string | null;
+    skuId: string;
+    batchId: string | null;
+    qty: number;
+    grade: WmsReturnGrade | null;
+    disposition: WmsReturnDisposition;
+    reasonCode: string | null;
+    photoFileIds: string[];
+    unitCostPaise: string | null;
+  }[];
+}
+
+// ---- counts
+
+export const WMS_COUNT_PLAN_STATUSES = ['active', 'paused', 'archived'] as const;
+export type WmsCountPlanStatus = (typeof WMS_COUNT_PLAN_STATUSES)[number];
+
+export const WMS_COUNT_FREQUENCIES = ['once', 'daily', 'weekly', 'monthly'] as const;
+export type WmsCountFrequency = (typeof WMS_COUNT_FREQUENCIES)[number];
+
+/** Which bins a count plan covers; every set filter must match (empty = whole warehouse). */
+export interface WmsCountPlanScope {
+  zoneIds?: string[];
+  binIds?: string[];
+  skuIds?: string[];
+  abcClasses?: ('A' | 'B' | 'C')[];
+  /** Only bins holding stock (default true). */
+  onlyWithStock?: boolean;
+  /** Skip bins counted within this many days. */
+  notCountedForDays?: number;
+}
+
+export interface WmsCountPlanSchedule {
+  frequency: WmsCountFrequency;
+  /** 0 = Sunday, for weekly plans. */
+  dayOfWeek?: number;
+  /** 1–28, for monthly plans. */
+  dayOfMonth?: number;
+}
+
+/**
+ * Count line outcome: match (no variance) · recount (above tolerance; a recount task by
+ * another user replaces it) · pending_approval → approved (posted as `adjust_count`) or rejected.
+ */
+export const WMS_COUNT_LINE_STATUSES = [
+  'match',
+  'recount',
+  'pending_approval',
+  'posted',
+  'rejected',
+] as const;
+export type WmsCountLineStatus = (typeof WMS_COUNT_LINE_STATUSES)[number];
+
+/** `wms.count.posted` (consumer: Books). One per approved variance. */
+export interface WmsCountPostedPayload {
+  countTaskId: string;
+  taskNo: string;
+  locationId: string;
+  binId: string;
+  adjustmentId: string;
+  adjustmentNo: string;
+  variances: {
+    lineId: string;
+    skuId: string;
+    batchId: string | null;
+    expectedQty: number;
+    countedQty: number;
+    varianceQty: number;
+    varianceValuePaise: string;
+  }[];
+}
+
+// ---- transfers
+
+/**
+ * Stock transfer note (STN) lifecycle (task.md §6.4): draft → approved → picking (stock
+ * pinned at the source) → in_transit (dispatched; `dispatched` is reserved for an async Books
+ * challan) → received (with a discrepancy) / closed; received → disputed → closed.
+ */
+export const WMS_TRANSFER_STATUSES = [
+  'draft',
+  'approved',
+  'picking',
+  'dispatched',
+  'in_transit',
+  'received',
+  'closed',
+  'disputed',
+  'cancelled',
+] as const;
+export type WmsTransferStatus = (typeof WMS_TRANSFER_STATUSES)[number];
+
+/** How a disputed transfer is settled (task.md §7.8). */
+export const WMS_TRANSFER_RESOLUTIONS = ['lost_in_transit', 'found_at_destination'] as const;
+export type WmsTransferResolution = (typeof WMS_TRANSFER_RESOLUTIONS)[number];
+
+/** In transit beyond expected days + this many days raises an alert (§7.8). */
+export const WMS_TRANSFER_ALERT_GRACE_DAYS = 3;
+
+export interface WmsTransferLinePayload {
+  lineId: string;
+  skuId: string;
+  batchId: string | null;
+  qty: number;
+  dispatchedQty: number;
+  receivedQty: number;
+  unitCostPaise: string | null;
+}
+
+/** `wms.transfer.approved` / `.dispatched` / `.received` / `.disputed` / `.resolved` (Books). */
+export interface WmsTransferEventPayload {
+  transferId: string;
+  stnNo: string;
+  fromLocationId: string;
+  toLocationId: string;
+  status: WmsTransferStatus;
+  challanNo: string | null;
+  ewayBillNo: string | null;
+  vehicleNo: string | null;
+  valuePaise: string;
+  lines: WmsTransferLinePayload[];
+  resolution?: WmsTransferResolution | null;
+}
+
+// ---- kitting
+
+export const WMS_KITTING_KINDS = ['build', 'break'] as const;
+export type WmsKittingKind = (typeof WMS_KITTING_KINDS)[number];
+export const WMS_KITTING_STATUSES = ['draft', 'completed', 'cancelled'] as const;
+export type WmsKittingStatus = (typeof WMS_KITTING_STATUSES)[number];
+
+/** `wms.kitting.completed` (consumers: Books, OMS). */
+export interface WmsKittingCompletedPayload {
+  kittingOrderId: string;
+  orderNo: string;
+  kind: WmsKittingKind;
+  locationId: string;
+  bundleSkuId: string;
+  qty: number;
+  outputBatchId: string | null;
+  outputBinId: string | null;
+  labourCostPaise: string;
+  unitCostPaise: string;
+  totalCostPaise: string;
+  components: {
+    skuId: string;
+    batchId: string | null;
+    binId: string | null;
+    qty: number;
+    unitCostPaise: string;
+  }[];
 }

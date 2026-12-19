@@ -60,7 +60,7 @@ export interface SlipInput {
   items: { skuCode: string; skuName: string; batchNo: string | null; qty: number }[];
 }
 
-function pdfText(value: string): string {
+export function pdfText(value: string): string {
   return value.replace(/[^\x20-\x7e\xa0-\xff]/g, '?').replace(/[\\()]/g, (c) => `\\${c}`);
 }
 
@@ -105,7 +105,7 @@ export function packingSlipPdf(s: SlipInput): Buffer {
   return assemblePdf(pages, 595, 842);
 }
 
-function assemblePdf(streams: string[], width: number, height: number): Buffer {
+export function assemblePdf(streams: string[], width: number, height: number): Buffer {
   const objects: string[] = [];
   const add = (body: string): number => objects.push(body);
   const catalog = add('');

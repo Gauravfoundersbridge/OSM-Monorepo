@@ -23,6 +23,10 @@ import { InboundModule } from './inbound/inbound.module';
 import { OutboundModule } from './outbound/outbound.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { FloorModule } from './floor/floor.module';
+import { ReturnsModule } from './returns/returns.module';
+import { CountsModule } from './counts/counts.module';
+import { TransfersModule } from './transfers/transfers.module';
+import { KittingModule } from './kitting/kitting.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -91,6 +95,10 @@ import { UsersModule } from './users/users.module';
     InboundModule,
     OutboundModule,
     FloorModule,
+    ReturnsModule,
+    CountsModule,
+    TransfersModule,
+    KittingModule,
     UsersModule,
   ],
   providers: [

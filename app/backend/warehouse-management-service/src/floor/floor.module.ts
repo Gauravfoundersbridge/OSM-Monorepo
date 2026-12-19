@@ -4,6 +4,8 @@ import { UserLocationScope } from '../access/entities/user-location-scope.entity
 import { InboundModule } from '../inbound/inbound.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { OutboundModule } from '../outbound/outbound.module';
+import { CountsModule } from '../counts/counts.module';
+import { ReturnsModule } from '../returns/returns.module';
 import { SetupModule } from '../setup/setup.module';
 import { DevicesController } from './devices/devices.controller';
 import { DevicesService } from './devices/devices.service';
@@ -35,6 +37,8 @@ import { WorkWebController } from './work/work-web.controller';
     InboundModule,
     InventoryModule,
     OutboundModule,
+    CountsModule,
+    ReturnsModule,
   ],
   controllers: [
     HardwareController,

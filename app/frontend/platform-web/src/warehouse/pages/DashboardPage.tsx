@@ -31,15 +31,12 @@ const inr = new Intl.NumberFormat('en-IN', {
  * "show all metrics", the inbound flow as a pipeline, stock by state beside what needs attention,
  * then expiry, movements and what comes next; system checks fold away at the bottom.
  * Stock, bin and expiry KPIs are live aggregates from GET /wms/dashboard/summary (P3), inbound
- * from P5, outbound by stage and short picks from P7, packing and dispatch from P8. KPIs whose
+ * from P5, outbound by stage and short picks from P7, packing and dispatch from P8, returns,
+ * counts, transfers and kitting from P9. KPIs whose
  * data arrives in a later phase
  * show that phase instead of a fake number.
  */
-const LATER_KPIS: { label: string; from: string }[] = [
-  { label: 'Count variances pending', from: 'P9' },
-  { label: 'Returns pending grading', from: 'P9' },
-  { label: 'Station health', from: 'P6' },
-];
+const LATER_KPIS: { label: string; from: string }[] = [{ label: 'Station health', from: 'P6' }];
 
 const BUCKETS: { key: DashboardSummary['expiry'][number]['bucket']; label: string; tone: Tone }[] =
   [
@@ -211,6 +208,10 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
   const outbound = d.outbound;
   const packing = outbound?.packing;
   const dispatch = outbound?.dispatch;
+  const returns = d.returns;
+  const counts = d.counts;
+  const transfers = d.transfers;
+  const kitting = d.kitting;
   const stage = (key: string) => outbound?.stages.find((x) => x.stage === key);
   const pastCutoff = OUTBOUND_FLOW.reduce((n, f) => n + (stage(f.stage)?.pastCutoff ?? 0), 0);
   const nextCutoff = OUTBOUND_FLOW.map((f) => stage(f.stage)?.nextCutoffAt)
@@ -465,6 +466,60 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
         </section>
       )}
 
+      {/* P9: returns, counts, transfers and kitting (each block optional for older servers). */}
+      {(returns || counts || transfers || kitting) && (
+        <section className="wd-panel" aria-label="Returns, counts and transfers">
+          <div className="wd-panel-head">
+            <h2>Returns, counts and transfers</h2>
+          </div>
+          <div className="wd-strip">
+            {returns && (
+              <Stat
+                label="Returns awaiting grading"
+                value={
+                  <Link to="/warehouse/returns/grading">{fmt.format(returns.awaitingGrading)}</Link>
+                }
+                hint={`${fmt.format(returns.expected)} expected · ${fmt.format(returns.gradedToday)} graded today`}
+                tone={returns.awaitingGrading > 0 ? 'warn' : undefined}
+              />
+            )}
+            {counts && (
+              <Stat
+                label="Count variances pending"
+                value={
+                  <Link to="/warehouse/counts/variances">
+                    {fmt.format(counts.pendingVariances)}
+                  </Link>
+                }
+                hint={`${fmt.format(counts.openTasks)} open count task${counts.openTasks === 1 ? '' : 's'} · accuracy ${
+                  counts.accuracyPct30d === null ? '—' : `${counts.accuracyPct30d.toFixed(1)}%`
+                } (30 days)`}
+                tone={counts.pendingVariances > 0 ? 'warn' : undefined}
+              />
+            )}
+            {transfers && (
+              <Stat
+                label="Transfers in transit"
+                value={
+                  <Link to="/warehouse/transfers/in-transit">
+                    {fmt.format(transfers.inTransitOut + transfers.inTransitIn)}
+                  </Link>
+                }
+                hint={`${fmt.format(transfers.inTransitIn)} incoming · ${fmt.format(transfers.awaitingDispatch)} awaiting dispatch`}
+                tone={transfers.overdue > 0 ? 'bad' : undefined}
+              />
+            )}
+            {kitting && (
+              <Stat
+                label="Kits built today"
+                value={<Link to="/warehouse/kitting">{fmt.format(kitting.unitsBuiltToday)}</Link>}
+                hint={`${fmt.format(kitting.completedToday)} order${kitting.completedToday === 1 ? '' : 's'} done · ${fmt.format(kitting.drafts)} draft${kitting.drafts === 1 ? '' : 's'}`}
+              />
+            )}
+          </div>
+        </section>
+      )}
+
       <div className="wd-cols">
         <section className="wd-panel">
           <div className="wd-panel-head">
@@ -571,6 +626,42 @@ function LiveKpis({ scope }: { scope: string }): JSX.Element {
                     tone="bad"
                   />
                 )}
+              </>
+            )}
+            {returns && (
+              <Attention
+                label="Return exceptions"
+                count={returns.exceptions}
+                to="/warehouse/returns/grading?exception=true"
+                detail={`Unexpected parcels in quarantine · ${returns.expectedOverdue} expected return${returns.expectedOverdue === 1 ? '' : 's'} overdue`}
+                tone="warn"
+              />
+            )}
+            {counts && (
+              <Attention
+                label="Recounts open"
+                count={counts.recountsOpen}
+                to="/warehouse/counts/tasks?view=recounts"
+                detail="Over-tolerance variances waiting for a second counter"
+                tone="warn"
+              />
+            )}
+            {transfers && (
+              <>
+                <Attention
+                  label="Transfers overdue in transit"
+                  count={transfers.overdue}
+                  to="/warehouse/transfers/in-transit?overdue=true"
+                  detail="Past expected days plus 3"
+                  tone="bad"
+                />
+                <Attention
+                  label="Disputed transfers"
+                  count={transfers.disputed}
+                  to="/warehouse/transfers?status=disputed"
+                  detail="Short receipts waiting for a resolution"
+                  tone="warn"
+                />
               </>
             )}
             <Attention

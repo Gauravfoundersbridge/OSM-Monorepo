@@ -193,10 +193,11 @@ describe('Warehouse shell', () => {
   it('shows foundation status from the API and pending KPIs without fake numbers', async () => {
     renderAt('/warehouse/dashboard');
     expect(await screen.findByText('Demo D2C Brand (DEMO-D2C)')).toBeInTheDocument();
-    // P7 and P8 tiles are live now; what is left waits for P6 station health and P9.
+    // P7–P9 tiles are live now; only P6 station health is still waiting.
     expect(screen.queryByText('Available from P7')).not.toBeInTheDocument();
     expect(screen.queryByText('Available from P8')).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Available from P/)).toHaveLength(3);
+    expect(screen.queryByText('Available from P9')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Available from P/)).toHaveLength(1);
   });
 
   it('shows outbound by stage against cut-offs and short picks (P7)', async () => {
@@ -307,9 +308,63 @@ describe('Warehouse shell', () => {
   });
 
   it('renders a placeholder with phase and spec reference for unbuilt sections', async () => {
-    renderAt('/warehouse/returns');
-    expect(await screen.findByRole('heading', { name: 'Returns' })).toBeInTheDocument();
-    expect(screen.getByText('Planned: P9')).toBeInTheDocument();
-    expect(screen.getByText('Grading queue')).toBeInTheDocument();
+    renderAt('/warehouse/reports');
+    expect(await screen.findByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByText('Planned: P10')).toBeInTheDocument();
+    expect(screen.getByText('Report viewer (all §13 reports)')).toBeInTheDocument();
+  });
+
+  it('shows returns, counts, transfers and kitting figures (P9)', async () => {
+    renderAt('/warehouse/dashboard', {
+      ...summary,
+      returns: {
+        expected: 5,
+        expectedOverdue: 1,
+        awaitingGrading: 3,
+        gradedToday: 2,
+        exceptions: 1,
+        restockedUnitsToday: 4,
+      },
+      counts: {
+        openTasks: 6,
+        inProgress: 1,
+        recountsOpen: 2,
+        pendingVariances: 5,
+        binsCounted30d: 40,
+        accuracyPct30d: 92.5,
+      },
+      transfers: {
+        drafts: 1,
+        awaitingDispatch: 2,
+        inTransitOut: 3,
+        inTransitIn: 1,
+        overdue: 1,
+        disputed: 0,
+      },
+      kitting: { drafts: 1, completedToday: 2, unitsBuiltToday: 20 },
+    });
+    const panel = await screen.findByRole('region', { name: 'Returns, counts and transfers' });
+    expect(within(panel).getByRole('link', { name: '3' })).toHaveAttribute(
+      'href',
+      '/warehouse/returns/grading',
+    );
+    expect(within(panel).getByRole('link', { name: '5' })).toHaveAttribute(
+      'href',
+      '/warehouse/counts/variances',
+    );
+    expect(within(panel).getByText(/accuracy 92.5% \(30 days\)/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Transfers overdue in transit: 1' })).toHaveAttribute(
+      'href',
+      '/warehouse/transfers/in-transit?overdue=true',
+    );
+    expect(screen.getByRole('link', { name: 'Recounts open: 2' })).toBeInTheDocument();
+  });
+
+  it('leaves the P9 panel out when the server sends no P9 blocks', async () => {
+    renderAt('/warehouse/dashboard');
+    expect(await screen.findByText('60,086')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Returns, counts and transfers' }),
+    ).not.toBeInTheDocument();
   });
 });

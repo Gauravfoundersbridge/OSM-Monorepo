@@ -562,3 +562,12 @@
   background: #f8fafc;
   touch-action: none;
 }
+
+/* P9 return grading: one big button per grade. */
+.floor .fl-grades {
+  display: grid;
+  gap: 8px;
+}
+.floor .fl-grades .fl-btn {
+  text-align: left;
+}
