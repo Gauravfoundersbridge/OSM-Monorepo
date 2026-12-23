@@ -35,7 +35,9 @@
     "seed:shipments": "node --env-file-if-exists=.env scripts/seed-shipments-demo.mjs",
     "seed:allocation": "node scripts/seed-allocation-demo.mjs",
     "seed:ndr": "node scripts/seed-ndr-demo.mjs",
-    "seed:returns": "node scripts/seed-returns-demo.mjs"
+    "seed:returns": "node scripts/seed-returns-demo.mjs",
+    "seed:p9": "node scripts/seed-p9-demo.mjs",
+    "seed:p10": "node scripts/seed-p10-demo.mjs"
   },
   "dependencies": {
     "@nestjs/axios": "^3.1.3",

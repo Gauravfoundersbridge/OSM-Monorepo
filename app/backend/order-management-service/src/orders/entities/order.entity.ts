@@ -143,8 +143,15 @@ export class Order {
   riskBand!: string | null;
   @Column({ name: 'risk_reasons', type: 'jsonb', nullable: true })
   riskReasons!: string[] | null;
-  @Column({ name: 'confirmation_status', type: 'varchar', length: 16, nullable: true })
+  @Column({ name: 'confirmation_status', type: 'varchar', length: 24, nullable: true })
   confirmationStatus!: string | null;
+  /** When the WhatsApp confirm prompt went out / the call desk got the order (P9 timeouts). */
+  @Column({ name: 'confirmation_requested_at', type: 'timestamptz', nullable: true })
+  confirmationRequestedAt!: Date | null;
+  /** Live invoice (§9 `invoice_id`); `invoice_no` denormalised for the list (P9). */
+  @Column({ name: 'invoice_id', type: 'uuid', nullable: true }) invoiceId!: string | null;
+  @Column({ name: 'invoice_no', type: 'varchar', length: 32, nullable: true })
+  invoiceNo!: string | null;
 
   @Column({ name: 'hold_reason_code', type: 'varchar', length: 64, nullable: true })
   holdReasonCode!: string | null;
@@ -185,6 +192,9 @@ export class Order {
   expectedMarginPaise!: number | null;
   @Column({ name: 'expected_rule_version', type: 'varchar', length: 32, nullable: true })
   expectedRuleVersion!: string | null;
+  /** Last expected-values result (totals + basis) for the record (P9). */
+  @Column({ name: 'expected_values', type: 'jsonb', nullable: true })
+  expectedValues!: Record<string, unknown> | null;
 
   @Column({ name: 'channel_raw', type: 'jsonb', nullable: true })
   channelRaw!: Record<string, unknown> | null;

@@ -60,6 +60,9 @@ import { REFUND_ENTITIES } from '../refunds/refunds.entities';
 import { RtoCase } from '../rto/rto.entities';
 import { CUSTOMER_V2_ENTITIES } from '../customers/entities/customer-v2.entities';
 import { CourierHealthAndAwbPool1765440000000 } from './migrations/1765440000000-CourierHealthAndAwbPool';
+import { RiskPricingInvoicing1765450000000 } from './migrations/1765450000000-RiskPricingInvoicing';
+import { ChannelsListingsInventory1765460000000 } from './migrations/1765460000000-ChannelsListingsInventory';
+import { ApiKeysWebhooksRoles1765470000000 } from './migrations/1765470000000-ApiKeysWebhooksRoles';
 import { CourierAwbPool } from '../couriers/courier-awb-pool.entity';
 import { ReturnsRtoRefundsCustomers1765430000000 } from './migrations/1765430000000-ReturnsRtoRefundsCustomers';
 import { OrderSettingsRow } from '../settings/order-settings.entity';
@@ -140,6 +143,9 @@ export default new DataSource({
     NdrManagement1765420000000,
     ReturnsRtoRefundsCustomers1765430000000,
     CourierHealthAndAwbPool1765440000000,
+    RiskPricingInvoicing1765450000000,
+    ChannelsListingsInventory1765460000000,
+    ApiKeysWebhooksRoles1765470000000,
   ],
   migrationsTableName: 'typeorm_migrations',
   synchronize: false,

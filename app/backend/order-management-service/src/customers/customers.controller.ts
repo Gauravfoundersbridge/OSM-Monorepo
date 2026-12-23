@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -29,6 +30,7 @@ import { ListCustomersQuery } from './dto/list-customers.query';
  * Customers (Build Spec 1 §7.5; design note 08). Phone and email are always masked; `reveal`
  * returns one value and is audited. Merge is maker-checker (requester ≠ approver).
  */
+@PermissionArea('oms.customers.read', 'oms.customers.edit')
 @Controller('customers')
 export class CustomersController {
   constructor(
@@ -44,11 +46,13 @@ export class CustomersController {
     return this.customers.list(organisationId, query);
   }
 
+  @RequirePermission('oms.customers.merge')
   @Get('merge-requests')
   mergeRequests(@OrganisationId() organisationId: string, @Query() query: MergeListQueryDto) {
     return this.profiles.mergeRequests(organisationId, query.status ?? 'pending');
   }
 
+  @RequirePermission('oms.customers.merge')
   @Post('merge-requests/:requestId/approve')
   approveMerge(
     @OrganisationId() organisationId: string,
@@ -58,6 +62,7 @@ export class CustomersController {
     return this.profiles.decideMerge(organisationId, requestId, true, actor);
   }
 
+  @RequirePermission('oms.customers.merge')
   @Post('merge-requests/:requestId/reject')
   rejectMerge(
     @OrganisationId() organisationId: string,
@@ -95,6 +100,7 @@ export class CustomersController {
     return this.customers.get(organisationId, id);
   }
 
+  @RequirePermission('oms.customers.block')
   @Post(':id/block')
   async block(
     @OrganisationId() organisationId: string,
@@ -106,6 +112,7 @@ export class CustomersController {
     return this.customers.get(organisationId, id);
   }
 
+  @RequirePermission('oms.customers.block')
   @Post(':id/unblock')
   async unblock(
     @OrganisationId() organisationId: string,
@@ -117,6 +124,7 @@ export class CustomersController {
     return this.customers.get(organisationId, id);
   }
 
+  @RequirePermission('oms.customers.reveal_pii')
   @Post(':id/reveal')
   reveal(
     @OrganisationId() organisationId: string,
@@ -167,6 +175,7 @@ export class CustomersController {
     return this.profiles.timeline(organisationId, id);
   }
 
+  @RequirePermission('oms.customers.merge')
   @Post(':id/merge-requests')
   requestMerge(
     @OrganisationId() organisationId: string,

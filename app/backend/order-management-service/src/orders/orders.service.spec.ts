@@ -702,8 +702,14 @@ describe('OrdersService', () => {
       'stock_short',
       'address_unserviceable',
       'customer_blocklisted',
+      'risk_high',
+      'cod_limit',
       'other',
     ]);
+    expect(reasons.cancel).toContainEqual({
+      code: 'not_confirmed',
+      label: 'Customer did not confirm',
+    });
     expect(reasons.cancel).toContainEqual({ code: 'other', label: 'Other' });
   });
 

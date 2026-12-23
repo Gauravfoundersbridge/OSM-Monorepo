@@ -16,7 +16,12 @@ import {
   EDITABLE_SETTINGS_SECTIONS,
   EditableSettingsSection,
   OrderSettings,
+  SHAPE_VALIDATED_SECTIONS,
 } from './order-settings.defaults';
+import { deepMerge, validateSection } from './p9-sections';
+
+const isShapeSection = (s: string): s is (typeof SHAPE_VALIDATED_SECTIONS)[number] =>
+  (SHAPE_VALIDATED_SECTIONS as readonly string[]).includes(s);
 import { OrderSettingsRow } from './order-settings.entity';
 
 export interface OrderSettingsView extends OrderSettings {
@@ -39,13 +44,15 @@ export function mergeOrderSettings(stored: Record<string, unknown> | null): Orde
   const merged = { ...DEFAULT_ORDER_SETTINGS } as Record<string, unknown>;
   for (const section of EDITABLE_SETTINGS_SECTIONS) {
     const saved = stored?.[section];
-    if (saved && typeof saved === 'object')
+    if (saved && typeof saved === 'object' && isShapeSection(section))
+      merged[section] = deepMerge(DEFAULT_ORDER_SETTINGS[section], saved);
+    else if (saved && typeof saved === 'object')
       merged[section] = {
         ...(DEFAULT_ORDER_SETTINGS[section] as object),
         ...(saved as object),
       };
   }
-  return merged as OrderSettings;
+  return merged as unknown as OrderSettings;
 }
 
 /**
@@ -88,7 +95,19 @@ export class OrderSettingsService {
         `Settings section "${section}" cannot be changed yet. Editable: ${EDITABLE_SETTINGS_SECTIONS.join(', ')}.`,
       );
     const key = section as EditableSettingsSection;
-    const dto = plainToInstance(PATCH_DTOS[key], body ?? {});
+    if (isShapeSection(key)) {
+      const { version: _v, ...changes } = body ?? {};
+      void _v;
+      const errors = validateSection(changes, DEFAULT_ORDER_SETTINGS[key]);
+      if (key === 'confirmationAndRisk') {
+        const bands = (changes as { bands?: { medium?: number; high?: number } }).bands;
+        if (bands && (bands.medium ?? 0) >= (bands.high ?? 101))
+          errors.push('bands.medium must be below bands.high.');
+      }
+      if (errors.length) throw new BadRequestException(errors);
+      return this.save(organisationId, key, changes, expectedVersion, actor, true);
+    }
+    const dto = plainToInstance(PATCH_DTOS[key as keyof typeof PATCH_DTOS], body ?? {});
     const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
     if (errors.length)
       throw new BadRequestException(
@@ -110,6 +129,17 @@ export class OrderSettingsService {
       changes.balancedWeights = { cost: w.cost, tat: w.tat, delivered: w.delivered, rto: w.rto };
     }
 
+    return this.save(organisationId, key, changes, expectedVersion, actor, false);
+  }
+
+  private save(
+    organisationId: string,
+    key: EditableSettingsSection,
+    changes: Record<string, unknown>,
+    expectedVersion: number,
+    actor: string | null,
+    deep: boolean,
+  ): Promise<OrderSettingsView> {
     return this.rows.manager.transaction(async (manager) => {
       const row = await manager
         .getRepository(OrderSettingsRow)
@@ -123,7 +153,9 @@ export class OrderSettingsService {
           `Settings changed meanwhile (version ${current}, you sent ${expectedVersion}); reload and try again.`,
         );
       const stored = { ...(row?.settings ?? {}) };
-      stored[key] = { ...((stored[key] as object) ?? {}), ...changes };
+      stored[key] = deep
+        ? deepMerge((stored[key] as object) ?? {}, changes)
+        : { ...((stored[key] as object) ?? {}), ...changes };
       if (row)
         await manager.query(
           `UPDATE order_settings SET settings = $2, version = version + 1, updated_by = $3,

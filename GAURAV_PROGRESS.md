@@ -4,6 +4,8 @@ Personal work log for Gaurav Shukla. Task IDs match the live tracker (https://cl
 
 Last updated: 2026-12-14 · **Status: Phases 1–6 built and committed on `gaurav-feat` (not pushed); Phases 5 + 6 validated on localhost 14 Dec (24/24 live checks pass); client UI redesign (shell + orders list) done 14 Dec; all pushed to `origin/gaurav-feat` 14 Dec · next Phase 7 (returns, RTO, refunds)** · Branch: `gaurav-feat` · Rule: backend and frontend go in separate PRs
 
+> **24 Dec 2026:** Phases 1–10 built. P9 (risk + COD verification, expected values, GST invoicing, all §8.8 settings) and P10 (channels, listings, inventory sync, ops dashboard, 17 reports, public API keys, webhooks out, permissions) are on `gaurav-p9-backend`, uncommitted. Modules 11–16 below now have backend + screens. Open: live channel / courier / BSP accounts, permissions enforcement with real token claims, acceptance e2e, pilot sign-off. Details: `docs/order-management/TRACKER.md`.
+
 ## ClickPost parity — core modules vs. what we have (checked 14 Dec 2026)
 
 Source: spec §1 parity checklist (Build Spec 1 p.1–3) + ClickPost's public product (courier integrations, allocation, tracking, NDR, returns, COD, analytics). Legend: ✅ built · 🔨 building today · 🖥️ screen only (sample rows, no backend) · ⬜ not started.

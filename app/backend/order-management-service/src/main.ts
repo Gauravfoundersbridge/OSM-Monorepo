@@ -8,7 +8,7 @@ import { AppModule } from './app.module';
 import { AppConfig } from './config/config';
 import { HttpExceptionFilter } from './exceptions/http-exception.filter';
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
   const config = app.get(ConfigService).getOrThrow<AppConfig>('app');
   if (config.sentryDsn) Sentry.init({ dsn: config.sentryDsn });
   app.useLogger(app.get(Logger));

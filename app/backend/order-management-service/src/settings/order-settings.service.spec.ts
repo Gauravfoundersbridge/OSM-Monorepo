@@ -75,7 +75,7 @@ describe('OrderSettingsService', () => {
 
   it('rejects unknown sections, bad values and weights not adding up to 1', async () => {
     const { service } = setup(null);
-    await expect(service.patch(ORG, 'invoicing', {}, 0, null)).rejects.toBeInstanceOf(
+    await expect(service.patch(ORG, 'channels', {}, 0, null)).rejects.toBeInstanceOf(
       BadRequestException,
     );
     await expect(
@@ -93,8 +93,58 @@ describe('OrderSettingsService', () => {
   });
 
   it('mergeOrderSettings ignores unknown stored sections', () => {
-    const merged = mergeOrderSettings({ invoicing: { invoiceAt: 'order' } });
-    expect(merged.invoicing.invoiceAt).toBe('dispatch');
+    const merged = mergeOrderSettings({ channels: { x: 1 } }) as unknown as Record<string, unknown>;
+    expect(merged.channels).toBeUndefined();
+  });
+
+  it('Phase 9 sections deep-merge, so a saved rule keeps the other rules', () => {
+    const merged = mergeOrderSettings({
+      confirmationAndRisk: { rules: { phoneInvalid: { enabled: false, weight: 25 } } },
+    });
+    expect(merged.confirmationAndRisk.rules.phoneInvalid.enabled).toBe(false);
+    expect(merged.confirmationAndRisk.rules.codHighValue.weight).toBe(20);
+    expect(merged.confirmationAndRisk.bands).toEqual({ medium: 40, high: 70 });
+  });
+
+  it('validates Phase 9 sections by shape', async () => {
+    const { service } = setup(null);
+    const bad = (section: string, body: Record<string, unknown>) =>
+      expect(service.patch(ORG, section, body, 0, null)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    await bad('invoicing', { invoiceAt: 'order' });
+    await bad('invoicing', { einvoiceApplicable: true });
+    await bad('confirmationAndRisk', { rules: { phoneInvalid: { weight: -1 } } });
+    await bad('confirmationAndRisk', { rules: { addressQuality: { threshold: 6 } } });
+    await bad('confirmationAndRisk', { bands: { medium: 80, high: 70 } });
+    await bad('confirmationAndRisk', { surprise: true });
+    await bad('pricing', { gatewayMdrPercent: { card: 120 } });
+    await bad('holds', {
+      reasons: [
+        { code: 'a', label: 'A', autoRelease: 'none' },
+        { code: 'a', label: 'B', autoRelease: 'none' },
+      ],
+    });
+    await bad('holds', { reasons: [{ code: 'a', label: 'A', autoRelease: 'later' }] });
+  });
+
+  it('saves a valid Phase 9 patch', async () => {
+    const { service } = setup(null);
+    const saved = await service.patch(
+      ORG,
+      'confirmationAndRisk',
+      { highAutoCancelAfterHours: 48, rules: { codHighValue: { thresholdPaise: 100000 } } },
+      0,
+      null,
+    );
+    expect(saved.confirmationAndRisk.highAutoCancelAfterHours).toBe(48);
+    expect(saved.confirmationAndRisk.rules.codHighValue).toEqual({
+      enabled: true,
+      weight: 20,
+      thresholdPaise: 100000,
+    });
+    const box = await service.patch(ORG, 'packaging', { defaultBoxPresetId: null }, 0, null);
+    expect(box.packaging.defaultBoxPresetId).toBeNull();
   });
 
   it('merges the Phase 7 returns, refunds and RTO sections over their defaults', () => {

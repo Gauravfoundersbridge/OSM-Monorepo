@@ -1,0 +1,88 @@
+{
+  "id": 5821637902482,
+  "name": "#1043",
+  "order_number": 1042,
+  "created_at": "2026-12-22T10:15:04+05:30",
+  "updated_at": "2026-12-22T10:15:06+05:30",
+  "cancelled_at": null,
+  "financial_status": "pending",
+  "gateway": "Cash on Delivery (COD)",
+  "payment_gateway_names": [
+    "Cash on Delivery (COD)"
+  ],
+  "taxes_included": true,
+  "email": "priya.n@example.com",
+  "phone": "+919845012345",
+  "tags": "instagram, first-order",
+  "note": "Please gift wrap",
+  "total_discounts": "100.00",
+  "shipping_lines": [
+    {
+      "price": "49.00",
+      "discounted_price": "49.00"
+    }
+  ],
+  "customer": {
+    "first_name": "Priya",
+    "last_name": "Nair",
+    "phone": "+919845012345"
+  },
+  "shipping_address": {
+    "first_name": "Priya",
+    "last_name": "Nair",
+    "name": "Priya Nair",
+    "address1": "Flat 304, Lotus Residency",
+    "address2": "Indiranagar 2nd Stage",
+    "city": "Bengaluru",
+    "province": "Karnataka",
+    "zip": "560038",
+    "phone": "+919845012345"
+  },
+  "billing_address": {
+    "name": "Priya Nair",
+    "address1": "Flat 304, Lotus Residency",
+    "city": "Bengaluru",
+    "province": "Karnataka",
+    "zip": "560038"
+  },
+  "line_items": [
+    {
+      "id": 14221678231697,
+      "variant_id": 44102331859089,
+      "sku": "TEE-BLK-M",
+      "title": "Classic Tee",
+      "variant_title": "Black / M",
+      "quantity": 2,
+      "current_quantity": 2,
+      "price": "599.00",
+      "total_discount": "0.00",
+      "discount_allocations": [
+        {
+          "amount": "100.00"
+        }
+      ],
+      "tax_lines": [
+        {
+          "rate": 0.05
+        }
+      ]
+    },
+    {
+      "id": 14221678264465,
+      "variant_id": 44102331891857,
+      "sku": "CAP-NVY",
+      "title": "Logo Cap",
+      "variant_title": null,
+      "quantity": 1,
+      "current_quantity": 1,
+      "price": "399.00",
+      "total_discount": "0.00",
+      "discount_allocations": [],
+      "tax_lines": [
+        {
+          "rate": 0.12
+        }
+      ]
+    }
+  ]
+}

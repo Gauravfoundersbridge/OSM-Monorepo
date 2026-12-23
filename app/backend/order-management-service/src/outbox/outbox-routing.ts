@@ -29,6 +29,7 @@ const ROUTES: Record<string, OutboxQueueName[]> = {
   'oms.order.allocated': [wms],
   'oms.order.deallocated': [wms],
   'oms.order.invoiced': [books, recon],
+  'oms.invoice.*': [books, recon],
   'oms.shipment.*': [books, recon, wms, notifications],
   'oms.return.*': [wms, books, recon],
   'oms.refund.*': [books, recon],

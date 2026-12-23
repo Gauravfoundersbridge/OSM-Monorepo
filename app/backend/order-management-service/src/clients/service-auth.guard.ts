@@ -13,7 +13,15 @@ import { forwardHeaders } from './forward-headers';
 
 /** Routes served without a bearer token. */
 export function isPublicPath(path: string): boolean {
-  return path.startsWith('/v1/public/track/') || path.startsWith('/v1/webhooks/in/');
+  return (
+    path.startsWith('/v1/public/track/') ||
+    path.startsWith('/v1/webhooks/in/') ||
+    // Channel push webhooks: signature checked per connection (P10 channels).
+    path.startsWith('/v1/channels/webhooks/') ||
+    // Brand systems: authenticated by `x-api-key` (ApiKeyGuard), not a bearer token (P10).
+    path === '/v1/public/orders' ||
+    path.startsWith('/v1/public/orders/')
+  );
 }
 
 @Injectable()

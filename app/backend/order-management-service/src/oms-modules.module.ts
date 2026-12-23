@@ -19,6 +19,13 @@ import { ShippingModule } from './shipping/shipping.module';
 import { ShippingDashboardModule } from './shipping-dashboard/shipping-dashboard.module';
 import { PublicTrackingModule } from './public-tracking/public-tracking.module';
 import { SlaModule } from './sla/sla.module';
+import { InvoicingModule } from './invoicing/invoicing.module';
+import { BoxPresetsModule } from './box-presets/box-presets.module';
+import { PricingModule } from './pricing/pricing.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { ReportsModule } from './reports/reports.module';
+import { PublicApiModule } from './public-api/public-api.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 /**
  * OMS sub-modules from Build Spec 1 §3 that have no tables yet (P1-17). Order matters: nested
@@ -47,6 +54,13 @@ import { SlaModule } from './sla/sla.module';
     PublicTrackingModule,
     ShippingModule,
     SlaModule,
+    BoxPresetsModule,
+    PricingModule,
+    InvoicingModule,
+    PublicApiModule,
+    WebhooksModule,
+    DashboardModule,
+    ReportsModule,
   ],
 })
 export class OmsModulesModule {}

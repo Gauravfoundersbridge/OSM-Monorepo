@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import { Body, Controller, Get, Headers, Param, Patch } from '@nestjs/common';
 import { Actor } from '../common/actor.decorator';
 import { OrganisationId } from '../common/organisation-id.decorator';
@@ -10,6 +11,7 @@ import { OrderSettingsService, OrderSettingsView } from './order-settings.servic
  * merged over the defaults) with the version to send back as If-Match on `PATCH /settings/:section`.
  * `/v1/oms/settings` is the §11 API path, kept as an alias.
  */
+@PermissionArea('oms.settings.read', 'oms.settings.manage')
 @Controller(['settings', 'oms/settings'])
 export class SettingsController {
   constructor(private readonly settings: OrderSettingsService) {}

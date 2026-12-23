@@ -32,6 +32,11 @@ export class Sku {
   mrpPaise!: number | null;
   @Column({ name: 'tax_rate', type: 'numeric', precision: 5, scale: 2, default: 0 })
   taxRate!: string;
+  /** Default unit cost for expected COGS until WMS gives FIFO cost (P9). */
+  @Column({ name: 'cost_paise', type: 'bigint', nullable: true, transformer: bigintToNumber })
+  costPaise!: number | null;
+  /** Category for marketplace fee rules (P9). */
+  @Column({ type: 'varchar', length: 64, nullable: true }) category!: string | null;
   @Column({ name: 'is_active', type: 'boolean', default: true }) isActive!: boolean;
 
   @VersionColumn({ default: 1 }) version!: number;

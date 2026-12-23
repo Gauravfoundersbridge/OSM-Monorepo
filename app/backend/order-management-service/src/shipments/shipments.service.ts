@@ -66,6 +66,7 @@ import {
   ShipmentTrackingEvent,
   TrackingPageSettings,
 } from './entities/tracking.entity';
+import { InvoicingService } from '../invoicing/invoicing.service';
 import { PRE_PICKUP, TAB_STATUSES, tabCounts } from './shipment-tabs';
 import {
   AGGREGATE_SHIPMENT,
@@ -942,6 +943,8 @@ export class ShipmentsService {
     const account = await this.accounts.findOneOrFail({
       where: { id: s.courierAccountId, organisationId },
     });
+    // Phase 9 (§6.6): the invoice is issued at dispatch, so the label prints its real number.
+    await this.ensureInvoice(organisationId, s, actor);
     const ctx = await this.labelContext(organisationId, s, account);
 
     let awb = s.awb;
@@ -1014,6 +1017,51 @@ export class ShipmentsService {
       labelFileId: done.labelFileId as string,
       labelZplFileId: done.labelZplFileId as string,
     };
+  }
+
+  /**
+   * Phase 9: issue (or reuse) the order's invoice and copy its number and date onto the shipment.
+   * Never fails the label: no GSTIN or any other problem is logged (the order gets the exception)
+   * and the label keeps the placeholder number.
+   */
+  private async ensureInvoice(
+    organisationId: string,
+    s: Shipment,
+    actor: ShipmentActor,
+  ): Promise<void> {
+    // A reverse pickup (return) is not a sale: no invoice.
+    if (s.direction === 'reverse') return;
+    let invoicing: InvoicingService;
+    try {
+      invoicing = this.moduleRef.get(InvoicingService, { strict: false });
+    } catch {
+      return;
+    }
+    try {
+      const invoice = await invoicing.issueForOrder(
+        null,
+        organisationId,
+        s.orderId,
+        {
+          source: actor.source === 'user' ? 'user' : 'system',
+          by: actor.by ?? null,
+          requestId: actor.requestId ?? null,
+        },
+        { shipmentId: s.id },
+      );
+      if (invoice.invoiceNo !== s.invoiceNo || invoice.invoiceDate !== s.invoiceDate) {
+        await this.shipments.update(
+          { id: s.id, organisationId },
+          { invoiceNo: invoice.invoiceNo, invoiceDate: invoice.invoiceDate },
+        );
+        s.invoiceNo = invoice.invoiceNo;
+        s.invoiceDate = invoice.invoiceDate;
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Invoice for shipment ${s.shipmentNo ?? s.id} not issued: ${(error as Error).message}`,
+      );
+    }
   }
 
   /** Data for the adapter request and the platform label. */

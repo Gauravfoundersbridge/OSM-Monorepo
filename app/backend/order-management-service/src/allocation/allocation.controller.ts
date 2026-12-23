@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -49,6 +50,7 @@ const ID = ':id';
 const uuid = new ParseUUIDPipe();
 
 /** Order-level allocation (Build Spec 1 §6.1, §11; design note 06). */
+@PermissionArea('oms.orders.read', 'oms.orders.allocate')
 @Controller('orders')
 export class OrderAllocationController {
   constructor(private readonly allocation: AllocationService) {}
@@ -103,6 +105,7 @@ export class OrderAllocationController {
     return this.allocation.deallocate(organisationId, id, dto.reason, actor);
   }
 
+  @RequirePermission('oms.orders.override_allocation')
   @Post(`${ID}/assign-courier`)
   @HttpCode(200)
   assignCourier(
@@ -114,6 +117,7 @@ export class OrderAllocationController {
     return this.allocation.assignCourier(organisationId, id, dto, actor);
   }
 
+  @RequirePermission('oms.orders.override_allocation')
   @Post(`${ID}/change-ship-from`)
   @HttpCode(200)
   changeShipFrom(
@@ -125,6 +129,7 @@ export class OrderAllocationController {
     return this.allocation.changeShipFrom(organisationId, id, dto, actor);
   }
 
+  @RequirePermission('oms.orders.split')
   @Post(`${ID}/split`)
   @HttpCode(200)
   split(
@@ -138,6 +143,7 @@ export class OrderAllocationController {
 }
 
 /** Ordered courier allocation rules (§8.7, §11). `couriers/rules` kept as an alias. */
+@PermissionArea('oms.couriers.read', 'oms.rules.manage')
 @Controller(['allocation-rules', 'couriers/rules'])
 export class AllocationRulesController {
   constructor(private readonly rules: AllocationRulesService) {}
@@ -198,6 +204,7 @@ export class AllocationRulesController {
 }
 
 /** Courier scorecard by courier / lane / mode (§15, addendum A9). */
+@PermissionArea('oms.couriers.read', 'oms.rules.manage')
 @Controller('courier-performance')
 export class CourierPerformanceController {
   constructor(private readonly performance: CourierPerformanceService) {}
@@ -212,6 +219,7 @@ export class CourierPerformanceController {
 }
 
 /** WMS stand-in stock (until the WMS stock API lands) and the short-pick dev trigger (A10). */
+@PermissionArea('oms.orders.read', 'oms.settings.manage')
 @Controller('stock-stub')
 export class StockStubController {
   constructor(
@@ -244,6 +252,7 @@ export class StockStubController {
 }
 
 /** Channel → location rules per location (§7.6, addendum A5). */
+@PermissionArea('oms.settings.read', 'oms.settings.manage')
 @Controller('locations')
 export class LocationChannelRulesController {
   constructor(private readonly stock: StockStubService) {}

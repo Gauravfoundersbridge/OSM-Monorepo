@@ -1,9 +1,11 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import { Controller, Get, Param, ParseUUIDPipe, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { OrganisationId } from '../common/organisation-id.decorator';
 import { ShippingFilesService } from './shipping-files.service';
 
 /** `GET /v1/shipping/files/:id`: label PDF/ZPL, merged labels, manifest PDF. */
+@PermissionArea('oms.shipments.read', 'oms.shipments.read')
 @Controller('shipping/files')
 export class ShippingFilesController {
   constructor(private readonly files: ShippingFilesService) {}

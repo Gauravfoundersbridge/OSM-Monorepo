@@ -25,6 +25,11 @@ const ret = (await get('/returns?tab=all&limit=1', OWNER)).body?.items?.[0];
 const refund = (await get('/refunds?tab=all&limit=1', OWNER)).body?.items?.[0];
 const rto = (await get('/returns/rto?tab=all&limit=1', OWNER)).body?.items?.[0];
 const mergeRequest = (await get('/customers/merge-requests?status=all', OWNER)).body?.[0];
+// Phase 9
+const invoice = (await get('/invoices?limit=1', OWNER)).body?.items?.[0];
+const preset = (await get('/box-presets', OWNER)).body?.[0];
+// Phase 10: API keys, webhooks
+const webhookSub = (await get('/webhooks', OWNER)).body?.[0];
 
 const lists = [
   '/orders',
@@ -65,6 +70,17 @@ const lists = [
   '/customers?blocked=true',
   '/customers/merge-requests?status=all',
   '/shipments?direction=reverse',
+  // Phase 9
+  '/invoices',
+  '/invoice-series',
+  '/box-presets',
+  '/channel-fee-rules',
+  '/orders?riskBand=medium',
+  '/orders?confirmationStatus=awaiting_customer',
+  // Phase 10: public API keys, outbound webhooks
+  '/api-keys',
+  '/webhooks',
+  '/webhooks/deliveries',
 ];
 const records = [
   `/orders/${orderId}`,
@@ -92,6 +108,11 @@ const records = [
         (tab) => `/customers/${customer.id}/${tab}`,
       )
     : []),
+  `/orders/${orderId}/risk`,
+  `/orders/${orderId}/expected-values`,
+  `/orders/${orderId}/invoices`,
+  ...(invoice ? [`/invoices/${invoice.id}`, `/invoices/${invoice.id}/pdf`] : []),
+  ...(webhookSub ? [`/webhooks/${webhookSub.id}`, `/webhooks/${webhookSub.id}/deliveries`] : []),
   ...(location
     ? [
         `/locations/${location.id}/channel-rules`,
@@ -145,9 +166,49 @@ if (customer)
 if (customer)
   await post(`/customers/${customer.id}/reveal`, { field: 'phone', reason: 'intruder test' });
 if (mergeRequest) await post(`/customers/merge-requests/${mergeRequest.id}/approve`);
+// Phase 9 writes.
+await post(`/orders/${orderId}/invoice`);
+await post(`/orders/${orderId}/risk/evaluate`);
+await post(`/orders/${orderId}/expected-values/recompute`);
+await post(`/orders/${orderId}/confirmation-reply`, { reply: 'cancel', channel: 'call' });
+if (preset) {
+  const r = await fetch(`${BASE}/box-presets/${preset.id}`, {
+    method: 'DELETE',
+    headers: { 'x-organisation-id': INTRUDER },
+  });
+  if (r.status !== 404)
+    failures.push(`DELETE /box-presets/${preset.id}: expected 404, got ${r.status}`);
+}
 await post('/refunds', { orderId, amountPaise: 100, reason: 'other' });
 const stats = (await get('/orders/stats', INTRUDER)).body;
 if (stats?.totalOrders) failures.push(`/orders/stats: totalOrders ${stats.totalOrders}`);
 
-console.log(JSON.stringify({ checked: lists.length + records.length + 8, failures }, null, 2));
+// Phase 10: reports and the operations dashboard return nothing of the owner's data.
+const reportCodes = ((await get('/reports', INTRUDER)).body?.items ?? []).map((r) => r.code);
+const numbersIn = (value) =>
+  value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([k, v]) =>
+        typeof v === 'number' && !['volumetricDivisor'].includes(k) ? [v] : numbersIn(v),
+      )
+    : [];
+for (const code of reportCodes) {
+  const { status, body } = await get(`/reports/${code}?preset=last_fy&compare=previous`, INTRUDER);
+  const snapshot = status === 400 && /snapshot/.test(JSON.stringify(body));
+  const result = snapshot ? await get(`/reports/${code}`, INTRUDER) : { status, body };
+  if (result.status !== 200) failures.push(`/reports/${code}: HTTP ${result.status}`);
+  else if (result.body.rows.length || numbersIn(result.body.totals).some((n) => n > 0))
+    failures.push(`/reports/${code}: returned ${result.body.rows.length} rows`);
+}
+{
+  const { status, body } = await get('/oms/dashboard', INTRUDER);
+  if (status !== 200) failures.push(`/oms/dashboard: HTTP ${status}`);
+  else if (numbersIn(body).some((n) => n > 0)) failures.push('/oms/dashboard: non-zero numbers');
+}
+console.log(
+  JSON.stringify(
+    { checked: lists.length + records.length + 9 + reportCodes.length, failures },
+    null,
+    2,
+  ),
+);
 process.exit(failures.length ? 1 : 0);

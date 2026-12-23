@@ -8,6 +8,8 @@ import { HealthModule } from './health/health.module';
 import { ServiceModule } from './order_management_service/order_management_service.module';
 import { ClientsModule } from './clients/clients.module';
 import { ServiceAuthGuard } from './clients/service-auth.guard';
+import { AuthScopesModule } from './auth-scopes/auth-scopes.module';
+import { PermissionGuard } from './auth-scopes/permission.guard';
 import { AuditInterceptor } from './clients/audit.interceptor';
 import { BullModule } from '@nestjs/bull';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -18,6 +20,7 @@ import { CustomersModule } from './customers/customers.module';
 
 @Module({
   imports: [
+    AuthScopesModule,
     ConfigModule.forRoot({ isGlobal: true, load: [appConfig] }),
     LoggerModule.forRootAsync({
       imports: [ConfigModule],
@@ -78,6 +81,8 @@ import { CustomersModule } from './customers/customers.module';
   ],
   providers: [
     { provide: APP_GUARD, useClass: ServiceAuthGuard },
+    // §14 permissions, after authentication (log-only unless OMS_PERMISSIONS=enforce).
+    { provide: APP_GUARD, useExisting: PermissionGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
 })

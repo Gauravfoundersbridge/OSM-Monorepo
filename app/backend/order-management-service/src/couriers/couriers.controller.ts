@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -37,6 +38,7 @@ const ID = ':id([0-9a-fA-F-]{36})';
  * `/v1/couriers` stays as the P1-17 alias the web app already calls. Static paths
  * (`providers`) are declared before `:id`.
  */
+@PermissionArea('oms.couriers.read', 'oms.couriers.manage')
 @Controller(['couriers', 'courier-accounts'])
 export class CouriersController {
   constructor(private readonly accounts: CourierAccountsService) {}

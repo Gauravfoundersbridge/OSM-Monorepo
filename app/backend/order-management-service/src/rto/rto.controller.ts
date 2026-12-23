@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
@@ -33,6 +34,7 @@ export class RtoReceiveDto {
 }
 
 /** RTO tracker (Build Spec 1 §7.3 `/oms/returns/rto`; design note 08). */
+@PermissionArea('oms.shipments.read', 'oms.shipments.manual_outcome')
 @Controller('returns/rto')
 export class RtoController {
   constructor(private readonly rto: RtoService) {}

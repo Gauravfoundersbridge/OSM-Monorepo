@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../../auth-scopes/require-permission.decorator';
 import {
   BadRequestException,
   Body,
@@ -33,6 +34,7 @@ import { NoteView, OrderRecordService, TimelineItem } from './order-record.servi
  * Order record extras (P1-08 tags, notes, timeline; P1-19 edits and the Exceptions view).
  * Registered before OrdersController so `GET /orders/exceptions` is not taken for an `:id`.
  */
+@PermissionArea('oms.orders.read', 'oms.orders.edit')
 @Controller('orders')
 export class OrderRecordController {
   constructor(private readonly record: OrderRecordService) {}
@@ -45,6 +47,7 @@ export class OrderRecordController {
     return this.record.listExceptions(organisationId, query);
   }
 
+  @RequirePermission('oms.orders.note')
   @Post(':id/tags')
   addTags(
     @OrganisationId() organisationId: string,
@@ -55,6 +58,7 @@ export class OrderRecordController {
     return this.record.addTags(organisationId, id, dto.tags, actor, dto.version);
   }
 
+  @RequirePermission('oms.orders.note')
   @Delete(':id/tags')
   removeTags(
     @OrganisationId() organisationId: string,
@@ -65,6 +69,7 @@ export class OrderRecordController {
     return this.record.removeTags(organisationId, id, dto.tags, actor, dto.version);
   }
 
+  @RequirePermission('oms.orders.note')
   @Get(':id/notes')
   listNotes(
     @OrganisationId() organisationId: string,
@@ -73,6 +78,7 @@ export class OrderRecordController {
     return this.record.listNotes(organisationId, id);
   }
 
+  @RequirePermission('oms.orders.note')
   @Post(':id/notes')
   addNote(
     @OrganisationId() organisationId: string,
