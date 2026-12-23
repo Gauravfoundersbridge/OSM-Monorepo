@@ -3,6 +3,24 @@ import { AllocationSettingsPage } from '../allocation/AllocationSettingsPage';
 import { CourierPerformancePage } from '../allocation/CourierPerformancePage';
 import { RulesPage } from '../allocation/RulesPage';
 import { StockStubPage } from '../allocation/StockStubPage';
+import { ChannelsPage } from '../channels/ChannelsPage';
+import { InventorySyncPage } from '../channels/InventorySyncPage';
+import { ListingsPage } from '../channels/ListingsPage';
+import { DeveloperSettingsPage } from '../developer/DeveloperSettingsPage';
+import { ReportsIndexPage, ReportViewerPage } from '../reports/ReportsPages';
+import { InvoiceRecordPage } from '../invoicing/InvoiceRecordPage';
+import { InvoicesListPage } from '../invoicing/InvoicesListPage';
+import {
+  InvoicingSettingsPage,
+  NotificationSettingsPage,
+  PackagingSettingsPage,
+  PricingSettingsPage,
+} from '../ordersettings/BillingSettingsPages';
+import {
+  CancellationSettingsPage,
+  ConfirmationRiskSettingsPage,
+  HoldsSettingsPage,
+} from '../ordersettings/RiskSettingsPages';
 import { SlaBreachesPage } from '../sla/SlaBreachesPage';
 import { SlaSettingsPage } from '../sla/SlaSettingsPage';
 import { NdrCasePage } from '../ndr/NdrCasePage';
@@ -56,6 +74,10 @@ const LIVE_PATHS = [
   'returns',
   'returns/rto',
   'refunds',
+  'channels',
+  'channels/listings',
+  'channels/inventory',
+  'reports',
 ];
 
 /** Routes under /orders. Static module paths rank above the order-id route. */
@@ -91,6 +113,23 @@ export function OrdersSection(): JSX.Element {
       <Route path="settings/returns" element={<ReturnsSettingsPage />} />
       <Route path="settings/refunds" element={<RefundsSettingsPage />} />
       <Route path="settings/rto" element={<RtoSettingsPage />} />
+      {/* Phase 9: the remaining §8.8 groups, invoices list and record. */}
+      <Route path="settings/confirmation" element={<ConfirmationRiskSettingsPage />} />
+      <Route path="settings/holds" element={<HoldsSettingsPage />} />
+      <Route path="settings/cancellation" element={<CancellationSettingsPage />} />
+      <Route path="settings/invoicing" element={<InvoicingSettingsPage />} />
+      <Route path="settings/packaging" element={<PackagingSettingsPage />} />
+      <Route path="settings/pricing" element={<PricingSettingsPage />} />
+      <Route path="settings/notifications" element={<NotificationSettingsPage />} />
+      {/* Phase 10: channels, listings, inventory sync, reports, developer settings. */}
+      <Route path="channels" element={<ChannelsPage />} />
+      <Route path="channels/listings" element={<ListingsPage />} />
+      <Route path="channels/inventory" element={<InventorySyncPage />} />
+      <Route path="reports" element={<ReportsIndexPage />} />
+      <Route path="reports/:code" element={<ReportViewerPage />} />
+      <Route path="settings/developer" element={<DeveloperSettingsPage />} />
+      <Route path="invoices" element={<InvoicesListPage />} />
+      <Route path="invoices/:id" element={<InvoiceRecordPage />} />
       <Route path="ndr" element={<NdrWorkbenchPage />} />
       <Route path="ndr/:id" element={<NdrCasePage />} />
       {/* Phase 7: rto ranks above returns/:id so the tracker is not read as a return id. */}

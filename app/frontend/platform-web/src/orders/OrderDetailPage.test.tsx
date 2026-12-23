@@ -173,6 +173,7 @@ describe('OrderDetailPage', () => {
       'Overview',
       'Customer',
       'Payments',
+      'Risk',
       'Allocation',
       'Shipments',
       'Invoices',

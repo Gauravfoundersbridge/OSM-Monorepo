@@ -484,15 +484,24 @@ export const SCREENS: ScreenConfig[] = [
       {
         title: 'Confirmation and risk',
         detail: 'Auto-confirm rules, COD limits, risk rules and bands, confirmation timeout',
+        to: '/orders/settings/confirmation',
       },
-      { title: 'Holds', detail: 'Hold reasons, auto-hold triggers, release rules' },
+      {
+        title: 'Holds',
+        detail: 'Hold reasons, auto-hold triggers, release rules',
+        to: '/orders/settings/holds',
+      },
       {
         title: 'Allocation',
         detail:
           'Auto-allocate on confirm, courier at allocation or at pack, split or hold on partial stock',
         to: '/orders/settings/allocation',
       },
-      { title: 'Cancellation', detail: 'Self-cancel window, reasons, auto-cancel unconfirmed COD' },
+      {
+        title: 'Cancellation',
+        detail: 'Self-cancel window, reasons, auto-cancel unconfirmed COD',
+        to: '/orders/settings/cancellation',
+      },
       {
         title: 'SLA',
         detail: 'Processing SLA by channel, pickup cut-offs, delivery promise, NDR response SLA',
@@ -501,8 +510,18 @@ export const SCREENS: ScreenConfig[] = [
       {
         title: 'Invoicing',
         detail: 'Series per entity and GSTIN, invoice at confirmation or dispatch, templates',
+        to: '/orders/settings/invoicing',
       },
-      { title: 'Packaging', detail: 'Box presets with dimensions and tare weight' },
+      {
+        title: 'Packaging',
+        detail: 'Box presets with dimensions and tare weight',
+        to: '/orders/settings/packaging',
+      },
+      {
+        title: 'Expected values',
+        detail: 'Gateway fees, return probability and handling cost behind the expected margin',
+        to: '/orders/settings/pricing',
+      },
       {
         title: 'Returns',
         detail: 'Return window per channel, non-returnable SKUs, refund defaults, QC',
@@ -521,6 +540,7 @@ export const SCREENS: ScreenConfig[] = [
       {
         title: 'Notifications',
         detail: 'WhatsApp, email and SMS per event and channel type, templates',
+        to: '/orders/settings/notifications',
       },
       { title: 'Numbering', detail: 'Order number series for manual and B2B orders' },
     ],
