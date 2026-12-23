@@ -1,3 +1,4 @@
+import { PermissionArea } from '../../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -33,6 +34,7 @@ const upload = FileInterceptor('file', { limits: { fileSize: MAX_JOB_FILE_BYTES,
  * saved mappings. Registered before OrdersController so these static paths win over `/orders/:id`.
  * The original one-shot `POST /orders/import` and `GET /orders/import/template` stay in OrdersController.
  */
+@PermissionArea('oms.orders.read', 'oms.orders.create')
 @Controller('orders/import')
 export class ImportController {
   constructor(private readonly imports: ImportJobsService) {}

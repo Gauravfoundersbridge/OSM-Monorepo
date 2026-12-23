@@ -53,6 +53,14 @@ import { slaBreachReasonCatalogue } from '../sla/sla-breach-reasons';
 import { SLA_AT_RISK_HOURS, SlaService } from '../sla/sla.service';
 import { AllocationService } from '../allocation/allocation.service';
 import { RefundsService } from '../refunds/refunds.service';
+import { InjectQueue } from '@nestjs/bull';
+import type { Queue } from 'bull';
+import { Assessment, RiskService } from '../risk/risk.service';
+import type { CallerClaims } from '../auth-scopes/claims';
+import { applyScopes } from '../auth-scopes/scopes';
+import { OrderSettingsService } from '../settings/order-settings.service';
+import { PricingService } from '../pricing/pricing.service';
+import { InvoicingService } from '../invoicing/invoicing.service';
 import {
   ChangeActor,
   OrderTransitionResult,
@@ -95,6 +103,12 @@ export class OrdersService {
     @Optional() private readonly allocation?: AllocationService,
     /** Phase 7: prepaid cancellation refund (absent in narrow unit tests). */
     @Optional() private readonly refunds?: RefundsService,
+    /** Phase 9: risk scoring, settings, expected values, invoicing, confirmation prompts. */
+    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly orderSettings?: OrderSettingsService,
+    @Optional() private readonly pricing?: PricingService,
+    @Optional() private readonly invoicing?: InvoicingService,
+    @Optional() @InjectQueue('notifications') private readonly notifyQueue?: Queue,
   ) {}
 
   private readonly logger = new Logger(OrdersService.name);
@@ -189,9 +203,22 @@ export class OrdersService {
         await this.holdIfBlocklisted(manager, created, actor);
         const stamp = await this.sla?.stampOrder(manager, created.id);
         if (stamp) Object.assign(created, stamp);
-        return created;
+        // §10 risk scoring → auto-confirm / WhatsApp confirm / call desk / hold (Phase 9).
+        const assessment = this.risk
+          ? await this.risk.assess(manager, organisationId, created.id, 'created', actor)
+          : null;
+        if (assessment)
+          await this.applyRiskOutcome(manager, organisationId, created.id, assessment, actor);
+        return { created, assessment };
       });
-      return { order: saved, duplicate: false };
+      await this.afterRisk(organisationId, saved.created.id, saved.assessment, actor);
+      await this.recomputeExpected(organisationId, saved.created.id);
+      const fresh = await this.orders.findOne({
+        where: { id: saved.created.id, organisationId },
+        relations: { lines: true },
+        order: { lines: { lineNo: 'ASC' } },
+      });
+      return { order: fresh ?? saved.created, duplicate: false };
     } catch (error) {
       if ((error as { code?: string }).code === UNIQUE_VIOLATION)
         throw new ConflictException(`Order ${order.orderNo} already exists for ${channel}`);
@@ -204,15 +231,23 @@ export class OrdersService {
    * Status facets use the same filters without the status ones, so every tab shows its count.
    * Legacy `page`/`pageSize` offset paging still works when `page` is given without `cursor`.
    */
-  async list(organisationId: string, query: ListOrdersQuery): Promise<OrderPage> {
+  async list(
+    organisationId: string,
+    query: ListOrdersQuery,
+    claims: CallerClaims | null = null,
+  ): Promise<OrderPage> {
     const sort = parseSort(query.sort, ORDER_SORTS, '-order_date');
     const filtered = (withStatus: boolean) =>
-      applyOrderFilters(
-        this.orders
-          .createQueryBuilder('o')
-          .where('o.organisation_id = :organisationId', { organisationId }),
-        query,
-        withStatus,
+      applyScopes(
+        applyOrderFilters(
+          this.orders
+            .createQueryBuilder('o')
+            .where('o.organisation_id = :organisationId', { organisationId }),
+          query,
+          withStatus,
+        ),
+        'o',
+        claims,
       );
     const legacy = !query.cursor && query.page !== undefined;
 
@@ -367,7 +402,7 @@ export class OrdersService {
     if (dto.version !== undefined && dto.version !== order.version)
       throw new ConflictException('The order changed meanwhile; reload and try again.');
     await this.runTransition(order, action, dto, actor);
-    if (action === 'confirm') await this.autoAllocate(organisationId, id, actor);
+    if (action === 'confirm') await this.afterConfirm(organisationId, id, actor);
     return this.findOne(organisationId, id);
   }
 
@@ -413,6 +448,278 @@ export class OrdersService {
       hold: HOLD_REASONS.map((code) => ({ code, label: HOLD_REASON_LABELS[code] })),
       slaBreach: slaBreachReasonCatalogue(),
     };
+  }
+
+  /** After a confirm commits: auto-allocate (§8.8) and, when set, invoice prepaid orders now (§6.6). */
+  private async afterConfirm(organisationId: string, id: string, actor: ChangeActor) {
+    await this.autoAllocate(organisationId, id, actor);
+    if (!this.invoicing || !this.orderSettings) return;
+    try {
+      const settings = await this.orderSettings.get(organisationId);
+      const order = await this.orders.findOne({ where: { id, organisationId } });
+      if (settings.invoicing.invoiceAt === 'confirmation' && order?.paymentMode === 'prepaid')
+        await this.invoicing.issueForOrder(null, organisationId, id, actor);
+    } catch (error) {
+      this.logger.warn(`Invoice at confirmation for ${id} not issued: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Applies the risk outcome inside the creating transaction (Build Spec 1 §10 bands). Only an
+   * order still in Received moves; a blocklist hold placed just before wins.
+   */
+  private async applyRiskOutcome(
+    manager: EntityManager,
+    organisationId: string,
+    id: string,
+    a: Assessment,
+    actor: ChangeActor,
+  ): Promise<void> {
+    const order = await manager.findOne(Order, { where: { id, organisationId } });
+    if (!order || order.status !== 'received') return;
+    const system: ChangeActor = { ...actor, source: 'system' };
+    const why = `Risk ${a.result.score} (${a.result.band})${a.result.rulesFired.length ? `: ${a.result.rulesFired.map((h) => h.label).join(', ')}` : ''}`;
+    switch (a.outcome) {
+      case 'auto_confirm':
+        await transitionOrder(manager, order, 'auto_confirm', {
+          actor: system,
+          note: `Auto-confirmed. ${why}`,
+          context: { riskRequiresConfirmation: false, autoConfirmEnabled: true },
+          changes: { confirmationStatus: 'confirmed' },
+        });
+        await this.sla?.stampOrder(manager, id);
+        return;
+      case 'customer_confirmation':
+      case 'desk_call':
+        await transitionOrder(manager, order, 'evaluate', {
+          actor: system,
+          note:
+            a.outcome === 'desk_call'
+              ? `High risk: verify by call. ${why}`
+              : `Customer confirmation requested on WhatsApp. ${why}`,
+          context: { riskRequiresConfirmation: true },
+          changes: {
+            confirmationStatus: a.outcome === 'desk_call' ? 'desk_call' : 'awaiting_customer',
+            confirmationRequestedAt: new Date(),
+          },
+        });
+        return;
+      case 'hold_risk':
+      case 'hold_cod_limit': {
+        const reasonCode = a.outcome === 'hold_risk' ? 'risk_high' : 'cod_limit';
+        const note =
+          a.outcome === 'hold_risk'
+            ? `High risk held for review. ${why}`
+            : 'COD amount above the limit for this order or pincode class.';
+        await transitionOrder(manager, order, 'hold', {
+          actor: system,
+          reasonCode,
+          note,
+          changes: { holdReasonCode: reasonCode },
+        });
+        await manager.insert(OrderHold, {
+          organisationId,
+          orderId: id,
+          reasonCode,
+          note,
+          placedBy: null,
+        });
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** After the create commits: allocate auto-confirmed orders, send the WhatsApp prompt. */
+  private async afterRisk(
+    organisationId: string,
+    id: string,
+    a: Assessment | null,
+    actor: ChangeActor,
+  ): Promise<void> {
+    if (!a) return;
+    if (a.outcome === 'auto_confirm') await this.afterConfirm(organisationId, id, actor);
+    if (a.outcome === 'customer_confirmation')
+      await this.sendConfirmationPrompt(organisationId, id);
+  }
+
+  private async recomputeExpected(organisationId: string, id: string): Promise<void> {
+    try {
+      await this.pricing?.recompute(organisationId, id);
+    } catch (error) {
+      this.logger.warn(`Expected values for ${id} not computed: ${(error as Error).message}`);
+    }
+  }
+
+  /** WhatsApp Confirm / Cancel prompt (ClickPost COD verification), per notification settings. */
+  private async sendConfirmationPrompt(organisationId: string, id: string): Promise<void> {
+    const settings = await this.orderSettings?.get(organisationId);
+    const channels = settings?.notifications.confirmation ?? {
+      whatsapp: true,
+      email: false,
+      sms: false,
+    };
+    const channel = channels.whatsapp
+      ? 'whatsapp'
+      : channels.sms
+        ? 'sms'
+        : channels.email
+          ? 'email'
+          : null;
+    if (!channel || !this.notifyQueue) return;
+    const order = await this.orders.findOne({ where: { id, organisationId } });
+    if (!order) return;
+    const job = {
+      kind: 'order_confirmation_prompt',
+      organisationId,
+      orderId: id,
+      channel,
+      template: 'order_confirm_v1',
+      to: channel === 'email' ? order.customerEmail : order.customerPhone,
+      variables: {
+        name: order.customerName,
+        orderNo: order.orderNo,
+        amount: (order.totalPaise / 100).toFixed(2),
+        paymentMode: order.paymentMode,
+      },
+      buttons: [
+        { id: 'confirm', label: 'Confirm order', payload: `${id}:confirm` },
+        { id: 'cancel', label: 'Cancel order', payload: `${id}:cancel` },
+      ],
+    };
+    try {
+      await Promise.race([
+        this.notifyQueue.add(job, { attempts: 3, removeOnComplete: 1000 }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000)),
+      ]);
+    } catch (error) {
+      this.logger.warn(`Confirmation prompt for ${order.orderNo} not queued: ${String(error)}`);
+    }
+  }
+
+  /**
+   * `POST /v1/orders/:id/confirmation-reply`: the customer's WhatsApp button, or the desk's call
+   * result. Confirm runs the normal confirm (allocation follows); cancel uses `not_confirmed`.
+   */
+  async confirmationReply(
+    organisationId: string,
+    id: string,
+    reply: 'confirm' | 'cancel',
+    channel: 'whatsapp' | 'call' | 'sms' | 'email',
+    actor: ChangeActor = DEFAULT_ACTOR,
+  ): Promise<OrderDetail> {
+    const order = await this.loadOrder(organisationId, id);
+    if (order.status !== 'pending_confirmation')
+      throw new ConflictException('This order is not waiting for confirmation.');
+    const via =
+      channel === 'call'
+        ? 'on a call'
+        : `on ${channel === 'whatsapp' ? 'WhatsApp' : channel.toUpperCase()}`;
+    if (reply === 'confirm')
+      return this.transition(
+        organisationId,
+        id,
+        'confirm',
+        { note: `Customer confirmed ${via}.` },
+        actor,
+      );
+    const result = await this.transition(
+      organisationId,
+      id,
+      'cancel',
+      { reasonCode: 'not_confirmed', note: `Customer cancelled ${via}.` },
+      actor,
+    );
+    await this.orders.update({ id, organisationId }, { confirmationStatus: 'cancelled' });
+    return Object.assign(result, { confirmationStatus: 'cancelled' });
+  }
+
+  /** `POST /v1/orders/:id/risk/evaluate`: re-score now (stored; status unchanged). */
+  async reEvaluateRisk(organisationId: string, id: string, actor: ChangeActor = DEFAULT_ACTOR) {
+    if (!this.risk) throw new BadRequestException('Risk scoring is not available.');
+    await this.loadOrder(organisationId, id);
+    const a = await this.dataSource.transaction((manager) =>
+      this.risk!.assess(manager, organisationId, id, 'manual', actor),
+    );
+    return a.evaluation;
+  }
+
+  /**
+   * Confirmation timeouts (§8.8, §10), run by the 5-minute job: medium band with no reply →
+   * `mediumTimeoutAction`; high band on the call desk → cancel after `highAutoCancelAfterHours`;
+   * unconfirmed COD → cancel after `autoCancelUnconfirmedCodAfterHours`. Each order on its own.
+   */
+  async runConfirmationTimeouts(
+    now = new Date(),
+  ): Promise<{ confirmed: number; cancelled: number }> {
+    const done = { confirmed: 0, cancelled: 0 };
+    if (!this.orderSettings) return done;
+    const orgs: { organisation_id: string }[] = await this.dataSource.query(
+      `SELECT DISTINCT organisation_id FROM orders WHERE status IN ('received', 'pending_confirmation')`,
+    );
+    for (const { organisation_id: org } of orgs) {
+      const settings = await this.orderSettings.get(org);
+      const r = settings.confirmationAndRisk;
+      const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
+      const act = async (rows: { id: string }[], reply: 'confirm' | 'cancel', note: string) => {
+        for (const row of rows) {
+          try {
+            if (reply === 'confirm')
+              await this.transition(
+                org,
+                row.id,
+                'confirm',
+                { note },
+                { source: 'system', by: null },
+              );
+            else
+              await this.transition(
+                org,
+                row.id,
+                'cancel',
+                { reasonCode: 'not_confirmed', note },
+                { source: 'system', by: null },
+              );
+            done[reply === 'confirm' ? 'confirmed' : 'cancelled'] += 1;
+          } catch (error) {
+            this.logger.warn(`Confirmation timeout on ${row.id}: ${(error as Error).message}`);
+          }
+        }
+      };
+      const medium = await this.dataSource.query(
+        `SELECT id FROM orders WHERE organisation_id = $1 AND status = 'pending_confirmation'
+           AND confirmation_status = 'awaiting_customer' AND confirmation_requested_at < $2 LIMIT 200`,
+        [org, hoursAgo(r.mediumTimeoutHours)],
+      );
+      await act(
+        medium,
+        r.mediumTimeoutAction,
+        `No reply within ${r.mediumTimeoutHours} h: ${r.mediumTimeoutAction === 'confirm' ? 'auto-confirmed' : 'cancelled'}.`,
+      );
+      if (r.highAutoCancelAfterHours !== null) {
+        const high = await this.dataSource.query(
+          `SELECT id FROM orders WHERE organisation_id = $1 AND status = 'pending_confirmation'
+             AND confirmation_status = 'desk_call' AND confirmation_requested_at < $2 LIMIT 200`,
+          [org, hoursAgo(r.highAutoCancelAfterHours)],
+        );
+        await act(
+          high,
+          'cancel',
+          `Not verified within ${r.highAutoCancelAfterHours} h: cancelled.`,
+        );
+      }
+      const codHours = settings.cancellation.autoCancelUnconfirmedCodAfterHours;
+      if (codHours !== null) {
+        const cod = await this.dataSource.query(
+          `SELECT id FROM orders WHERE organisation_id = $1 AND payment_mode = 'cod'
+             AND status IN ('received', 'pending_confirmation') AND created_at < $2 LIMIT 200`,
+          [org, hoursAgo(codHours)],
+        );
+        await act(cod, 'cancel', `COD order not confirmed within ${codHours} h: cancelled.`);
+      }
+    }
+    return done;
   }
 
   private async loadOrder(organisationId: string, id: string): Promise<Order> {
@@ -706,6 +1013,11 @@ export function applyOrderFilters(
     builder.andWhere('o.status IN (:...statusIn)', { statusIn: query.statusIn });
   if (query.paymentMode)
     builder.andWhere('o.payment_mode = :paymentMode', { paymentMode: query.paymentMode });
+  if (query.riskBand) builder.andWhere('o.risk_band = :riskBand', { riskBand: query.riskBand });
+  if (query.confirmationStatus)
+    builder.andWhere('o.confirmation_status = :confirmationStatus', {
+      confirmationStatus: query.confirmationStatus,
+    });
   if (query.channel) builder.andWhere('o.channel = :channel', { channel: query.channel });
   if (query.source) builder.andWhere('o.source = :source', { source: query.source });
   if (query.priority !== undefined)

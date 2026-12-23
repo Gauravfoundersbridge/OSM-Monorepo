@@ -1,0 +1,37 @@
+{
+  "order": {
+    "AmazonOrderId": "408-1234567-8901234",
+    "PurchaseDate": "2026-12-21T08:30:00Z",
+    "LastUpdateDate": "2026-12-21T09:00:00Z",
+    "OrderStatus": "Unshipped",
+    "FulfillmentChannel": "MFN",
+    "PaymentMethod": "COD",
+    "PaymentMethodDetails": ["CashOnDelivery"],
+    "IsBusinessOrder": false,
+    "BuyerInfo": { "BuyerEmail": "abc123@marketplace.amazon.in" },
+    "ShippingAddress": {
+      "Name": "Rahul Verma",
+      "AddressLine1": "B-12, Shanti Niketan",
+      "AddressLine2": "Sector 15",
+      "City": "Gurugram",
+      "StateOrRegion": "Haryana",
+      "PostalCode": "122001",
+      "Phone": "+91 98100 11223"
+    }
+  },
+  "items": [
+    {
+      "OrderItemId": "53211234567890",
+      "ASIN": "B0CXYZ1234",
+      "SellerSKU": "TEE-BLK-M",
+      "Title": "Classic Tee Black M",
+      "QuantityOrdered": 2,
+      "ItemPrice": { "CurrencyCode": "INR", "Amount": "1258.00" },
+      "ItemTax": { "CurrencyCode": "INR", "Amount": "59.90" },
+      "ShippingPrice": { "CurrencyCode": "INR", "Amount": "40.00" },
+      "ShippingDiscount": { "CurrencyCode": "INR", "Amount": "40.00" },
+      "PromotionDiscount": { "CurrencyCode": "INR", "Amount": "0.00" },
+      "CODFee": { "CurrencyCode": "INR", "Amount": "0.00" }
+    }
+  ]
+}

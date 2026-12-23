@@ -1,0 +1,32 @@
+{
+  "shipmentId": "4f1c0a5e-77aa-4e6b-9f1e-1a2b3c4d5e6f",
+  "orderDate": "2026-12-20T14:05:00+05:30",
+  "updatedAt": "2026-12-20T14:10:00+05:30",
+  "serviceProfile": "NON_FBF",
+  "paymentType": "PREPAID",
+  "status": "APPROVED",
+  "deliveryAddress": {
+    "firstName": "Sneha",
+    "lastName": "Patel",
+    "addressLine1": "22, Green Park Society",
+    "addressLine2": "Satellite Road",
+    "landmark": "Opp. ISRO",
+    "city": "Ahmedabad",
+    "state": "Gujarat",
+    "pinCode": "380015",
+    "contactNumber": "9925012345"
+  },
+  "orderItems": [
+    {
+      "orderItemId": "325612345678901000",
+      "orderId": "OD432112345678901000",
+      "sku": "CAP-NVY",
+      "fsn": "CAPGF8ZZZZZZZZZZ",
+      "listingId": "LSTCAPGF8ZZZZZZZZZZABCDE",
+      "title": "Logo Cap Navy",
+      "quantity": 1,
+      "status": "APPROVED",
+      "priceComponents": { "sellingPrice": 448.0, "totalPrice": 448.0, "shippingCharge": 0, "customerPrice": 448.0 }
+    }
+  ]
+}

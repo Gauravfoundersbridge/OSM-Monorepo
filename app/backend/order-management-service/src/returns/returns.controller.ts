@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Desk, DeskActor } from '../common/desk-actor.decorator';
 import { OrganisationId } from '../common/organisation-id.decorator';
@@ -17,6 +18,7 @@ import {
 import { ReturnsService } from './returns.service';
 
 /** Returns workbench and records (Build Spec 1 §7.2, §11; design note 08; ClickPost returns). */
+@PermissionArea('oms.returns.read', 'oms.returns.create')
 @Controller('returns')
 export class ReturnsController {
   constructor(private readonly returns: ReturnsService) {}
@@ -58,6 +60,7 @@ export class ReturnsController {
     return this.returns.record(organisationId, id);
   }
 
+  @RequirePermission('oms.returns.approve')
   @Post(':id/approve')
   approve(
     @OrganisationId() organisationId: string,
@@ -68,6 +71,7 @@ export class ReturnsController {
     return this.returns.approve(organisationId, id, dto, actor);
   }
 
+  @RequirePermission('oms.returns.reject')
   @Post(':id/reject')
   reject(
     @OrganisationId() organisationId: string,
@@ -165,6 +169,7 @@ export class ReturnsController {
 }
 
 /** Order record Returns tab (§5.2). */
+@PermissionArea('oms.returns.read', 'oms.returns.create')
 @Controller('orders/:orderId/returns')
 export class OrderReturnsController {
   constructor(private readonly returns: ReturnsService) {}

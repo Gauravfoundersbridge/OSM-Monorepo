@@ -43,6 +43,11 @@ export class ListOrdersQuery {
   /** Several statuses, comma separated. */
   @IsOptional() @Transform(toList) @IsIn(ORDER_STATUSES, { each: true }) statusIn?: OrderStatus[];
   @IsOptional() @IsIn(PAYMENT_MODES) paymentMode?: PaymentMode;
+  /** Phase 9 risk filters (§5.1 "Risk band"). */
+  @IsOptional() @IsIn(['low', 'medium', 'high']) riskBand?: 'low' | 'medium' | 'high';
+  @IsOptional()
+  @IsIn(['awaiting_customer', 'desk_call', 'confirmed', 'cancelled'])
+  confirmationStatus?: 'awaiting_customer' | 'desk_call' | 'confirmed' | 'cancelled';
   /** Channel code (manual, csv, api, later shopify, amazon, …). */
   @IsOptional() @IsString() @MaxLength(32) channel?: string;
   @IsOptional() @IsIn(ORDER_SOURCES) source?: OrderSource;

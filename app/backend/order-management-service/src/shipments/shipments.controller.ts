@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -33,6 +34,7 @@ const ID = ':id([0-9a-fA-F-]{36})';
  * Shipments (P3, Build Spec 1 §6.2–6.4, §11). `/shipments/manifests` and `/shipments/pickups`
  * are other controllers registered before this one; record routes only match UUIDs.
  */
+@PermissionArea('oms.shipments.read', 'oms.shipments.create')
 @Controller('shipments')
 export class ShipmentsController {
   constructor(private readonly shipments: ShipmentsService) {}
@@ -92,6 +94,7 @@ export class ShipmentsController {
     return this.shipments.generateLabel(organisationId, id, actor);
   }
 
+  @RequirePermission('oms.shipments.cancel')
   @Post(`${ID}/cancel`)
   @HttpCode(200)
   cancel(
@@ -103,6 +106,7 @@ export class ShipmentsController {
     return this.shipments.cancel(organisationId, id, dto.reason, actor);
   }
 
+  @RequirePermission('oms.shipments.change_courier')
   @Post(`${ID}/change-courier`)
   @HttpCode(200)
   changeCourier(
@@ -124,6 +128,7 @@ export class ShipmentsController {
     return this.shipments.updatePackages(organisationId, id, dto.packages, actor);
   }
 
+  @RequirePermission('oms.shipments.manual_outcome')
   @Post(`${ID}/mark-delivered`)
   @HttpCode(200)
   markDelivered(
@@ -135,6 +140,7 @@ export class ShipmentsController {
     return this.shipments.markDelivered(organisationId, id, dto, actor);
   }
 
+  @RequirePermission('oms.shipments.manual_outcome')
   @Post(`${ID}/mark-lost`)
   @HttpCode(200)
   markLost(
@@ -146,6 +152,7 @@ export class ShipmentsController {
     return this.shipments.markLost(organisationId, id, dto.note, actor);
   }
 
+  @RequirePermission('oms.shipments.manual_outcome')
   @Post(`${ID}/convert-rto`)
   @HttpCode(200)
   convertRto(
@@ -170,6 +177,7 @@ export class ShipmentsController {
 }
 
 /** `GET /v1/orders/:id/shipments`: shipment summaries for the order record. */
+@PermissionArea('oms.shipments.read', 'oms.shipments.create')
 @Controller('orders')
 export class OrderShipmentsController {
   constructor(private readonly shipments: ShipmentsService) {}

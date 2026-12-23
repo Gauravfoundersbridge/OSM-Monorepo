@@ -329,6 +329,8 @@ async function seedAfterStart(db) {
       'seed:allocation',
       'seed:shipments',
       'seed:ndr',
+      'seed:p9',
+      'seed:p10',
     ]) {
       note(script);
       run('npm', ['run', script, '-w', 'order-management-service'], {

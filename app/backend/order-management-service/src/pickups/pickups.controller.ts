@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { OrganisationId } from '../common/organisation-id.decorator';
 import { ShipActor } from '../shipments/shipment-actor.decorator';
@@ -6,6 +7,7 @@ import { CreatePickupDto, ListPickupsQuery } from './pickups.dto';
 import { PickupsService } from './pickups.service';
 
 /** Pickups (P3, Build Spec 1 §6.4). `/v1/pickups` is kept as an alias of `/v1/shipments/pickups`. */
+@PermissionArea('oms.shipments.read', 'oms.pickups.manage')
 @Controller(['shipments/pickups', 'pickups'])
 export class PickupsController {
   constructor(private readonly pickups: PickupsService) {}

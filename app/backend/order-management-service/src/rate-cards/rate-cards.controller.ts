@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -43,6 +44,7 @@ const upload = FileInterceptor('file', {
  * path; `/v1/couriers/rate-cards` is the P1-17 alias. Edits (`PATCH`, `PUT slabs|zones`) take an
  * optional `If-Match` with the card's `rowVersion`.
  */
+@PermissionArea('oms.couriers.read', 'oms.ratecards.manage')
 @Controller(['couriers/rate-cards', 'rate-cards'])
 export class RateCardsController {
   constructor(private readonly rateCards: RateCardsService) {}

@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Actor } from '../common/actor.decorator';
 import { ListResult } from '../common/list';
@@ -17,6 +18,7 @@ import { MasterDataService } from './master-data.service';
 import { PincodesService, PincodeView } from './pincodes.service';
 import { PickupLocationsService, PickupLocationView } from './pickup-locations.service';
 
+@PermissionArea('oms.orders.read', 'oms.settings.manage')
 @Controller('locations')
 export class LocationsController {
   constructor(
@@ -67,6 +69,7 @@ export class LocationsController {
   }
 }
 
+@PermissionArea('oms.orders.read', 'oms.settings.manage')
 @Controller('skus')
 export class SkusController {
   constructor(private readonly masterData: MasterDataService) {}
@@ -90,6 +93,7 @@ export class SkusController {
 }
 
 /** Platform-wide reference data; still behind the tenant header like every /v1 route. */
+@PermissionArea('oms.orders.read', 'oms.settings.manage')
 @Controller('pincodes')
 export class PincodesController {
   constructor(private readonly pincodes: PincodesService) {}

@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -40,6 +41,7 @@ const upload = FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, f
  * `POST /serviceability/import`, overrides, coverage). `/v1/couriers/serviceability` is the P1-17
  * path the web app already calls, kept as an alias.
  */
+@PermissionArea('oms.couriers.read', 'oms.serviceability.manage')
 @Controller(['couriers/serviceability', 'serviceability'])
 export class ServiceabilityController {
   constructor(private readonly serviceability: ServiceabilityService) {}
@@ -96,6 +98,7 @@ export class ServiceabilityController {
 }
 
 /** §11 `GET /shipping/serviceability?pincode=&cod=&weight=`: lookup tool across couriers. */
+@PermissionArea('oms.couriers.read', 'oms.serviceability.manage')
 @Controller('shipping/serviceability')
 export class ShippingServiceabilityController {
   constructor(private readonly serviceability: ServiceabilityService) {}
@@ -110,6 +113,7 @@ export class ShippingServiceabilityController {
 }
 
 /** Pull coverage from the courier's API; a stub until the connectors exist (P3/P8). */
+@PermissionArea('oms.couriers.read', 'oms.serviceability.manage')
 @Controller('courier-accounts')
 export class CourierServiceabilitySyncController {
   constructor(private readonly serviceability: ServiceabilityService) {}

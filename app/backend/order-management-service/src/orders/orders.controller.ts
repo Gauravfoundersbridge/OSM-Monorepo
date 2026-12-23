@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import {
   BadRequestException,
   Body,
@@ -25,6 +26,7 @@ import {
   WarehouseManagementServiceClient,
 } from '../clients/service-clients';
 import { forwardHeaders } from '../clients/forward-headers';
+import { claimsFromRequest } from '../auth-scopes/claims';
 import { Actor } from '../common/actor.decorator';
 import { ChangeActor } from './status/order-status';
 import { OrganisationId } from '../common/organisation-id.decorator';
@@ -68,6 +70,7 @@ const ORDER_TRANSITION_ACTIONS_ENUM = Object.fromEntries(
   ORDER_TRANSITION_ACTIONS.map((action) => [action, action]),
 ) as Record<OrderTransitionAction, OrderTransitionAction>;
 
+@PermissionArea('oms.orders.read', 'oms.orders.edit')
 @Controller('orders')
 export class OrdersController {
   constructor(
@@ -99,6 +102,7 @@ export class OrdersController {
   }
 
   /** 201 for a new order; 200 with the existing order when the channel order id repeats. */
+  @RequirePermission('oms.orders.create')
   @Post()
   async create(
     @OrganisationId() organisationId: string,
@@ -115,8 +119,10 @@ export class OrdersController {
   list(
     @OrganisationId() organisationId: string,
     @Query() query: ListOrdersQuery,
+    @Req() request: Request,
   ): Promise<OrderPage> {
-    return this.ordersService.list(organisationId, query);
+    // §14 scopes: an executive scoped to locations / channels sees only those orders.
+    return this.ordersService.list(organisationId, query, claimsFromRequest(request));
   }
 
   @Get('stats')
@@ -140,6 +146,7 @@ export class OrdersController {
   }
 
   /** multipart/form-data with the CSV in field `file`. Always 200 with a per-order report. */
+  @RequirePermission('oms.orders.create')
   @Post('import')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_CSV_BYTES, files: 1 } }))
@@ -179,6 +186,7 @@ export class OrdersController {
     return this.ordersService.findOne(organisationId, id);
   }
 
+  @RequirePermission('oms.orders.confirm')
   @Post(`${ID}/confirm`)
   @HttpCode(200)
   confirm(
@@ -190,6 +198,7 @@ export class OrdersController {
     return this.ordersService.transition(organisationId, id, 'confirm', dto, actor);
   }
 
+  @RequirePermission('oms.orders.hold')
   @Post(`${ID}/hold`)
   @HttpCode(200)
   hold(
@@ -201,6 +210,7 @@ export class OrdersController {
     return this.ordersService.transition(organisationId, id, 'hold', dto, actor);
   }
 
+  @RequirePermission('oms.orders.release')
   @Post(`${ID}/release`)
   @HttpCode(200)
   release(
@@ -212,6 +222,7 @@ export class OrdersController {
     return this.ordersService.transition(organisationId, id, 'release', dto, actor);
   }
 
+  @RequirePermission('oms.orders.cancel')
   @Post(`${ID}/cancel`)
   @HttpCode(200)
   cancel(

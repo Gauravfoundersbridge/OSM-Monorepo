@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -23,6 +24,7 @@ import {
 import { RefundsService } from './refunds.service';
 
 /** Refund queue and records (Build Spec 1 §7.4, §11; design note 08). */
+@PermissionArea('oms.refunds.read', 'oms.refunds.create')
 @Controller('refunds')
 export class RefundsController {
   constructor(private readonly refunds: RefundsService) {}
@@ -53,6 +55,7 @@ export class RefundsController {
     return this.refunds.create(organisationId, dto, actor);
   }
 
+  @RequirePermission('oms.refunds.approve')
   @Post('bulk/approve')
   bulkApprove(
     @OrganisationId() organisationId: string,
@@ -67,6 +70,7 @@ export class RefundsController {
     return this.refunds.record(organisationId, id);
   }
 
+  @RequirePermission('oms.refunds.approve')
   @Post(':id/approve')
   approve(
     @OrganisationId() organisationId: string,
@@ -77,6 +81,7 @@ export class RefundsController {
     return this.refunds.approve(organisationId, id, dto.note, actor);
   }
 
+  @RequirePermission('oms.refunds.approve')
   @Post(':id/reject')
   reject(
     @OrganisationId() organisationId: string,
@@ -87,6 +92,7 @@ export class RefundsController {
     return this.refunds.reject(organisationId, id, dto.reason, actor);
   }
 
+  @RequirePermission('oms.refunds.execute')
   @Post(':id/execute')
   execute(
     @OrganisationId() organisationId: string,
@@ -96,6 +102,7 @@ export class RefundsController {
     return this.refunds.execute(organisationId, id, actor);
   }
 
+  @RequirePermission('oms.refunds.execute')
   @Post(':id/retry')
   retry(
     @OrganisationId() organisationId: string,
@@ -105,6 +112,7 @@ export class RefundsController {
     return this.refunds.retry(organisationId, id, actor);
   }
 
+  @RequirePermission('oms.refunds.execute')
   @Post(':id/mark-completed')
   markCompleted(
     @OrganisationId() organisationId: string,
@@ -115,6 +123,7 @@ export class RefundsController {
     return this.refunds.markCompleted(organisationId, id, dto, actor);
   }
 
+  @RequirePermission('oms.refunds.execute')
   @Patch(':id/bank-details')
   bankDetails(
     @OrganisationId() organisationId: string,
@@ -126,6 +135,7 @@ export class RefundsController {
 }
 
 /** Order record Refunds tab (§5.2). */
+@PermissionArea('oms.refunds.read', 'oms.refunds.create')
 @Controller('orders/:orderId/refunds')
 export class OrderRefundsController {
   constructor(private readonly refunds: RefundsService) {}

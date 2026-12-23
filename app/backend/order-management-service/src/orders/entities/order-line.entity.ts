@@ -9,7 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Order } from './order.entity';
-import { LINE_STATUSES, LineStatus, paise } from './order.enums';
+import { bigintToNumber, LINE_STATUSES, LineStatus, paise } from './order.enums';
 
 /** One SKU on an order (Build Spec 1 §9 `order_lines`). Status is derived from the quantities. */
 @Entity({ name: 'order_lines' })
@@ -73,6 +73,66 @@ export class OrderLine {
   @Column({ name: 'line_total_paise', ...paise }) lineTotalPaise!: number;
 
   @Column({ name: 'weight_g', type: 'integer', nullable: true }) weightG!: number | null;
+
+  /** Expected values at order time (§10, §9; P9 `pricing`). */
+  @Column({
+    name: 'expected_platform_fee_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedPlatformFeePaise!: number | null;
+  @Column({
+    name: 'expected_gateway_fee_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedGatewayFeePaise!: number | null;
+  @Column({
+    name: 'expected_shipping_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedShippingPaise!: number | null;
+  @Column({
+    name: 'expected_packaging_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedPackagingPaise!: number | null;
+  @Column({
+    name: 'expected_return_cost_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedReturnCostPaise!: number | null;
+  @Column({
+    name: 'expected_tax_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedTaxPaise!: number | null;
+  @Column({
+    name: 'expected_cogs_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedCogsPaise!: number | null;
+  @Column({
+    name: 'expected_margin_paise',
+    type: 'bigint',
+    nullable: true,
+    transformer: bigintToNumber,
+  })
+  expectedMarginPaise!: number | null;
+  @Column({ name: 'expected_rule_version', type: 'varchar', length: 32, nullable: true })
+  expectedRuleVersion!: string | null;
 
   @Column({ name: 'bundle_parent_line_id', type: 'uuid', nullable: true })
   bundleParentLineId!: string | null;

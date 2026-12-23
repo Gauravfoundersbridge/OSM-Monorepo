@@ -1,3 +1,4 @@
+import { PermissionArea, RequirePermission } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -42,6 +43,7 @@ const actorOf = (a: ChangeActor): NdrActor => ({
 });
 
 /** NDR workbench and record (Build Spec 1 §7.1, §11 `/ndr*`; design note 07). */
+@PermissionArea('oms.ndr.read', 'oms.ndr.act')
 @Controller('ndr')
 export class NdrController {
   constructor(private readonly ndr: NdrService) {}
@@ -162,6 +164,7 @@ export class NdrController {
     return this.ndr.courierAck(organisationId, id, dto, actorOf(actor));
   }
 
+  @RequirePermission('oms.ndr.assign')
   @Post(':id/assign')
   @HttpCode(200)
   assign(
@@ -208,6 +211,7 @@ export class NdrController {
 }
 
 /** Shipment record NDR tab (§6.3). */
+@PermissionArea('oms.ndr.read', 'oms.ndr.act')
 @Controller('shipments')
 export class ShipmentNdrController {
   constructor(private readonly ndr: NdrService) {}

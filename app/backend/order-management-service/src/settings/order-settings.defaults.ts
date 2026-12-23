@@ -1,11 +1,28 @@
 import { RETURN_REASONS, ReturnReason } from '@oms/oms-domain';
+import {
+  CancellationSettings,
+  ConfirmationAndRiskSettings,
+  DEFAULT_CANCELLATION,
+  DEFAULT_CONFIRMATION_AND_RISK,
+  DEFAULT_HOLDS,
+  DEFAULT_INVOICING,
+  DEFAULT_NOTIFICATIONS,
+  DEFAULT_PACKAGING,
+  DEFAULT_PRICING,
+  HoldsSettings,
+  InvoicingSettings,
+  NotificationsSettings,
+  PackagingSettings,
+  PricingSettings,
+} from './p9-sections';
 /**
  * Default OMS order settings (Build Spec 1 §8.8). Money is integer paise; durations are hours
  * unless the name says otherwise. Values are conservative starting points: nothing automatic is
  * switched on that could ship, cancel or refund without a person deciding.
  *
  * Phase 5: the `allocation` and `sla` sections are stored per organisation (`order_settings`,
- * merged over these defaults by `OrderSettingsService`); the other sections stay defaults until P9.
+ * merged over these defaults by `OrderSettingsService`). Phase 9 makes every §8.8 section editable
+ * (`p9-sections.ts`).
  */
 
 /** Weights of the balanced courier score (§10; lower score is better). */
@@ -151,48 +168,21 @@ export const DEFAULT_SLA_SETTINGS: SlaSettings = {
   promiseBufferDays: 0,
 };
 
-const OTHER_SECTIONS = {
-  confirmationAndRisk: {
-    autoConfirmPrepaid: true,
-    autoConfirmCodBelowPaise: 0,
-    codLimitPerOrderPaise: 5_000_000,
-    confirmationTimeoutHours: 24,
-    confirmationTimeoutAction: 'hold',
-    riskBands: { low: 0, medium: 40, high: 70 },
-  },
-  holds: {
-    autoHoldOnStockShort: true,
-    autoHoldOnInvalidAddress: true,
-    autoHoldOnPaymentPending: true,
-    autoHoldOnFraudFlag: true,
-  },
-  cancellation: {
-    customerSelfCancelWindowHours: 2,
-    autoCancelUnconfirmedCodAfterHours: null,
-  },
-  invoicing: {
-    invoiceAt: 'dispatch',
-  },
-  packaging: {
-    boxPresets: [],
-  },
-  notifications: {
-    shipped: { whatsapp: false, email: true, sms: false },
-    outForDelivery: { whatsapp: false, email: true, sms: false },
-    delivered: { whatsapp: false, email: true, sms: false },
-    ndr: { whatsapp: false, email: true, sms: false },
-    rto: { whatsapp: false, email: true, sms: false },
-  },
-} as const;
-
-export type OrderSettings = typeof OTHER_SECTIONS & {
+export interface OrderSettings {
+  confirmationAndRisk: ConfirmationAndRiskSettings;
+  holds: HoldsSettings;
+  cancellation: CancellationSettings;
+  invoicing: InvoicingSettings;
+  packaging: PackagingSettings;
+  pricing: PricingSettings;
+  notifications: NotificationsSettings;
   allocation: AllocationSettings;
   sla: SlaSettings;
   ndr: NdrSettings;
   returns: ReturnsSettings;
   refunds: RefundsSettings;
   rto: RtoSettings;
-};
+}
 
 /** Sections a brand can save today (`PATCH /settings/:section`). */
 export const EDITABLE_SETTINGS_SECTIONS = [
@@ -202,19 +192,38 @@ export const EDITABLE_SETTINGS_SECTIONS = [
   'returns',
   'refunds',
   'rto',
+  'confirmationAndRisk',
+  'holds',
+  'cancellation',
+  'invoicing',
+  'packaging',
+  'pricing',
+  'notifications',
+] as const;
+
+/** Phase 9 sections: validated by shape (`validateSection`) and deep-merged. */
+export const SHAPE_VALIDATED_SECTIONS = [
+  'confirmationAndRisk',
+  'holds',
+  'cancellation',
+  'invoicing',
+  'packaging',
+  'pricing',
+  'notifications',
 ] as const;
 export type EditableSettingsSection = (typeof EDITABLE_SETTINGS_SECTIONS)[number];
 
 export const DEFAULT_ORDER_SETTINGS: OrderSettings = {
-  confirmationAndRisk: OTHER_SECTIONS.confirmationAndRisk,
-  holds: OTHER_SECTIONS.holds,
+  confirmationAndRisk: DEFAULT_CONFIRMATION_AND_RISK,
+  holds: DEFAULT_HOLDS,
   allocation: DEFAULT_ALLOCATION_SETTINGS,
-  cancellation: OTHER_SECTIONS.cancellation,
+  cancellation: DEFAULT_CANCELLATION,
   sla: DEFAULT_SLA_SETTINGS,
-  invoicing: OTHER_SECTIONS.invoicing,
-  packaging: OTHER_SECTIONS.packaging,
+  invoicing: DEFAULT_INVOICING,
+  packaging: DEFAULT_PACKAGING,
+  pricing: DEFAULT_PRICING,
   returns: DEFAULT_RETURNS_SETTINGS,
-  notifications: OTHER_SECTIONS.notifications,
+  notifications: DEFAULT_NOTIFICATIONS,
   ndr: DEFAULT_NDR_SETTINGS,
   refunds: DEFAULT_REFUNDS_SETTINGS,
   rto: DEFAULT_RTO_SETTINGS,

@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -33,6 +34,7 @@ import { SlaRecomputeResult, SlaRecomputeService } from './sla-recompute.service
 import { SlaBreachView, SlaService, SlaSummary } from './sla.service';
 
 /** SLA definitions per channel / location / kind (Build Spec 1 §8.8 SLA, §9). */
+@PermissionArea('oms.settings.read', 'oms.settings.manage')
 @Controller('sla-definitions')
 export class SlaDefinitionsController {
   constructor(private readonly config: SlaConfigService) {}
@@ -55,6 +57,7 @@ export class SlaDefinitionsController {
 }
 
 /** Location calendar and pickup cut-offs (Phase 5; OMS owns locations until WMS does). */
+@PermissionArea('oms.settings.read', 'oms.settings.manage')
 @Controller('locations')
 export class LocationSlaController {
   constructor(private readonly config: SlaConfigService) {}
@@ -98,6 +101,7 @@ export class LocationSlaController {
 }
 
 /** Breaches desk and SLA dashboard (Build Spec 1 §10, §15 SLA performance). */
+@PermissionArea('oms.orders.read', 'oms.orders.edit')
 @Controller('sla')
 export class SlaController {
   constructor(

@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ORDER_STATUS_LABELS, PRE_SHIPMENT_CANCELLABLE } from '@oms/oms-domain';
 import { randomUUID } from 'crypto';
+import { RiskService } from '../../risk/risk.service';
+import { PricingService } from '../../pricing/pricing.service';
 import { AllocationService } from '../../allocation/allocation.service';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -99,7 +102,12 @@ export class OrderRecordService {
     private readonly dataSource: DataSource,
     /** Phase 5 (addendum A4): re-checks the allocated courier after an address change. */
     @Optional() private readonly allocation?: AllocationService,
+    /** Phase 9: re-score risk and recompute expected values after header, line or address edits. */
+    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly pricing?: PricingService,
   ) {}
+
+  private readonly logger = new Logger(OrderRecordService.name);
 
   // ---------------------------------------------------------------- tags
 
@@ -586,6 +594,7 @@ export class OrderRecordService {
         },
       });
     });
+    if (editable) await this.afterEdit(organisationId, orderId, actor);
     const order = await this.orders.findOne({
       where: { id: orderId, organisationId },
       relations: { lines: true },
@@ -593,6 +602,23 @@ export class OrderRecordService {
     });
     if (!order) throw new NotFoundException('Order not found');
     return order;
+  }
+
+  /** §10: risk is re-scored while the order awaits confirmation; expected values always. */
+  private async afterEdit(organisationId: string, orderId: string, actor: ChangeActor) {
+    try {
+      const [row] = await this.dataSource.query(
+        `SELECT status FROM orders WHERE id = $1 AND organisation_id = $2`,
+        [orderId, organisationId],
+      );
+      if (this.risk && ['received', 'pending_confirmation'].includes(row?.status))
+        await this.dataSource.transaction((manager) =>
+          this.risk!.assess(manager, organisationId, orderId, 'edited', actor),
+        );
+      await this.pricing?.recompute(organisationId, orderId);
+    } catch (error) {
+      this.logger.warn(`Re-score after edit of ${orderId}: ${(error as Error).message}`);
+    }
   }
 }
 

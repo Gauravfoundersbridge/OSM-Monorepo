@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import {
   Body,
   Controller,
@@ -22,6 +23,7 @@ import { ManifestsService } from './manifests.service';
  * Manifests (P3, Build Spec 1 §6.4, §11). `/v1/manifests` is the §11 path, kept as an alias of
  * `/v1/shipments/manifests` (the screen route).
  */
+@PermissionArea('oms.shipments.read', 'oms.manifests.manage')
 @Controller(['shipments/manifests', 'manifests'])
 export class ManifestsController {
   constructor(private readonly manifests: ManifestsService) {}

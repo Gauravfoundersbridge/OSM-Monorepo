@@ -107,6 +107,8 @@ export const CANCEL_REASONS = [
   'out_of_stock',
   'fraud_suspected',
   'channel_cancelled',
+  'not_confirmed',
+  'risk_high',
   'other',
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
@@ -119,6 +121,8 @@ export const CANCEL_REASON_LABELS: Record<CancelReason, string> = {
   out_of_stock: 'Out of stock',
   fraud_suspected: 'Suspected fraud',
   channel_cancelled: 'Cancelled on the channel',
+  not_confirmed: 'Customer did not confirm',
+  risk_high: 'High risk / not verified',
   other: 'Other',
 };
 
@@ -132,12 +136,16 @@ export const HOLD_REASONS = [
   'stock_short',
   'address_unserviceable',
   'customer_blocklisted',
+  'risk_high',
+  'cod_limit',
   'other',
 ] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 
 export const HOLD_REASON_LABELS: Record<HoldReason, string> = {
   customer_blocklisted: 'Customer on the blocklist',
+  risk_high: 'High risk: verify first',
+  cod_limit: 'COD above the limit',
   address_unverified: 'Address to be verified',
   payment_pending: 'Payment pending',
   fraud_suspected: 'Suspected fraud',

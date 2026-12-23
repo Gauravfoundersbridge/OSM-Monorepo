@@ -1,3 +1,4 @@
+import { PermissionArea } from '../auth-scopes/require-permission.decorator';
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ListResult } from '../common/list';
 import { OrganisationId } from '../common/organisation-id.decorator';
@@ -7,6 +8,7 @@ import { NotificationRow, TrackingEventView, TrackingService } from './tracking.
 import { NotificationListQueryDto, SimulateDto, TrackingBoardQueryDto } from './dto/tracking.dto';
 
 /** Ops tracking board, notification log and the development simulator (P4, §6.5). */
+@PermissionArea('oms.shipments.read', 'oms.shipments.create')
 @Controller('tracking')
 export class TrackingController {
   constructor(private readonly tracking: TrackingService) {}
@@ -38,6 +40,7 @@ export class TrackingController {
 }
 
 /** Tracking routes on the shipment record (§11): events and force poll. */
+@PermissionArea('oms.shipments.read', 'oms.shipments.create')
 @Controller('shipments')
 export class ShipmentTrackingController {
   constructor(private readonly tracking: TrackingService) {}

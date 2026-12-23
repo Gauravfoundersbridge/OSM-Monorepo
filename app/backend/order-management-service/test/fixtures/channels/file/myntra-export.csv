@@ -1,0 +1,5 @@
+Order Id,Order Date,Seller SKU,Product Name,Quantity,Selling Price,Payment Mode,Customer Name,Mobile,Address Line 1,City,State,Pin Code
+MYN-77001,2026-12-21,TEE-BLK-M,Classic Tee Black M,1,629,COD,Arjun Rao,9876501234,"12, Lake View Road",Chennai,Tamil Nadu,600017
+MYN-77001,2026-12-21,CAP-NVY,Logo Cap,1,449,COD,Arjun Rao,9876501234,"12, Lake View Road",Chennai,Tamil Nadu,600017
+MYN-77002,2026-12-21,UNKNOWN-STYLE,New Style,2,1998,Prepaid,Kavya Menon,9447012345,"Flat 7, Silver Oak",Kochi,Kerala,682016
+,2026-12-21,TEE-BLK-M,Bad row,x,10,COD,No Id,9000000000,somewhere,Pune,Maharashtra,411001
