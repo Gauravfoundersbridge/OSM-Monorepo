@@ -15,6 +15,8 @@
 
 ## Start here (next session)
 
+> **2026-12-18:** P6 floor app built (P6-FL-01…06) in `platform-web` `/floor`, with browser APIs only (D-07: no new packages) — see Session 10. Not committed yet. Open on a handheld or a phone-sized browser at `http://localhost:3000/floor`; register it from Warehouse → Setup → Stations & devices. Next: P7.
+
 > **2026-12-14 (evening):** client UI design applied to the warehouse module and platform shell, draft-edit for adjustments, typecheck fix — see Session 9. Run locally: API `:3104` (this checkout's `.env`), web with `VITE_WAREHOUSE_API_BASE_URL=http://localhost:3104 npm run dev -w platform-web`.
 
 > **2026-12-14 update:** P6 BE-03…06, FE-01, QA-01 done and pushed to `nisha-feat`. Next: approval of P6-DEC-01 (D-07) to start the floor PWA (P6-FL-01…06), and P6-D5 sign-off. Details in Session 8 below; the table that follows is from 2026-12-13.
@@ -43,6 +45,29 @@
 ## Session log
 
 Newest first. Each entry: task ID(s), what changed, test evidence, where it stopped.
+
+### Session 10 — 2026-12-18 — P6 floor app (offline handheld PWA)
+
+- **Tasks:** P6-DEC-01, P6-FL-01, P6-FL-02, P6-FL-03, P6-FL-04, P6-FL-05, P6-FL-06.
+- **Decision (D-07, chosen by Nisha 18 Dec):** build the floor app with browser APIs only instead of adding `workbox-*`, `idb` and `@zxing/browser`. No change to `package.json` or `package-lock.json`. The packages can still be approved later and swapped in behind the same modules (`lib/store.ts`, `lib/camera.ts`, `public/floor-sw.js`).
+- **Done (`app/frontend/platform-web`):**
+  - Route `/floor/*` in `App.tsx`, outside `PlatformShell` (full-screen handheld UI). All code in `src/floor/`; styles scoped under `.floor` in `floor.css`.
+  - **FL-01 shell:** `public/floor-sw.js` (hand-written service worker, scope `/floor`; caches `index.html`, `env.js` and every `/assets/` file at install; network-first navigations, cache-first assets; never touches API calls), `public/floor.webmanifest`, `public/floor-icon.svg`, install button in Settings (`lib/pwa.ts`). Service worker registers in production builds only. Online / offline, unsent count and last sync on every screen.
+  - **FL-02 sign-in:** register from the QR JSON or the typed 10-character code (`/floor/devices/register`); sign-in with employee code + PIN keypad (`/floor/login`); device and session tokens in localStorage (`lib/credentials.ts`). Idle lock after `idleLockMinutes` without touch or key, and also when the server answers `SESSION_IDLE_LOCKED`; unlock with `/floor/unlock`, or **offline** against a PBKDF2-SHA-256 (100k) hash of the PIN made at sign-in (5 wrong tries end the shift). Shift end at `expiresAt` signs out. "Switch user" on the lock screen. `SESSION_INVALID` → sign-in; `DEVICE_REVOKED` / `DEVICE_UNKNOWN` / `DEVICE_TOKEN_EXPIRED` → registration. Supervisor override dialog (`components/SupervisorOverride.tsx`, `/floor/supervisor-pin`), tested from Settings; the P8 weight override will use it. Token renewal button in the last 14 days.
+  - **FL-03 scanning:** `components/ScanInput.tsx` (hidden focused input, `inputMode="none"`, Enter/Tab ends a scan; "Type code"; "Camera" via native `BarcodeDetector` where the device has one). `lib/barcode.ts` is a copy of the server's GS1 / EAN / UPC reader plus lookups against the cached masters (case and inner barcodes count as their pack size). Tones and vibration in `lib/feedback.ts` (beep / double beep / long buzz) with a red or amber screen flash; mute in Settings.
+  - **FL-04 offline:** IndexedDB database `wms-floor` (stores `floor_events` and `kv`; in-memory fallback where IndexedDB is missing) in `lib/store.ts`. Outbox in `lib/outbox.ts`: monotonic ULIDs as `clientEventId` (same-millisecond actions keep their order), batches of `maxSyncBatch`, applied / duplicate removed, rejected (or a replay of a rejected one) kept in the **Exceptions** inbox with the server's reason until dismissed; a failed call changes nothing. Each event carries the user who did it and is sent only under that user's session. Sync on every action, every 30 s, on reconnect and on "Sync now"; task deltas via `since`. Masters refresh every `masterRefreshMinutes` with `bootstrap?since=`. **4-hour block:** no successful sync for `offlineBlockHours` → new tasks and moves are refused; work in hand can still be finished.
+  - **FL-05 screens:** Home (my tasks, queues with counts for Receive / QC / Put-away / Move by permission; Pick / Pack / Count / Return shown as coming in P7–P9; Sync now), queue lists with claim (`/floor/claim`, 409 → "taken"), Lookup (online `/floor/lookup`; offline names the item or bin from the masters), Settings (scanner test with GS1 breakdown, tone test, printer test via `/floor/print`, scale test via Web Serial, language (English only), device facts, install, log out with an unsent-work warning), Help, Exceptions.
+  - **FL-06 flows:** Receive (open GRN by id, expected receipt or blind via `receive.start`; lines refer to it by `grnClientEventId` until applied; scan each or type qty; batch + expiry prefilled from GS1 and required when the SKU tracks them; Finish → `receive.finish`), QC (scan to confirm the SKU, accepted / rejected, damage reason, rejected-to, hold batch, note → `qc.result`), Put-away (scan label, suggested bin, scan bin, override reason when different, split across up to 20 bins → one `putaway.complete`), Move (from-bin → item → qty → to-bin → `move`). Pause releases the claim; finishing releases it too (expected-receipt claims are not closed by the server).
+- **Tests:** `npx turbo run build lint typecheck test --filter=platform-web` → 4/4 green; web vitest **151 passed** (19 new: `src/floor/lib/lib.test.ts` barcode / ULID / PIN hash / outbox / block / task merge; `src/floor/FloorApp.test.tsx` register → sign-in → Home, put-away offline then sync with override reason, QC with rejection, refused move in Exceptions, 4-hour block, idle lock + unlock, revoked device). Prettier clean on the new files. Read-only probe: running API on :3004 answers `/floor/device` with `401 DEVICE_UNKNOWN` in the format the app parses; web :3000 serves `/floor`, `/floor-sw.js`, `/floor.webmanifest`.
+- **Bug found by the tests and fixed:** ULIDs made in the same millisecond were not ordered, so two quick actions could sync out of order. ULIDs are now monotonic.
+- **Commit:** none yet — waiting for review.
+- **Stopped at:** P6 tasks all ticked; P6 waits only on the P6-D5 founder sign-off.
+- **Notes / questions:**
+  - Not yet tried on a real handheld against a registered device (needs a device created on the web Devices screen; that writes to the dev DB, so it was not done without asking).
+  - After more than 10 minutes with no server contact, the server treats the session as idle; the first sync after reconnecting asks for the PIN once (by design of `authenticateSession`).
+  - QC checklist steps and photos are web-only for now: the floor API has no photo upload. A reason that needs a photo is refused on the handheld with a pointer to the web QC queue.
+  - The server's `FloorTask` doesn't say whether a receive task is a GRN or an expected receipt; the app reads it from `detail` ("expected …"). A `source` field on the task would be cleaner (small backend change, not made).
+  - The camera fallback works only where the browser has `BarcodeDetector` (Chrome on Android); elsewhere the hardware scanner or "Type code" is used.
 
 ### Session 9 — 2026-12-14 — Client UI design for the warehouse module
 

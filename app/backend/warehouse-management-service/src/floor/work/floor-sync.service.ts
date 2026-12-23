@@ -16,6 +16,24 @@ import { PutawayService } from '../../inbound/putaway.service';
 import { QcService } from '../../inbound/qc.service';
 import { CreateMoveDto } from '../../inventory/operations/operations.dto';
 import { MovesService } from '../../inventory/operations/moves.service';
+import { DispatchService } from '../../outbound/dispatch.service';
+import { ConfirmPickDto, PicklistTotesDto, ShortPickDto } from '../../outbound/outbound.dto';
+import {
+  ClosePackageDto,
+  CreatePackageDto,
+  DispatchScanDto,
+  PackageBoxDto,
+  PackagePhotoDto,
+  PackageWeightDto,
+  PackItemDto,
+  SignatureDto,
+} from '../../outbound/packing.dto';
+import { PackingService } from '../../outbound/packing.service';
+import { PickingService } from '../../outbound/picking.service';
+import { SubmitCountDto } from '../../counts/counts.dto';
+import { CountsService } from '../../counts/counts.service';
+import { CompleteReturnDto } from '../../returns/returns.dto';
+import { ReturnsService } from '../../returns/returns.service';
 import { FloorDeviceCtx, FloorSessionCtx } from '../floor-context';
 import { FloorEventDto, FloorEventKind, SyncDto } from './floor-work.dto';
 import { FloorWorkService, floorCtx } from './floor-work.service';
@@ -36,6 +54,21 @@ export const EVENT_PERMISSION: Record<FloorEventKind, WmsPermission> = {
   'qc.result': 'wms.inbound.qc',
   'putaway.complete': 'wms.putaway.execute',
   move: 'wms.stock.move',
+  'pick.totes': 'wms.picking.execute',
+  'pick.confirm': 'wms.picking.execute',
+  'pick.short': 'wms.picking.execute',
+  'pick.skip': 'wms.picking.execute',
+  'pick.complete': 'wms.picking.execute',
+  'pack.start': 'wms.packing.execute',
+  'pack.item': 'wms.packing.execute',
+  'pack.box': 'wms.packing.execute',
+  'pack.weight': 'wms.packing.execute',
+  'pack.photo': 'wms.packing.execute',
+  'pack.close': 'wms.packing.execute',
+  'dispatch.scan': 'wms.dispatch.scan',
+  'dispatch.signature': 'wms.dispatch.scan',
+  'count.submit': 'wms.counts.execute',
+  'return.complete': 'wms.returns.grade',
 };
 
 /**
@@ -79,7 +112,9 @@ function messageOf(error: unknown): string {
  * `client_event_id` (replays get `duplicate` and the first response); each gets its own result,
  * so one bad scan never blocks the rest. Conflict rules from §7.9:
  * - put-away into a bin that filled up meanwhile is accepted with a warning;
- * - moves and receipts that no longer fit the ledger are rejected with the reason.
+ * - moves and receipts that no longer fit the ledger are rejected with the reason;
+ * - picks are checked again (wrong bin / SKU / batch, list taken or closed) and rejected with
+ *   the reason; a pick replayed with the same id is answered from the first posting.
  */
 @Injectable()
 export class FloorSyncService {
@@ -90,6 +125,11 @@ export class FloorSyncService {
     private readonly qc: QcService,
     private readonly putaway: PutawayService,
     private readonly moves: MovesService,
+    private readonly picking: PickingService,
+    private readonly packing: PackingService,
+    private readonly dispatch: DispatchService,
+    private readonly counts: CountsService,
+    private readonly returns: ReturnsService,
   ) {}
 
   async sync(device: FloorDeviceCtx, session: FloorSessionCtx, dto: SyncDto) {
@@ -145,7 +185,7 @@ export class FloorSyncService {
           event.taskKind ?? null,
           event.taskId ?? null,
           event.kind,
-          JSON.stringify(event.payload),
+          JSON.stringify(storedPayload(event.payload)),
           event.occurredAt,
           outcome.result,
           outcome.error ?? null,
@@ -287,6 +327,230 @@ export class FloorSyncService {
         const planned = (await this.moves.create(ctx, dto)) as { id: string };
         return { result: 'applied', response: await this.moves.execute(ctx, planned.id, {}) };
       }
+      case 'pick.totes': {
+        const dto = await this.dto(PicklistTotesDto, p);
+        return {
+          result: 'applied',
+          response: await this.picking.setTotes(ctx, picklistIdOf(event), dto),
+        };
+      }
+      case 'pick.confirm': {
+        const dto = await this.dto(ConfirmPickDto, {
+          ...p,
+          clientEventId: event.clientEventId,
+          occurredAt: event.occurredAt,
+        });
+        const response = await this.picking.confirm(ctx, picklistIdOf(event), dto);
+        const warnings = (response as { warnings?: string[] }).warnings ?? [];
+        return {
+          result: 'applied',
+          ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+          response,
+        };
+      }
+      case 'pick.short': {
+        const lineId = uuidOf(p.lineId, 'lineId');
+        delete p.lineId;
+        const dto = await this.dto(ShortPickDto, { ...p, clientEventId: event.clientEventId });
+        return {
+          result: 'applied',
+          response: await this.picking.short(ctx, picklistIdOf(event), lineId, dto),
+        };
+      }
+      case 'pick.skip':
+        return {
+          result: 'applied',
+          response: await this.picking.skip(ctx, picklistIdOf(event), uuidOf(p.lineId, 'lineId')),
+        };
+      case 'pick.complete': {
+        // The handheld finished the list: every line must be picked or short by now (the
+        // events before this one in the batch have been applied). Drop-off is recorded in
+        // the floor event's payload.
+        const detail = await this.picking.next(ctx, picklistIdOf(event));
+        if (detail.next)
+          throw new HttpException(
+            `INVALID_STATUS: ${detail.next.remaining} unit(s) are still open in ${detail.next.binCode}`,
+            409,
+          );
+        return {
+          result: 'applied',
+          response: { picklistId: detail.picklistId, status: detail.status },
+        };
+      }
+      case 'pack.start': {
+        const orderId = taskIdOf(event, 'pack', 'the outbound order');
+        const dto = await this.dto(CreatePackageDto, {
+          ...p,
+          orderId,
+          stationId: p.stationId ?? device.stationId ?? undefined,
+          clientEventId: event.clientEventId,
+        });
+        return { result: 'applied', response: await this.packing.create(ctx, dto) };
+      }
+      case 'pack.item': {
+        const id = await this.packageId(ctx.organisationId, event, p);
+        const dto = await this.dto(PackItemDto, { ...p, clientEventId: event.clientEventId });
+        const response = await this.packing.addItem(ctx, id, dto);
+        const warnings = (response as { warnings?: string[] }).warnings ?? [];
+        return {
+          result: 'applied',
+          ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+          response,
+        };
+      }
+      case 'pack.box': {
+        const id = await this.packageId(ctx.organisationId, event, p);
+        const dto = await this.dto(PackageBoxDto, p);
+        return { result: 'applied', response: await this.packing.setBox(ctx, id, dto) };
+      }
+      case 'pack.weight': {
+        const id = await this.packageId(ctx.organisationId, event, p);
+        const dto = await this.dto(PackageWeightDto, p);
+        const response = await this.packing.weigh(ctx, id, dto);
+        return {
+          result: 'applied',
+          ...(response.weightStatus === 'out_of_tolerance'
+            ? { warning: 'WEIGHT_OUT_OF_TOLERANCE: a supervisor must override before printing' }
+            : {}),
+          response,
+        };
+      }
+      case 'pack.photo': {
+        const id = await this.packageId(ctx.organisationId, event, p);
+        const dto = await this.dto(PackagePhotoDto, p);
+        return { result: 'applied', response: await this.packing.addPhoto(ctx, id, dto.fileId) };
+      }
+      case 'pack.close': {
+        const id = await this.packageId(ctx.organisationId, event, p);
+        const dto = await this.dto(ClosePackageDto, { ...p, clientEventId: event.clientEventId });
+        return { result: 'applied', response: await this.packing.close(ctx, id, dto) };
+      }
+      case 'dispatch.scan': {
+        const manifestId = taskIdOf(event, 'dispatch', 'the manifest');
+        const dto = await this.dto(DispatchScanDto, {
+          ...p,
+          manifestId,
+          clientEventId: event.clientEventId,
+        });
+        const response = await this.dispatch.scan(ctx, dto, device.deviceId);
+        return {
+          result: 'applied',
+          ...(response.duplicate ? { warning: 'Already scanned onto this manifest' } : {}),
+          response,
+        };
+      }
+      case 'dispatch.signature': {
+        const manifestId = taskIdOf(event, 'dispatch', 'the manifest');
+        const dto = await this.dto(SignatureDto, { ...p, clientEventId: event.clientEventId });
+        return {
+          result: 'applied',
+          response: await this.dispatch.signature(ctx, manifestId, dto, device.deviceId),
+        };
+      }
+      case 'count.submit': {
+        // §7.9: an offline count is evaluated as of its occurred_at.
+        if (event.taskKind !== 'count')
+          throw new HttpException(
+            'count.submit needs taskKind "count" and the count task as taskId',
+            400,
+          );
+        const taskId = uuidOf(event.taskId, 'taskId (the count task)');
+        const dto = await this.dto(SubmitCountDto, {
+          ...p,
+          occurredAt: event.occurredAt,
+          clientEventId: event.clientEventId,
+        });
+        const response = await this.counts.submit(ctx, taskId, dto, { floor: true });
+        if (response.locationId !== device.locationId)
+          throw new HttpException('This count task is at another warehouse', 404);
+        const recount = (response.lines as { status: string }[]).filter(
+          (l) => l.status === 'recount',
+        ).length;
+        return {
+          result: 'applied',
+          ...(recount
+            ? {
+                warning: `RECOUNT: ${recount} line(s) above tolerance; another person will recount the bin`,
+              }
+            : {}),
+          response: { ...response, lines: response.lines, expected: [] },
+        };
+      }
+      case 'return.complete': {
+        if (!ctx.actor.permissions.includes('wms.returns.receive'))
+          throw new HttpException('Your role cannot receive returns', 403);
+        const dto = await this.dto(CompleteReturnDto, {
+          ...p,
+          expectedReturnId:
+            p.expectedReturnId ?? (event.taskKind === 'return' ? event.taskId : undefined),
+        });
+        return {
+          result: 'applied',
+          response: await this.returns.complete(ctx, device.locationId, dto, event.clientEventId),
+        };
+      }
     }
   }
+
+  /**
+   * Pack events name their package by `packageId`, or by `packageClientEventId` (the
+   * `pack.start` that opened it offline) until the device learns the server id.
+   */
+  private async packageId(
+    organisationId: string,
+    event: FloorEventDto,
+    payload: Record<string, unknown>,
+  ): Promise<string> {
+    taskIdOf(event, 'pack', 'the outbound order');
+    const id = payload.packageId;
+    const ref = payload.packageClientEventId;
+    delete payload.packageId;
+    delete payload.packageClientEventId;
+    if (typeof id === 'string') return uuidOf(id, 'packageId');
+    if (typeof ref === 'string') {
+      const [row] = (await this.dataSource.query(
+        `SELECT id FROM wms.packages WHERE organisation_id = $1 AND client_event_id = $2`,
+        [organisationId, ref],
+      )) as { id: string }[];
+      if (row) return row.id;
+      throw new HttpException(
+        'The package this event belongs to was not opened on the server',
+        409,
+      );
+    }
+    throw new HttpException('packageId or packageClientEventId is required', 400);
+  }
+}
+
+/** Pick events name their pick list as the task (`taskKind: 'pick'`, `taskId`). */
+export function picklistIdOf(event: Pick<FloorEventDto, 'taskKind' | 'taskId'>): string {
+  if (event.taskKind !== 'pick')
+    throw new HttpException('Pick events need taskKind "pick" and the pick list as taskId', 400);
+  return uuidOf(event.taskId, 'taskId (the pick list)');
+}
+
+/** P8 events name their order (`pack`) or manifest (`dispatch`) as the task. */
+export function taskIdOf(
+  event: Pick<FloorEventDto, 'taskKind' | 'taskId'>,
+  kind: 'pack' | 'dispatch',
+  what: string,
+): string {
+  if (event.taskKind !== kind)
+    throw new HttpException(`These events need taskKind "${kind}" and ${what} as taskId`, 400);
+  return uuidOf(event.taskId, `taskId (${what})`);
+}
+
+/** What `floor_events` keeps of a payload: never image data, should a device send any. */
+export function storedPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(payload))
+    out[k] = typeof v === 'string' && v.length > 2000 ? `[${v.length} characters omitted]` : v;
+  return out;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function uuidOf(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !UUID.test(value))
+    throw new HttpException(`${name} is required`, 400);
+  return value;
 }

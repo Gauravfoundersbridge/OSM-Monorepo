@@ -3,6 +3,17 @@ import { WmsRole } from '@oms/shared-types';
 /** Development tenant; matches platform-web's DEV_ORGANISATION_ID. */
 export const DEMO_ORGANISATION_ID = '00000000-0000-4000-8000-000000000001';
 
+/**
+ * Second development brand offered by platform-web's brand switcher (DEV_BRANDS). Seeded with
+ * a tenant and the all-location users only, so the warehouse module opens empty for it
+ * instead of refusing every call with "Unknown or inactive WMS user".
+ */
+export const SECOND_BRAND = {
+  organisationId: '00000000-0000-4000-8000-000000000002',
+  code: 'URBAN-THREADS',
+  name: 'Urban Threads',
+} as const;
+
 export interface DemoUser {
   userId: string;
   employeeCode: string;
