@@ -7,3 +7,6 @@ export * from './shipping';
 export * from './sla';
 export * from './allocation';
 export * from './returns';
+export * from './risk';
+export * from './tax';
+export * from './pricing';
