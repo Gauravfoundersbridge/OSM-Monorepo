@@ -5,9 +5,16 @@ Session handoff file. **Read this after `CLAUDE.md` at the start of every sessio
 ## Where we are
 
 - **Current step:** Step 1 (build like reference), **Order Management (Clickpost-style)** first.
-- **Current state (18 Dec 2026):** Order Management Phases 1–8 built and merged into `development` (P7 PRs #38/#39, P8 PRs below). Courier connectors are verified against sample payloads only; live runs wait for courier sandbox accounts.
-- **Current plan:** ClickPost replica in 10 phases — `docs/order-management/TRACKER.md` (P1–P8 built; P9, P10 left).
-- **Next action:** Phase 9 on `gaurav-feat`. Pending from client: sandbox / staging logins for each courier (Delhivery, Xpressbees, Ecom, Bluedart, DTDC, Shadowfax, Shiprocket, ClickPost), payment gateway choice, WhatsApp BSP + SES, production secrets, first pilot brand.
+- **Current state (24 Dec 2026):** Order Management Phases 1–10 built. P1–P8 merged into `development`; **P9 (risk, expected values, invoicing, settings) and P10 (channels, listings, inventory sync, dashboard, reports, public API, webhooks, permissions) built on `gaurav-p9-backend`, not committed yet**. Courier and channel connectors are verified against fixtures / sandbox only.
+- **Current plan:** ClickPost replica in 10 phases — `docs/order-management/TRACKER.md` (all 10 built; P10 sign-off items open). Design notes `10-phase-9-…md`, `11-phase-10-…md`.
+- **Next action:** review P9 + P10, split into backend and web commits / PRs into `development`; then the open items in TRACKER (P10-10 acceptance e2e, scopes beyond the orders list, channel confirm/cancel write-back). Pending from client: sandbox / staging logins for each courier (Delhivery, Xpressbees, Ecom, Bluedart, DTDC, Shadowfax, Shiprocket, ClickPost), payment gateway choice, WhatsApp BSP + SES, production secrets, first pilot brand.
+
+## Session log — 23–24 Dec 2026 (Gaurav, OMS P9 + P10)
+
+- Branch `gaurav-p9-backend` from `gaurav-feat`. Built in parallel (domain + risk + settings by hand; invoicing, pricing, channels, dashboard/reports, public API/permissions and both web passes by agents in the same tree).
+- New migrations: `1765450000000-RiskPricingInvoicing`, `1765460000000-ChannelsListingsInventory`, `1765470000000-ApiKeysWebhooksRoles` (all run locally). New seeds: `seed:p9`, `seed:p10` (both in `npm run dev` first-run list; re-run safe).
+- Checks: backend 1,037 tests, oms-domain 417, web 347, lint + typecheck clean, tenant-leak 105 / 0.
+- Open questions for the client: Shopify / Amazon / Flipkart app credentials; WhatsApp BSP; whether invoices should tax shipping / COD charges (today 0%, matching order totals); who issues `perms` / scope claims in the auth token.
 
 ## Module status
 
