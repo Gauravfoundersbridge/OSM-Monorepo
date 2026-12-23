@@ -14,6 +14,11 @@ import { CreateReturnDialog } from '../returns/CreateReturnDialog';
 import { IssueRefundDialog } from '../returns/IssueRefundDialog';
 import { OrderRefundsTab, OrderReturnsTab } from '../returns/OrderReturnsTabs';
 import { CourierOptionsCard } from '../couriers/CourierOptionsCard';
+import { OrderInvoicesTab } from '../invoicing/OrderInvoicesTab';
+import { ExpectedValuesCard } from '../risk/ExpectedValuesCard';
+import { bandPill } from '../risk/helpers';
+import { OrderRiskTab } from '../risk/OrderRiskTab';
+import { CONFIRMATION_LABELS, ConfirmationStatus } from '../risk/types';
 import { OrderShipments } from '../shipments/OrderShipments';
 import { StatusBadge } from '../components/StatusBadge';
 import {
@@ -55,11 +60,12 @@ import {
   TimelineItem,
 } from './types';
 
-/** The record tabs of §5.2 (Refunds added with Phase 7). */
+/** The record tabs of §5.2 (Refunds added with Phase 7, Risk with Phase 9). */
 const TABS = [
   'Overview',
   'Customer',
   'Payments',
+  'Risk',
   'Allocation',
   'Shipments',
   'Invoices',
@@ -542,6 +548,9 @@ export function OrderDetailPage(): JSX.Element {
                 order={order}
                 canEditLines={LINES_EDITABLE.includes(order.status)}
                 onEditLines={() => setEditing('lines')}
+                onOpenRisk={() => setParams({ tab: 'Risk' }, { replace: true })}
+                reloadKey={reloadKey}
+                live={!sample}
               />
             )}
             {tab === 'Customer' && (
@@ -554,11 +563,16 @@ export function OrderDetailPage(): JSX.Element {
             {tab === 'Payments' && <PaymentsTab order={order} />}
             {tab === 'Allocation' && <AllocationLogTab orderId={order.id} reloadKey={reloadKey} />}
             {tab === 'Shipments' && <OrderShipments order={order} />}
+            {tab === 'Risk' && (
+              <OrderRiskTab order={order} reloadKey={reloadKey} onChanged={reload} />
+            )}
             {tab === 'Invoices' && (
-              <PhaseEmpty phase={9} title="No invoices yet">
-                Invoice number, GSTIN, IRN and QR, PDF, e-way bill and credit notes arrive with
-                invoicing.
-              </PhaseEmpty>
+              <OrderInvoicesTab
+                orderId={order.id}
+                status={order.status}
+                reloadKey={reloadKey}
+                onChanged={reload}
+              />
             )}
             {tab === 'Returns' && <OrderReturnsTab orderId={order.id} reloadKey={reloadKey} />}
             {tab === 'Refunds' && <OrderRefundsTab orderId={order.id} reloadKey={reloadKey} />}
@@ -779,10 +793,16 @@ function OverviewTab({
   order,
   canEditLines,
   onEditLines,
+  onOpenRisk,
+  reloadKey,
+  live,
 }: {
   order: OrderDetail;
   canEditLines: boolean;
   onEditLines: () => void;
+  onOpenRisk: () => void;
+  reloadKey: number;
+  live: boolean;
 }) {
   const balance = order.totalPaise - order.paidPaise;
   return (
@@ -897,22 +917,32 @@ function OverviewTab({
             {order.expectedMarginPaise != null ? (
               <p>Expected margin {formatPaise(order.expectedMarginPaise)}</p>
             ) : (
-              <p className="faint">
-                Platform fee, gateway fee, shipping cost, packaging and expected margin arrive in
-                Phase 9.
-              </p>
+              <p className="faint">Not computed yet. See the breakdown below.</p>
             )}
           </div>
           <div className="mini-block">
             <h3>Risk</h3>
             {order.riskBand ? (
-              <p>
-                Score {order.riskScore ?? '—'} · {order.riskBand}
-              </p>
+              <>
+                <p>
+                  Score {order.riskScore ?? '—'}{' '}
+                  <span className={`spill ${bandPill(order.riskBand)}`}>{order.riskBand}</span>
+                </p>
+                {order.riskReasons?.length ? (
+                  <p className="faint">{order.riskReasons.join(' · ')}</p>
+                ) : null}
+                {order.confirmationStatus && (
+                  <p className="muted">
+                    {CONFIRMATION_LABELS[order.confirmationStatus as ConfirmationStatus] ??
+                      order.confirmationStatus}
+                  </p>
+                )}
+                <button type="button" className="link" onClick={onOpenRisk}>
+                  Details
+                </button>
+              </>
             ) : (
-              <p className="faint">
-                Risk score, band, reasons and confirmation status arrive in Phase 9.
-              </p>
+              <p className="faint">Not scored yet.</p>
             )}
           </div>
           {order.customerNote && (
@@ -929,6 +959,8 @@ function OverviewTab({
           )}
         </div>
       </div>
+      {/* Phase 9: expected fees, shipping, packaging, return cost, COGS and margin (§10). */}
+      {live && <ExpectedValuesCard orderId={order.id} reloadKey={reloadKey} />}
       {/* Phase 2: expected courier cost for this lane (§8.5); read-only until allocation (P5). */}
       <CourierOptionsCard order={order} />
     </>

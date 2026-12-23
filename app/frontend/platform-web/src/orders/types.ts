@@ -181,6 +181,10 @@ export interface Order {
   riskScore?: number | null;
   riskBand?: string | null;
   riskReasons?: string[] | null;
+  /** Phase 9 COD verification: `awaiting_customer` (WhatsApp) or `desk_call` while pending. */
+  confirmationStatus?: string | null;
+  invoiceId?: string | null;
+  invoiceNo?: string | null;
   holdReasonCode?: string | null;
   customerNote?: string | null;
   expectedMarginPaise?: number | null;

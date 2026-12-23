@@ -18,6 +18,7 @@ import { DebouncedInput } from './DebouncedInput';
 import { useReasons } from './reasons';
 import { isSampleId, sampleBulkAction, sampleDataEnabled, sampleOrderList } from './sampleOrders';
 import { ReasonDialog, SampleBanner } from './shared';
+import { riskTone } from '../risk/helpers';
 import { formatPaise } from './totals';
 import {
   BulkAction,
@@ -49,7 +50,16 @@ const FILTER_KEYS = [
   'pincode',
   'tag',
   'sla',
+  'risk',
+  'confirm',
 ] as const;
+const COLUMNS_KEY = 'oms.orders.optionalColumns';
+/** Optional list columns (§5.1): off by default, remembered per browser. */
+const OPTIONAL_COLUMNS = [
+  ['margin', 'Expected margin'],
+  ['invoice', 'Invoice no'],
+] as const;
+type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number][0];
 
 const CHANNEL_OPTIONS = ['shopify', 'amazon', 'flipkart', 'myntra', 'manual', 'csv', 'api'];
 
@@ -84,7 +94,13 @@ const QUICK_TABS: {
     label: 'Risky COD',
     statusIn: 'received,pending_confirmation',
     cod: true,
-    hint: 'Cash-on-delivery orders not yet confirmed. Ranked by RTO risk once risk scoring is on (Phase 9).',
+    hint: 'Cash-on-delivery orders not yet confirmed, with their RTO risk score.',
+  },
+  {
+    key: 'verify',
+    label: 'Verify',
+    statusIn: 'pending_confirmation',
+    hint: 'Medium-risk orders waiting for the customer on WhatsApp and high-risk orders to verify by call',
   },
   { key: 'exceptions', label: 'Exceptions', hint: 'Orders that need a fix before they can move' },
   {
@@ -164,6 +180,9 @@ function toListParams(params: URLSearchParams): ListOrdersParams {
     slaBreached:
       params.get('sla') === 'breached' ? true : params.get('sla') === 'ok' ? false : undefined,
     slaAtRisk: params.get('sla') === 'risk' ? true : undefined,
+    riskBand: (params.get('risk') || undefined) as ListOrdersParams['riskBand'],
+    confirmationStatus: (params.get('confirm') ||
+      undefined) as ListOrdersParams['confirmationStatus'],
     sort: params.get('sort') || '-order_date',
   };
 }
@@ -208,6 +227,22 @@ export function OrdersListPage(): JSX.Element {
   );
   const [hint, setHint] = useState(readStore(HINT_KEY) !== '1');
   const [compact, setCompact] = useState(readStore(DENSITY_KEY) === 'compact');
+  const [columns, setColumns] = useState<Set<OptionalColumn>>(
+    () =>
+      new Set(
+        (readStore(COLUMNS_KEY) ?? '')
+          .split(',')
+          .filter((c): c is OptionalColumn => OPTIONAL_COLUMNS.some(([k]) => k === c)),
+      ),
+  );
+  const toggleColumn = (key: OptionalColumn) =>
+    setColumns((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      writeStore(COLUMNS_KEY, [...next].join(','));
+      return next;
+    });
   const reasons = useReasons();
   const sample = data?.sample === true;
 
@@ -712,6 +747,27 @@ export function OrdersListPage(): JSX.Element {
           <option value="risk">At risk (due within 2 h)</option>
           <option value="ok">Within SLA</option>
         </select>
+        <select
+          aria-label="Risk band"
+          className={`chip-select${params.get('risk') ? ' on' : ''}`}
+          value={params.get('risk') ?? ''}
+          onChange={(e) => update({ risk: e.target.value })}
+        >
+          <option value="">Risk</option>
+          <option value="high">High risk</option>
+          <option value="medium">Medium risk</option>
+          <option value="low">Low risk</option>
+        </select>
+        <select
+          aria-label="Confirmation"
+          className={`chip-select${params.get('confirm') ? ' on' : ''}`}
+          value={params.get('confirm') ?? ''}
+          onChange={(e) => update({ confirm: e.target.value })}
+        >
+          <option value="">Confirmation</option>
+          <option value="awaiting_customer">Awaiting customer (WhatsApp)</option>
+          <option value="desk_call">Verify by call</option>
+        </select>
         <DebouncedInput
           aria-label="Pincode"
           className={`chip-input${params.get('pincode') ? ' on' : ''}`}
@@ -952,6 +1008,8 @@ export function OrdersListPage(): JSX.Element {
                   <th className="num">Amount</th>
                   <th>Payment</th>
                   <th>RTO risk</th>
+                  {columns.has('margin') && <th className="num">Exp. margin</th>}
+                  {columns.has('invoice') && <th>Invoice no</th>}
                   <th>Status</th>
                   <th>Courier</th>
                 </tr>
@@ -960,7 +1018,7 @@ export function OrdersListPage(): JSX.Element {
                 {!data &&
                   Array.from({ length: 8 }, (_, i) => (
                     <tr key={i}>
-                      <td colSpan={10}>
+                      <td colSpan={10 + columns.size}>
                         <div className="skeleton" style={{ height: 18 }} />
                       </td>
                     </tr>
@@ -970,6 +1028,7 @@ export function OrdersListPage(): JSX.Element {
                     key={order.id}
                     order={order}
                     shipment={shipments[order.id]}
+                    columns={columns}
                     focused={index === focus}
                     selected={selected.has(order.id)}
                     onToggle={() => toggle(order.id)}
@@ -995,6 +1054,16 @@ export function OrdersListPage(): JSX.Element {
                 >
                   density: {compact ? 'compact' : 'comfortable'}
                 </button>
+                {OPTIONAL_COLUMNS.map(([key, label]) => (
+                  <span key={key}>
+                    {' · '}
+                    <button type="button" className="link" onClick={() => toggleColumn(key)}>
+                      {columns.has(key)
+                        ? `hide ${label.toLowerCase()}`
+                        : `show ${label.toLowerCase()}`}
+                    </button>
+                  </span>
+                ))}
                 {data.nextCursor && (
                   <>
                     {' · '}
@@ -1176,6 +1245,7 @@ function statusPill(order: Order, shipment?: ShipmentListItem): [string, Tone] {
 function OrderRow({
   order,
   shipment,
+  columns,
   focused,
   selected,
   onToggle,
@@ -1183,6 +1253,7 @@ function OrderRow({
 }: {
   order: Order;
   shipment?: ShipmentListItem;
+  columns: Set<OptionalColumn>;
   focused: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -1194,13 +1265,7 @@ function OrderRow({
     .join('\n');
   const [label, tone] = statusPill(order, shipment);
   const score = order.riskScore;
-  const band =
-    score === null || score === undefined
-      ? 'none'
-      : (order.riskBand ?? (score >= 60 ? 'high' : score >= 30 ? 'mid' : 'low')).replace(
-          'medium',
-          'mid',
-        );
+  const band = riskTone(order.riskBand, score);
   const firstName = order.customerName.split(' ');
   const shortName =
     firstName.length > 1
@@ -1262,7 +1327,7 @@ function OrderRow({
       </td>
       <td>
         {band === 'none' ? (
-          <span className="risk none" title="Risk scoring arrives in Phase 9">
+          <span className="risk none" title="Not scored yet">
             —
           </span>
         ) : (
@@ -1273,7 +1338,35 @@ function OrderRow({
             {score}
           </span>
         )}
+        {(order.confirmationStatus === 'awaiting_customer' ||
+          order.confirmationStatus === 'desk_call') && (
+          <span
+            className="spill amber"
+            style={{ marginLeft: 6, height: 20, fontSize: 11.5 }}
+            title={
+              order.confirmationStatus === 'desk_call'
+                ? 'Verify by call'
+                : 'Waiting for the customer to confirm on WhatsApp'
+            }
+          >
+            {order.confirmationStatus === 'desk_call' ? 'Call' : 'WhatsApp'}
+          </span>
+        )}
       </td>
+      {columns.has('margin') && (
+        <td className={`num${(order.expectedMarginPaise ?? 0) < 0 ? ' danger' : ''}`}>
+          {order.expectedMarginPaise == null ? '—' : formatPaise(order.expectedMarginPaise)}
+        </td>
+      )}
+      {columns.has('invoice') && (
+        <td className="mono">
+          {order.invoiceId && order.invoiceNo ? (
+            <Link to={`/orders/invoices/${order.invoiceId}`}>{order.invoiceNo}</Link>
+          ) : (
+            (order.invoiceNo ?? '—')
+          )}
+        </td>
+      )}
       <td>
         <span className={`spill ${tone}`}>{label}</span>
         {order.slaBreached && !['delivered', 'cancelled', 'completed'].includes(order.status) && (

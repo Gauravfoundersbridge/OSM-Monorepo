@@ -44,6 +44,9 @@ export interface ListOrdersParams {
   /** Due within 2 h (addendum A12). */
   slaAtRisk?: boolean;
   splitParents?: boolean;
+  /** Phase 9 risk filters. */
+  riskBand?: 'low' | 'medium' | 'high';
+  confirmationStatus?: 'awaiting_customer' | 'desk_call';
   search?: string;
   sort?: string;
   cursor?: string;

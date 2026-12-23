@@ -1,4 +1,5 @@
 import { SlaCards } from '../sla/SlaCards';
+import { OpsDashboardCards } from '../dashboard/OpsDashboardCards';
 import { ReturnsCard } from '../returns/ReturnsCard';
 import { NdrAgeCard } from '../ndr/NdrAgeCard';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
@@ -59,6 +60,7 @@ export function HomeDashboard(): JSX.Element {
           </button>
         </div>
       </div>
+      <OpsDashboardCards />
       <SlaCards />
       <NdrAgeCard />
       <ReturnsCard />
