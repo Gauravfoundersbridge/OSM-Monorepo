@@ -68,6 +68,54 @@ import {
   QcQueueRow,
   QcResultInput,
   UploadedFile,
+  CountTaskRow,
+  PicklistDetail,
+  PicklistRow,
+  ReadyList,
+  WaveDetail,
+  WavePreview,
+  WaveRequest,
+  WaveRow,
+  WaveRule,
+  CloseResult,
+  DispatchCourier,
+  DispatchLogRow,
+  DispatchScanResult,
+  LabelResult,
+  ManifestDetail,
+  ManifestRow,
+  PackageDetail,
+  PackItemResult,
+  PackQueueList,
+  PackSession,
+  SignatureResult,
+  UnpackQueue,
+  UnpackResult,
+  WeightFlag,
+  CountAccuracy,
+  CountPlan,
+  CountPlanDetail,
+  CountPlanInput,
+  CountSubmitInput,
+  CountTask,
+  CountTaskDetail,
+  ExpectedReturn,
+  GradeItemInput,
+  KittingBundle,
+  KittingDetail,
+  KittingInput,
+  KittingOrder,
+  ReturnItemInput,
+  ReturnItemRow,
+  ReturnLookup,
+  ReturnReceipt,
+  ReturnReceiptDetail,
+  StartReturnInput,
+  Transfer,
+  TransferDetail,
+  TransferInput,
+  TransferResolution,
+  VarianceRow,
 } from './types';
 
 export interface ApiError {
@@ -104,6 +152,11 @@ const STOCK_TAGS = [
   'Bin',
   'Sku',
   'Inbound',
+  'Outbound',
+  'Returns',
+  'Count',
+  'Transfer',
+  'Kitting',
 ] as const;
 
 /** RTK Query slice for the warehouse service (task.md D-08: server state lives here). */
@@ -135,6 +188,12 @@ export const warehouseApi = createApi({
     'User',
     'Device',
     'Hardware',
+    'Outbound',
+    'WaveRule',
+    'Returns',
+    'Count',
+    'Transfer',
+    'Kitting',
   ],
   endpoints: (build) => ({
     devUsers: build.query<DevUser[], void>({ query: () => ({ url: '/wms/dev/users' }) }),
@@ -719,6 +778,523 @@ export const warehouseApi = createApi({
         invalidatesTags: ['PutawayRule'],
       },
     ),
+    // ---------------- outbound I (P7-FE-01)
+    readyOrders: build.query<ReadyList, QueryParams>({
+      query: (params) => ({ url: '/wms/outbound/ready', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    returnToOms: build.mutation<
+      { orderId: string; status: string; releasedReservationIds: string[] },
+      { orderId: string; reasonCode: string; note?: string }
+    >({
+      query: ({ orderId, ...data }) => ({
+        url: `/wms/outbound/ready/${encodeURIComponent(orderId)}/return-to-oms`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    waveRules: build.query<WaveRule[], string | undefined>({
+      query: (locationId) => ({
+        url: '/wms/rules/wave',
+        params: locationId ? { location_id: locationId } : undefined,
+      }),
+      providesTags: ['WaveRule'],
+    }),
+    waves: build.query<ListResponse<WaveRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/waves', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    wave: build.query<WaveDetail, string>({
+      query: (id) => ({ url: `/wms/waves/${id}` }),
+      providesTags: ['Outbound'],
+    }),
+    previewWave: build.mutation<WavePreview, WaveRequest>({
+      query: (data) => ({ url: '/wms/waves/preview', method: 'POST', data }),
+    }),
+    createWave: build.mutation<
+      { id: string; waveNo: string; status: string; orders: number },
+      WaveRequest
+    >({
+      query: (data) => ({ url: '/wms/waves', method: 'POST', data }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    releaseWave: build.mutation<
+      { id: string; waveNo: string; status: string; picklists: { id: string }[]; orders: number },
+      string
+    >({
+      query: (id) => ({ url: `/wms/waves/${id}/release`, method: 'POST' }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    cancelWave: build.mutation<{ id: string; status: string }, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `/wms/waves/${id}/cancel`,
+        method: 'POST',
+        data: { reason },
+      }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    picklists: build.query<ListResponse<PicklistRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/picklists', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    picklist: build.query<PicklistDetail, string>({
+      query: (id) => ({ url: `/wms/picklists/${id}` }),
+      providesTags: ['Outbound'],
+    }),
+    assignPicklist: build.mutation<
+      { id: string; assignedTo: string; assignedToName: string },
+      { id: string; userId?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/picklists/${id}/assign`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    countTasks: build.query<ListResponse<CountTaskRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/count-tasks', params: clean(params) }),
+      providesTags: ['Outbound', 'Count'],
+    }),
+    // ---------------- outbound II: packing, unpack, manifests, dispatch (P8-FE-01)
+    packQueue: build.query<PackQueueList, QueryParams>({
+      query: (params) => ({ url: '/wms/pack-queue', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    packSession: build.query<PackSession, string>({
+      query: (orderId) => ({ url: `/wms/pack-queue/${encodeURIComponent(orderId)}` }),
+      providesTags: ['Outbound'],
+    }),
+    packages: build.query<ListResponse<PackageDetail>, QueryParams>({
+      query: (params) => ({ url: '/wms/packages', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    package: build.query<PackageDetail, string>({
+      query: (id) => ({ url: `/wms/packages/${id}` }),
+      providesTags: ['Outbound'],
+    }),
+    startPackage: build.mutation<
+      PackageDetail,
+      {
+        orderId: string;
+        stationId?: string;
+        boxPresetId?: string;
+        lengthMm?: number;
+        widthMm?: number;
+        heightMm?: number;
+      }
+    >({
+      query: (data) => ({ url: '/wms/packages', method: 'POST', data }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    packItem: build.mutation<
+      PackItemResult,
+      {
+        id: string;
+        barcode?: string;
+        skuId?: string;
+        batchId?: string;
+        batchNo?: string;
+        qty?: number;
+        serials?: string[];
+        orderLineId?: string;
+      }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/items`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    removePackItem: build.mutation<PackageDetail, { id: string; itemId: string }>({
+      query: ({ id, itemId }) => ({ url: `/wms/packages/${id}/items/${itemId}`, method: 'DELETE' }),
+      invalidatesTags: ['Outbound'],
+    }),
+    setPackageBox: build.mutation<
+      PackageDetail,
+      { id: string; boxPresetId?: string; lengthMm?: number; widthMm?: number; heightMm?: number }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/box`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    recordWeight: build.mutation<
+      PackageDetail,
+      { id: string; weightG: number; source: 'scale' | 'manual'; scaleId?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/weight`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    overrideWeight: build.mutation<
+      PackageDetail & { skuFlagged: string[] },
+      { id: string; reasonCode: string; note?: string }
+    >({
+      query: ({ id, ...data }) => ({
+        url: `/wms/packages/${id}/override-weight`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    addPackagePhoto: build.mutation<PackageDetail, { id: string; fileId: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/photo`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    printLabel: build.mutation<LabelResult, { id: string; format?: 'zpl' | 'pdf' }>({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/label`, method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    closePackage: build.mutation<CloseResult, { id: string; awb?: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/close`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    unpackPackage: build.mutation<UnpackResult, { id: string; reason: string; toBinId?: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/packages/${id}/unpack`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    unpackQueue: build.query<UnpackQueue, string | undefined>({
+      query: (locationId) => ({
+        url: '/wms/unpack-queue',
+        params: clean({ location_id: locationId }),
+      }),
+      providesTags: ['Outbound'],
+    }),
+    putBack: build.mutation<
+      { orderId: string; units: number; postingId: string },
+      { orderId: string; toBinId?: string; note?: string }
+    >({
+      query: ({ orderId, ...data }) => ({
+        url: `/wms/outbound/orders/${encodeURIComponent(orderId)}/put-back`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    weightFlags: build.query<WeightFlag[], string | undefined>({
+      query: (locationId) => ({
+        url: '/wms/packing/weight-flags',
+        params: clean({ location_id: locationId }),
+      }),
+      providesTags: ['Outbound'],
+    }),
+    clearWeightFlag: build.mutation<{ skuId: string; cleared: true }, string>({
+      query: (skuId) => ({ url: `/wms/packing/weight-flags/${skuId}/clear`, method: 'POST' }),
+      invalidatesTags: ['Outbound', 'Dashboard', 'Sku'],
+    }),
+    manifests: build.query<ListResponse<ManifestRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/manifests', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    manifest: build.query<ManifestDetail, string>({
+      query: (id) => ({ url: `/wms/manifests/${id}` }),
+      providesTags: ['Outbound'],
+    }),
+    openManifest: build.mutation<
+      ManifestDetail,
+      { locationId: string; courierAccountId: string; omsManifestId?: string }
+    >({
+      query: (data) => ({ url: '/wms/manifests', method: 'POST', data }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    closeManifest: build.mutation<
+      ManifestDetail,
+      { id: string; acceptExceptions?: boolean; reason?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/manifests/${id}/close`, method: 'POST', data }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    dispatchCouriers: build.query<DispatchCourier[], string | undefined>({
+      query: (locationId) => ({
+        url: '/wms/dispatch/couriers',
+        params: clean({ location_id: locationId }),
+      }),
+      providesTags: ['Outbound'],
+    }),
+    dispatchScan: build.mutation<
+      DispatchScanResult,
+      { manifestId?: string; locationId?: string; code: string }
+    >({
+      query: (data) => ({ url: '/wms/dispatch/scan', method: 'POST', data }),
+      invalidatesTags: ['Outbound'],
+    }),
+    dispatchSignature: build.mutation<
+      SignatureResult,
+      { manifestId: string; courierRepName: string; signatureFileId?: string; vehicleNo?: string }
+    >({
+      query: ({ manifestId, ...data }) => ({
+        url: `/wms/dispatch/${manifestId}/signature`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    dispatchLog: build.query<ListResponse<DispatchLogRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/dispatch/log', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    dispatchExceptions: build.query<ListResponse<PackageDetail>, QueryParams>({
+      query: (params) => ({ url: '/wms/dispatch/exceptions', params: clean(params) }),
+      providesTags: ['Outbound'],
+    }),
+    runDispatchExceptions: build.mutation<{ flagged: number }, void>({
+      query: () => ({ url: '/wms/dispatch/exceptions/run', method: 'POST', data: {} }),
+      invalidatesTags: ['Outbound', 'Dashboard'],
+    }),
+    // ---------------- returns (P9-FE-01)
+    expectedReturns: build.query<ListResponse<ExpectedReturn>, QueryParams>({
+      query: (params) => ({ url: '/wms/returns/expected', params: clean(params) }),
+      providesTags: ['Returns'],
+    }),
+    /** Dev helper: expected returns / RTOs for dispatched orders (stands in for OMS events). */
+    stubReturns: build.mutation<
+      { created: unknown[] },
+      { locationId: string; returns?: number; rtos?: number }
+    >({
+      query: (data) => ({ url: '/wms/integrations/oms/stub-returns', method: 'POST', data }),
+      invalidatesTags: ['Returns', 'Dashboard'],
+    }),
+    returnLookup: build.query<ReturnLookup, { locationId: string; code: string }>({
+      query: ({ locationId, code }) => ({
+        url: '/wms/returns/lookup',
+        params: { location_id: locationId, code },
+      }),
+      providesTags: ['Returns'],
+    }),
+    returnReceipts: build.query<ListResponse<ReturnReceipt>, QueryParams>({
+      query: (params) => ({ url: '/wms/returns/receipts', params: clean(params) }),
+      providesTags: ['Returns'],
+    }),
+    returnReceipt: build.query<ReturnReceiptDetail, string>({
+      query: (id) => ({ url: `/wms/returns/receipts/${id}` }),
+      providesTags: ['Returns'],
+    }),
+    startReturnReceipt: build.mutation<ReturnReceiptDetail, StartReturnInput>({
+      query: (data) => ({ url: '/wms/returns/receipts', method: 'POST', data }),
+      invalidatesTags: ['Returns', 'Dashboard'],
+    }),
+    addReturnItem: build.mutation<ReturnReceiptDetail, ReturnItemInput & { id: string }>({
+      query: ({ id, ...data }) => ({
+        url: `/wms/returns/receipts/${id}/items`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Returns'],
+    }),
+    removeReturnItem: build.mutation<ReturnReceiptDetail, { id: string; itemId: string }>({
+      query: ({ id, itemId }) => ({
+        url: `/wms/returns/receipts/${id}/items/${itemId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Returns'],
+    }),
+    receiveReturn: build.mutation<ReturnReceiptDetail, { id: string; clientEventId?: string }>({
+      query: ({ id, ...data }) => ({
+        url: `/wms/returns/receipts/${id}/receive`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    gradeReturn: build.mutation<ReturnReceiptDetail, { id: string; items: GradeItemInput[] }>({
+      query: ({ id, ...data }) => ({
+        url: `/wms/returns/receipts/${id}/grade`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Returns'],
+    }),
+    postReturn: build.mutation<ReturnReceiptDetail, { id: string; clientEventId?: string }>({
+      query: ({ id, ...data }) => ({
+        url: `/wms/returns/receipts/${id}/post`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    cancelReturn: build.mutation<ReturnReceiptDetail, { id: string; reason: string }>({
+      query: ({ id, ...data }) => ({
+        url: `/wms/returns/receipts/${id}/cancel`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Returns', 'Dashboard'],
+    }),
+    returnItems: build.query<ListResponse<ReturnItemRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/returns/items', params: clean(params) }),
+      providesTags: ['Returns'],
+    }),
+
+    // ---------------- counts (P9-FE-01)
+    countPlans: build.query<ListResponse<CountPlan>, QueryParams>({
+      query: (params) => ({ url: '/wms/count-plans', params: clean(params) }),
+      providesTags: ['Count'],
+    }),
+    countPlan: build.query<CountPlanDetail, string>({
+      query: (id) => ({ url: `/wms/count-plans/${id}` }),
+      providesTags: ['Count'],
+    }),
+    createCountPlan: build.mutation<CountPlan, CountPlanInput>({
+      query: (data) => ({ url: '/wms/count-plans', method: 'POST', data }),
+      invalidatesTags: ['Count'],
+    }),
+    updateCountPlan: build.mutation<CountPlan, CountPlanInput & { id: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/count-plans/${id}`, method: 'PATCH', data }),
+      invalidatesTags: ['Count'],
+    }),
+    generateCountTasks: build.mutation<
+      { planId: string; created: number; skipped: number; taskIds: string[] },
+      string
+    >({
+      query: (id) => ({ url: `/wms/count-plans/${id}/generate`, method: 'POST', data: {} }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    createCountTasks: build.mutation<
+      { created: number; taskIds: string[] },
+      {
+        locationId: string;
+        binIds: string[];
+        blind?: boolean;
+        tolerancePct?: number;
+        note?: string;
+      }
+    >({
+      query: (data) => ({ url: '/wms/count-tasks', method: 'POST', data }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    countTask: build.query<CountTaskDetail, string>({
+      query: (id) => ({ url: `/wms/count-tasks/${id}` }),
+      providesTags: ['Count'],
+    }),
+    claimCountTask: build.mutation<CountTask, string>({
+      query: (id) => ({ url: `/wms/count-tasks/${id}/claim`, method: 'POST', data: {} }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    releaseCountTask: build.mutation<CountTask, string>({
+      query: (id) => ({ url: `/wms/count-tasks/${id}/release`, method: 'POST', data: {} }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    submitCount: build.mutation<CountTaskDetail, CountSubmitInput & { id: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/count-tasks/${id}/submit`, method: 'POST', data }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    approveVariance: build.mutation<CountTaskDetail, { id: string; lineId: string; note?: string }>(
+      {
+        query: ({ id, lineId, ...data }) => ({
+          url: `/wms/count-tasks/${id}/variances/${lineId}/approve`,
+          method: 'POST',
+          data,
+        }),
+        invalidatesTags: STOCK_TAGS,
+      },
+    ),
+    rejectVariance: build.mutation<CountTaskDetail, { id: string; lineId: string; note: string }>({
+      query: ({ id, lineId, ...data }) => ({
+        url: `/wms/count-tasks/${id}/variances/${lineId}/reject`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    cancelCountTask: build.mutation<CountTask, { id: string; reason: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/count-tasks/${id}/cancel`, method: 'POST', data }),
+      invalidatesTags: ['Count', 'Dashboard'],
+    }),
+    countVariances: build.query<ListResponse<VarianceRow>, QueryParams>({
+      query: (params) => ({ url: '/wms/count-variances', params: clean(params) }),
+      providesTags: ['Count'],
+    }),
+    countAccuracy: build.query<CountAccuracy, QueryParams>({
+      query: (params) => ({ url: '/wms/counts/accuracy', params: clean(params) }),
+      providesTags: ['Count'],
+    }),
+
+    // ---------------- transfers (P9-FE-01)
+    transfers: build.query<ListResponse<Transfer>, QueryParams>({
+      query: (params) => ({ url: '/wms/transfers', params: clean(params) }),
+      providesTags: ['Transfer'],
+    }),
+    transfer: build.query<TransferDetail, string>({
+      query: (id) => ({ url: `/wms/transfers/${id}` }),
+      providesTags: ['Transfer'],
+    }),
+    createTransfer: build.mutation<TransferDetail, TransferInput>({
+      query: (data) => ({ url: '/wms/transfers', method: 'POST', data }),
+      invalidatesTags: ['Transfer', 'Dashboard'],
+    }),
+    updateTransfer: build.mutation<
+      TransferDetail,
+      { id: string; version?: number } & Partial<
+        Pick<TransferInput, 'lines' | 'expectedDays' | 'notes'>
+      >
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}`, method: 'PATCH', data }),
+      invalidatesTags: ['Transfer', 'Dashboard'],
+    }),
+    approveTransfer: build.mutation<TransferDetail, { id: string; note?: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}/approve`, method: 'POST', data }),
+      invalidatesTags: ['Transfer', 'Dashboard'],
+    }),
+    pickTransfer: build.mutation<TransferDetail, string>({
+      query: (id) => ({ url: `/wms/transfers/${id}/pick`, method: 'POST', data: {} }),
+      invalidatesTags: [...STOCK_TAGS, 'Transfer'],
+    }),
+    dispatchTransfer: build.mutation<
+      TransferDetail,
+      { id: string; vehicleNo: string; transporterName?: string; clientEventId?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}/dispatch`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    receiveTransfer: build.mutation<
+      TransferDetail,
+      {
+        id: string;
+        receivingBinId?: string;
+        lines: { lineId: string; receivedQty: number }[];
+        clientEventId?: string;
+      }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}/receive`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    disputeTransfer: build.mutation<TransferDetail, { id: string; reason: string; note?: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}/dispute`, method: 'POST', data }),
+      invalidatesTags: ['Transfer', 'Dashboard'],
+    }),
+    resolveTransfer: build.mutation<
+      TransferDetail,
+      { id: string; resolution: TransferResolution; binId?: string; note?: string }
+    >({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}/resolve`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    cancelTransfer: build.mutation<TransferDetail, { id: string; reason: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/transfers/${id}/cancel`, method: 'POST', data }),
+      invalidatesTags: [...STOCK_TAGS, 'Transfer'],
+    }),
+    runTransferAlerts: build.mutation<{ alerted: number }, void>({
+      query: () => ({ url: '/wms/transfers/alerts/run', method: 'POST', data: {} }),
+      invalidatesTags: ['Transfer', 'Dashboard'],
+    }),
+
+    // ---------------- kitting (P9-FE-01)
+    kittingOrders: build.query<ListResponse<KittingOrder>, QueryParams>({
+      query: (params) => ({ url: '/wms/kitting', params: clean(params) }),
+      providesTags: ['Kitting'],
+    }),
+    kittingBundles: build.query<KittingBundle[], string>({
+      query: (locationId) => ({ url: '/wms/kitting/bundles', params: { location_id: locationId } }),
+      providesTags: ['Kitting', 'Stock'],
+    }),
+    kittingOrder: build.query<KittingDetail, string>({
+      query: (id) => ({ url: `/wms/kitting/${id}` }),
+      providesTags: ['Kitting'],
+    }),
+    createKittingOrder: build.mutation<KittingDetail, KittingInput>({
+      query: (data) => ({ url: '/wms/kitting', method: 'POST', data }),
+      invalidatesTags: ['Kitting', 'Dashboard'],
+    }),
+    executeKittingOrder: build.mutation<KittingDetail, { id: string; clientEventId?: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/kitting/${id}/execute`, method: 'POST', data }),
+      invalidatesTags: STOCK_TAGS,
+    }),
+    cancelKittingOrder: build.mutation<KittingDetail, { id: string; reason?: string }>({
+      query: ({ id, ...data }) => ({ url: `/wms/kitting/${id}/cancel`, method: 'POST', data }),
+      invalidatesTags: ['Kitting', 'Dashboard'],
+    }),
   }),
 });
 
@@ -819,7 +1395,108 @@ export const {
   useCompletePutawayMutation,
   usePutawayRulesQuery,
   useSavePutawayRuleMutation,
+  useReadyOrdersQuery,
+  useReturnToOmsMutation,
+  useWaveRulesQuery,
+  useWavesQuery,
+  useWaveQuery,
+  usePreviewWaveMutation,
+  useCreateWaveMutation,
+  useReleaseWaveMutation,
+  useCancelWaveMutation,
+  usePicklistsQuery,
+  usePicklistQuery,
+  useAssignPicklistMutation,
+  useCountTasksQuery,
+  usePackQueueQuery,
+  usePackSessionQuery,
+  usePackagesQuery,
+  usePackageQuery,
+  useStartPackageMutation,
+  usePackItemMutation,
+  useRemovePackItemMutation,
+  useSetPackageBoxMutation,
+  useRecordWeightMutation,
+  useOverrideWeightMutation,
+  useAddPackagePhotoMutation,
+  usePrintLabelMutation,
+  useClosePackageMutation,
+  useUnpackPackageMutation,
+  useUnpackQueueQuery,
+  usePutBackMutation,
+  useWeightFlagsQuery,
+  useClearWeightFlagMutation,
+  useManifestsQuery,
+  useManifestQuery,
+  useOpenManifestMutation,
+  useCloseManifestMutation,
+  useDispatchCouriersQuery,
+  useDispatchScanMutation,
+  useDispatchSignatureMutation,
+  useDispatchLogQuery,
+  useDispatchExceptionsQuery,
+  useRunDispatchExceptionsMutation,
+  useExpectedReturnsQuery,
+  useStubReturnsMutation,
+  useLazyReturnLookupQuery,
+  useReturnReceiptsQuery,
+  useReturnReceiptQuery,
+  useStartReturnReceiptMutation,
+  useAddReturnItemMutation,
+  useRemoveReturnItemMutation,
+  useReceiveReturnMutation,
+  useGradeReturnMutation,
+  usePostReturnMutation,
+  useCancelReturnMutation,
+  useReturnItemsQuery,
+  useCountPlansQuery,
+  useCountPlanQuery,
+  useCreateCountPlanMutation,
+  useUpdateCountPlanMutation,
+  useGenerateCountTasksMutation,
+  useCreateCountTasksMutation,
+  useCountTaskQuery,
+  useClaimCountTaskMutation,
+  useReleaseCountTaskMutation,
+  useSubmitCountMutation,
+  useApproveVarianceMutation,
+  useRejectVarianceMutation,
+  useCancelCountTaskMutation,
+  useCountVariancesQuery,
+  useCountAccuracyQuery,
+  useTransfersQuery,
+  useTransferQuery,
+  useCreateTransferMutation,
+  useUpdateTransferMutation,
+  useApproveTransferMutation,
+  usePickTransferMutation,
+  useDispatchTransferMutation,
+  useReceiveTransferMutation,
+  useDisputeTransferMutation,
+  useResolveTransferMutation,
+  useCancelTransferMutation,
+  useRunTransferAlertsMutation,
+  useKittingOrdersQuery,
+  useKittingBundlesQuery,
+  useKittingOrderQuery,
+  useCreateKittingOrderMutation,
+  useExecuteKittingOrderMutation,
+  useCancelKittingOrderMutation,
 } = warehouseApi;
+
+/**
+ * Opens a stored file (package photo, label, invoice, courier signature) in a new tab. GET
+ * /wms/files/:id needs the auth headers, so it is fetched as a blob rather than linked.
+ */
+export async function openStoredFile(fileId: string): Promise<void> {
+  const response = await warehouseClient.request<Blob>({
+    url: `/wms/files/${fileId}`,
+    responseType: 'blob',
+  });
+  const url = URL.createObjectURL(response.data);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 /** GRN put-away labels as raw text (HTML to print, ZPL for the label printer). */
 export async function fetchGrnLabels(grnId: string, format: 'html' | 'zpl'): Promise<string> {

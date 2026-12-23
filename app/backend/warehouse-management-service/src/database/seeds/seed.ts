@@ -7,10 +7,11 @@ import { appConfig } from '../../config/config';
 import { LedgerService } from '../../inventory/ledger/ledger.service';
 import { ReservationsService } from '../../inventory/reservations/reservations.service';
 import { StockCommandsService } from '../../inventory/stock-commands.service';
-import { DEMO_ORGANISATION_ID, DEMO_USERS } from './demo-users';
+import { DEMO_ORGANISATION_ID, DEMO_USERS, SECOND_BRAND } from './demo-users';
 import { seedSetup } from './seed-setup';
 import { seedInbound } from './seed-inbound';
 import { seedOperations } from './seed-operations';
+import { seedOutbound } from './seed-outbound';
 import { seedStock } from './seed-stock';
 
 /**
@@ -73,6 +74,9 @@ async function seed(): Promise<void> {
     const inbound = await seedInbound(app, DEMO_ORGANISATION_ID, setup);
     console.log(`  inbound: ${inbound}`);
 
+    const outbound = await seedOutbound(app, DEMO_ORGANISATION_ID, setup);
+    console.log(`  outbound: ${outbound}`);
+
     const violations: { invariant: string; detail: string }[] = await dataSource.query(
       `SELECT * FROM wms.check_invariants($1)`,
       [DEMO_ORGANISATION_ID],
@@ -81,6 +85,27 @@ async function seed(): Promise<void> {
       console.error(violations.slice(0, 20));
       throw new Error(`Seed broke ${violations.length} stock invariant(s)`);
     }
+
+    await dataSource.query(`INSERT INTO wms.tenants (id, code, name) VALUES ($1, $2, $3)`, [
+      SECOND_BRAND.organisationId,
+      SECOND_BRAND.code,
+      SECOND_BRAND.name,
+    ]);
+    const brandUsers = DEMO_USERS.filter((user) => user.locationCode === null);
+    for (const user of brandUsers)
+      await dataSource.query(
+        `INSERT INTO wms.user_location_scopes (organisation_id, user_id, employee_code, display_name, role_code, location_id)
+         VALUES ($1, $2, $3, $4, $5, NULL)`,
+        [
+          SECOND_BRAND.organisationId,
+          user.userId,
+          user.employeeCode,
+          user.displayName,
+          user.roleCode,
+        ],
+      );
+    console.log(`  ${SECOND_BRAND.name}: tenant + ${brandUsers.length} users, no warehouses`);
+
     console.log('WMS seed complete: invariants hold');
   } finally {
     await app.close();

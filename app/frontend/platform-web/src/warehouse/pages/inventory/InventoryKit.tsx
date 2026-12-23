@@ -100,7 +100,8 @@ export function BinPicker({
   locationId: string;
   label?: string;
   value: string;
-  onChange: (id: string) => void;
+  /** Called with the bin id and its code. */
+  onChange: (id: string, code?: string) => void;
   pickableOnly?: boolean;
 }): JSX.Element {
   const [q, setQ] = useState('');
@@ -121,7 +122,9 @@ export function BinPicker({
           value: b.id,
           label: `${b.code} (${humanise(b.zoneKind)}${b.status !== 'active' ? `, ${b.status}` : ''})`,
         }))}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) =>
+          onChange(e.target.value, data?.data.find((b) => b.id === e.target.value)?.code)
+        }
       />
     </div>
   );

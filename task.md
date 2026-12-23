@@ -934,7 +934,7 @@ Tests
 
 ### P6 — Stations, devices and the floor app
 
-- [ ] P6-DEC-01 Approve floor-app dependencies (D-07) _(2026-12-13: backend first chosen; PWA deps still to approve)_
+- [x] P6-DEC-01 Approve floor-app dependencies (D-07) _(2026-12-18: decided to build with browser APIs only — no Workbox, idb or ZXing; hand-written service worker, IndexedDB, native BarcodeDetector. The three packages can still be approved later)_
 - [x] P6-DB-01 Migration: `stations`, `floor_devices`, `printers`, `scales`, `box_presets`, `floor_events` (append-only), PIN fields on `user_location_scopes` _(2026-12-13; + floor_sessions, floor_task_claims, floor_rate_limits; floor role one warehouse)_
 - [x] P6-BE-01 Device register (QR), revoke, token rotation (90 days), status _(2026-12-13; QR = one-time code, `POST /wms/devices/register` alias)_
 - [x] P6-BE-02 `/floor/login` (device token + PIN, lockout after 5 failures), `/floor/supervisor-pin` _(2026-12-13; durations proposed, founder approval pending — P6-D5)_
@@ -942,12 +942,12 @@ Tests
 - [x] P6-BE-04 `/floor/sync`: idempotent per `client_event_id`, per-task `occurred_at` order, per-event result, §8 conflict rules _(2026-12-14; events: receive.start/line/finish, qc.result, putaway.complete, move; max 200 per batch; over-capacity put-away applied with BIN_OVER_CAPACITY warning per §7.9)_
 - [x] P6-BE-05 Barcode resolver (unit / inner / case / GTIN, GS1 AI 01/10/17/21) and Lookup API _(2026-12-14; `/floor/lookup` + web `/wms/lookup`; quantities only, no cost)_
 - [x] P6-BE-06 Label rendering (ZPL + PDF) and `/floor/print`; print-agent contract documented _(2026-12-14; PDF written by hand, no new dependency; contract in `warehouse-management-service/docs/print-agent.md`; web `/wms/labels/print`)_
-- [ ] P6-FL-01 `/floor` PWA shell: service worker, install, offline indicator
-- [ ] P6-FL-02 Sign-in, idle lock (10 min), shift session (8 h), quick user switch, supervisor override
-- [ ] P6-FL-03 Scanner input (keyboard wedge + camera fallback), success / warning / error tones and haptics
-- [ ] P6-FL-04 IndexedDB outbox + sync worker + exceptions inbox + 4-hour offline block
-- [ ] P6-FL-05 Home (task queues), Lookup, Settings (scanner / printer / scale tests)
-- [ ] P6-FL-06 Receive, QC, Put-away and Move floor flows (offline)
+- [x] P6-FL-01 `/floor` PWA shell: service worker, install, offline indicator _(2026-12-18; `public/floor-sw.js`, `floor.webmanifest`, outside the platform shell)_
+- [x] P6-FL-02 Sign-in, idle lock (10 min), shift session (8 h), quick user switch, supervisor override _(2026-12-18; offline unlock checks a PBKDF2 hash of the PIN kept on the device)_
+- [x] P6-FL-03 Scanner input (keyboard wedge + camera fallback), success / warning / error tones and haptics _(2026-12-18; camera = native BarcodeDetector where the device has it)_
+- [x] P6-FL-04 IndexedDB outbox + sync worker + exceptions inbox + 4-hour offline block _(2026-12-18)_
+- [x] P6-FL-05 Home (task queues), Lookup, Settings (scanner / printer / scale tests) _(2026-12-18)_
+- [x] P6-FL-06 Receive, QC, Put-away and Move floor flows (offline) _(2026-12-18; QC checklist steps and photos stay on the web — no floor photo upload API yet)_
 - [x] P6-FE-01 Web: Stations, Devices (health, battery, pending outbox, last seen), Printers and scales (`/warehouse/setup/stations`) _(2026-12-14; + web Lookup screen at `/warehouse/inventory/lookup`)_
 - [x] P6-QA-01 Simulated handheld driver; sync idempotency; 20-minute offline replay; scenario 1 devices part _(2026-12-14; `test/floor-work.e2e-spec.ts`, 6 tests)_
 
@@ -966,24 +966,24 @@ _P6 notes (2026-12-13):_
 
 ### P7 — Outbound I: ready list, waves, pick lists, picking
 
-- [ ] P7-DB-01 Migration: `outbound_orders`, `pick_strategies`, `wave_rules`, `waves`, `picklists` (+ lines), `totes`
-- [ ] P7-INT-01 OMS stub event generator (`oms.order.allocated / deallocated / cancelled / updated`) until order-management emits them
-- [ ] P7-BE-01 Ready-to-pick projection, stock check, return-to-OMS (releases reservation)
-- [ ] P7-BE-02 Wave rules, preview (simulation), create, release (FEFO / FIFO allocation; single, batch and cluster pick lists in bin-path order)
-- [ ] P7-BE-03 Pick confirmation, short pick with reason, next-bin suggestion, count task creation, `wms.picklist.*` events
-- [ ] P7-FE-01 Ready to pick, Waves, Pick lists (`/warehouse/outbound/...`)
-- [ ] P7-FL-01 Pick floor flow (bin → item → qty → tote slot; short pick; skip and return)
-- [ ] P7-QA-01 Scenarios 3 and 10; wave of 2,000 orders / 6,000 lines released in under 30 s
+- [x] P7-DB-01 Migration: `outbound_orders`, `pick_strategies`, `wave_rules`, `waves`, `picklists` (+ lines), `totes`
+- [x] P7-INT-01 OMS stub event generator (`oms.order.allocated / deallocated / cancelled / updated`) until order-management emits them
+- [x] P7-BE-01 Ready-to-pick projection, stock check, return-to-OMS (releases reservation)
+- [x] P7-BE-02 Wave rules, preview (simulation), create, release (FEFO / FIFO allocation; single, batch and cluster pick lists in bin-path order)
+- [x] P7-BE-03 Pick confirmation, short pick with reason, next-bin suggestion, count task creation, `wms.picklist.*` events
+- [x] P7-FE-01 Ready to pick, Waves, Pick lists (`/warehouse/outbound/...`)
+- [x] P7-FL-01 Pick floor flow (bin → item → qty → tote slot; short pick; skip and return)
+- [x] P7-QA-01 Scenarios 3 and 10; wave of 2,000 orders / 6,000 lines released in under 30 s _(2026-12-18; `test/wms/outbound-p7.devdb-spec.ts`, `npm run test:devdb`: release of 2,000 orders / 6,235 lines in 6.9–8.3 s (164 lists, auto) and 2,000 / 6,187 in 12.4–12.7 s (2,000 single lists); `test/outbound.e2e-spec.ts` still needs a CREATEDB role)_
 
 ### P8 — Outbound II: packing, unpack, manifests, dispatch
 
-- [ ] P8-DB-01 Migration: `packages` (+ items), `manifest_scans`, `dispatch_signatures`
-- [ ] P8-BE-01 Pack queue; packages; scan every unit; bundle explosion; expected weight + tolerance; supervisor override (flags SKU weights after 3 overrides); photo; label + invoice; multi-box "1 of N"; close → `packed`, `wms.package.packed`
-- [ ] P8-BE-02 Unpack on OMS cancel after packing; refused once manifested; `wms.package.unpacked`
-- [ ] P8-BE-03 Dispatch scan, wrong-courier refusal, close with exceptions, signature, `packed → dispatched`; 24-hour exception job; dispatch log
-- [ ] P8-FE-01 Pack queue, Packed, Manifests, Dispatch log
-- [ ] P8-FL-01 Pack (scale via Web Serial / Web Bluetooth, manual flagged; camera photo) and Dispatch floor flows
-- [ ] P8-QA-01 Scenarios 4 and 5
+- [x] P8-DB-01 Migration: `packages` (+ items), `manifest_scans`, `dispatch_signatures` _(2026-12-19; `1797552000000-CreatePacking`, plus WMS-side `manifests`, invariant 4 "packed = package items" in `check_invariants`)_
+- [x] P8-BE-01 Pack queue; packages; scan every unit; bundle explosion; expected weight + tolerance; supervisor override (flags SKU weights after 3 overrides); photo; label + invoice; multi-box "1 of N"; close → `packed`, `wms.package.packed` _(2026-12-19; stub AWB until OMS sends `oms.shipment.label_generated`; "invoice" = packing slip PDF, the tax invoice stays with OMS/Books)_
+- [x] P8-BE-02 Unpack on OMS cancel after packing; refused once manifested; `wms.package.unpacked` _(2026-12-19; also put-back of picked units after an OMS cancel, P7 Q9)_
+- [x] P8-BE-03 Dispatch scan, wrong-courier refusal, close with exceptions, signature, `packed → dispatched`; 24-hour exception job; dispatch log _(2026-12-19)_
+- [x] P8-FE-01 Pack queue, Packed, Manifests, Dispatch log _(2026-12-19; + desk pack station, unpack / put-back, weight flags, dashboard packing and dispatch panel)_
+- [x] P8-FL-01 Pack (scale via Web Serial / Web Bluetooth, manual flagged; camera photo) and Dispatch floor flows _(2026-12-19; browser APIs only (D-07); not yet tried on real scales)_
+- [x] P8-QA-01 Scenarios 4 and 5 _(2026-12-19; `test/wms/outbound-p8.devdb-spec.ts` via `npm run test:devdb` green; `test/outbound-p8.e2e-spec.ts` written, needs a CREATEDB role to run)_
 
 ### P9 — Returns, cycle counts, transfers, kitting
 

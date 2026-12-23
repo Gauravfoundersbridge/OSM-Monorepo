@@ -31,6 +31,7 @@ import {
   updatedRows,
 } from './inbound-support';
 import { PutawayService } from './putaway.service';
+import { receiveFromTransit, transferForExpectation } from '../transfers/transit';
 
 interface GrnRow {
   id: string;
@@ -330,7 +331,9 @@ export class GrnsService {
               l.sku_id,
               l.open,
               l.cost,
-              qcRequired(profile.qcPolicy, l.item_class, classes),
+              // Transfer stock passed QC at the source warehouse.
+              expectation.kind !== 'transfer' &&
+                qcRequired(profile.qcPolicy, l.item_class, classes),
             ],
           );
       }
@@ -432,7 +435,8 @@ export class GrnsService {
           lines[0]?.expectation_line_id ?? (await this.expectationLine(m, g, sku.id));
         const expected =
           lines.length === 0 && expectationLineId ? await this.openQty(m, expectationLineId) : 0;
-        const required = qcRequired(profile.qcPolicy, sku.item_class, classes);
+        const required =
+          g.kind !== 'transfer' && qcRequired(profile.qcPolicy, sku.item_class, classes);
         [line] = await m.query(
           `INSERT INTO wms.grn_lines (organisation_id, grn_id, line_no, expectation_line_id, sku_id, expected_qty, qc_required, qc_status)
            VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN 'pending' ELSE 'not_required' END)
@@ -632,7 +636,7 @@ export class GrnsService {
       {
         organisationId: ctx.organisationId,
         locationId: g.location_id,
-        reasonCode: 'receipt',
+        reasonCode: g.kind === 'transfer' ? 'transfer_in' : 'receipt',
         documentKind: 'grn',
         documentId: g.grn_no,
         actorUserId: ctx.actor.userId,
@@ -668,6 +672,23 @@ export class GrnsService {
       [id, status, posting.postingId, anyQc, ctx.actor.userId],
     );
     if (g.expectation_id) await this.expectations.recomputeReceived(m, g.expectation_id);
+    // A transfer receipt (P9): the same units leave IN-TRANSIT in this transaction.
+    if (g.kind === 'transfer' && g.expectation_id)
+      await receiveFromTransit(
+        m,
+        { ledger: this.ledger, outbox: this.outbox, audit: this.audit },
+        ctx,
+        {
+          transfer: await transferForExpectation(m, ctx.organisationId, g.expectation_id),
+          received: counted.map((l) => ({
+            skuId: l.sku_id,
+            batchId: l.batch_id,
+            qty: num(l.received_qty),
+          })),
+          bookDestination: false,
+          grnId: id,
+        },
+      );
     await this.audit.record(m, {
       organisationId: ctx.organisationId,
       locationId: g.location_id,
@@ -789,7 +810,8 @@ export class GrnsService {
             null,
         }))
         .filter((d) => d.rejectedQty > 0 || d.shortQty > 0);
-      if (debit.length > 0) {
+      // Transfer shortfalls are settled by the STN dispute (P9), never a vendor debit note.
+      if (debit.length > 0 && g.kind !== 'transfer') {
         const debitPayload: WmsDebitNoteRequestedPayload = {
           grnId: id,
           grnNo: g.grn_no,

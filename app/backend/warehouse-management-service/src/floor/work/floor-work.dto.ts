@@ -19,8 +19,21 @@ import {
 } from 'class-validator';
 import { LABEL_KINDS, LabelKind } from '../labels/labels';
 
-/** Floor task kinds (same set as `floor_task_claims.task_kind`). */
-export const FLOOR_TASK_KINDS = ['receive', 'qc', 'putaway'] as const;
+/**
+ * Floor task kinds (same set as `floor_task_claims.task_kind`); `pick` = a pick list (P7),
+ * `pack` = an outbound order to pack and `dispatch` = a courier manifest (P8), `count` = a
+ * count task and `return` = an expected return (P9).
+ */
+export const FLOOR_TASK_KINDS = [
+  'receive',
+  'qc',
+  'putaway',
+  'pick',
+  'pack',
+  'dispatch',
+  'count',
+  'return',
+] as const;
 export type FloorTaskKind = (typeof FLOOR_TASK_KINDS)[number];
 
 export class BootstrapQuery {
@@ -76,6 +89,24 @@ export const FLOOR_EVENT_KINDS = [
   'qc.result',
   'putaway.complete',
   'move',
+  // P7-FL-01 pick flow; `taskId` is the pick list
+  'pick.totes',
+  'pick.confirm',
+  'pick.short',
+  'pick.skip',
+  'pick.complete',
+  // P8-FL-01 pack flow (`taskId` = the outbound order) and dispatch flow (`taskId` = the manifest)
+  'pack.start',
+  'pack.item',
+  'pack.box',
+  'pack.weight',
+  'pack.photo',
+  'pack.close',
+  'dispatch.scan',
+  'dispatch.signature',
+  // P9-FL-01: `count.submit` (taskId = count task), `return.complete` (taskId = expected return, optional)
+  'count.submit',
+  'return.complete',
 ] as const;
 export type FloorEventKind = (typeof FLOOR_EVENT_KINDS)[number];
 
@@ -97,4 +128,19 @@ export class SyncDto {
   events!: FloorEventDto[];
   /** Task deltas since this time come back with the results. */
   @IsOptional() @IsISO8601() since?: string;
+}
+
+export class FloorUploadDto {
+  @IsIn(['photo', 'signature']) kind!: 'photo' | 'signature';
+  @IsOptional() @IsIn(['package', 'manifest', 'return_receipt']) ownerKind?:
+    'package' | 'manifest' | 'return_receipt';
+  @IsOptional() @IsUUID() ownerId?: string;
+}
+
+export class ReturnLookupFloorQuery {
+  @IsString() @Length(1, 120) code!: string;
+}
+
+export class FloorOpenManifestDto {
+  @IsString() @Length(1, 80) courierAccountId!: string;
 }

@@ -63,6 +63,48 @@ const BUILT: Record<string, Omit<NavGroup, 'key' | 'label' | 'phase'>> = {
       { to: `${W}/inventory/lookup`, label: 'Lookup' },
     ],
   },
+  // P7 picking, P8 packing, manifests and dispatch.
+  outbound: {
+    icon: OutboundIcon,
+    items: [
+      { to: `${W}/outbound/ready`, label: 'Ready to pick' },
+      { to: `${W}/outbound/waves`, label: 'Waves' },
+      { to: `${W}/outbound/picklists`, label: 'Pick lists' },
+      { to: `${W}/outbound/pack`, label: 'Pack queue' },
+      { to: `${W}/outbound/packed`, label: 'Packed' },
+      { to: `${W}/outbound/manifests`, label: 'Manifests' },
+      { to: `${W}/outbound/dispatch-log`, label: 'Dispatch log' },
+    ],
+  },
+  // P9: returns, counts, transfers, kitting.
+  counts: {
+    icon: ClipboardIcon,
+    items: [
+      { to: `${W}/counts/plans`, label: 'Count plans' },
+      { to: `${W}/counts/tasks`, label: 'Count tasks' },
+      { to: `${W}/counts/variances`, label: 'Variances' },
+      { to: `${W}/counts/history`, label: 'Count history' },
+    ],
+  },
+  transfers: {
+    icon: SwapIcon,
+    items: [
+      { to: `${W}/transfers`, label: 'STNs' },
+      { to: `${W}/transfers/in-transit`, label: 'In transit' },
+      { to: `${W}/transfers/receive`, label: 'Receive transfer' },
+    ],
+  },
+  returns: {
+    icon: ReturnIcon,
+    items: [
+      { to: `${W}/returns/expected`, label: 'Expected returns' },
+      { to: `${W}/returns/receive`, label: 'Receive return / RTO' },
+      { to: `${W}/returns/grading`, label: 'Grading queue' },
+      { to: `${W}/returns/graded`, label: 'Graded' },
+      { to: `${W}/returns/dispositions`, label: 'Dispositions' },
+    ],
+  },
+  kitting: { icon: KitIcon, to: `${W}/kitting` },
   // One page (Products); Add and Import are actions on it, as in Nisha's sidebar.
   catalogue: { icon: TagIcon, to: `${W}/catalogue` },
   setup: {
@@ -82,11 +124,6 @@ const BUILT: Record<string, Omit<NavGroup, 'key' | 'label' | 'phase'>> = {
   },
 };
 const PLANNED_ICONS: Record<string, NavIcon> = {
-  counts: ClipboardIcon,
-  transfers: SwapIcon,
-  outbound: OutboundIcon,
-  returns: ReturnIcon,
-  kitting: KitIcon,
   reports: ChartIcon,
 };
 

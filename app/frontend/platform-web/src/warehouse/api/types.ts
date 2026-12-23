@@ -475,6 +475,69 @@ export interface DashboardSummary {
     putawayOpen: number;
     putawayAgeing: { tasks: number; units: number; oldest: string | null };
   };
+  /** P7: outbound by stage against cut-offs, pick work and short picks; P8 packing and dispatch. No costs. */
+  outbound?: {
+    stages: {
+      stage: 'ready' | 'waved' | 'picking' | 'picked' | 'packing' | 'packed';
+      orders: number;
+      units: number;
+      pastCutoff: number;
+      dueSoon: number;
+      nextCutoffAt: string | null;
+    }[];
+    draftWaves: number;
+    openPicklists: number;
+    unassignedPicklists: number;
+    shortLinesToday: number;
+    shortUnitsToday: number;
+    openShortCounts: number;
+    ordersWithShort: number;
+    flaggedOrders: number;
+    /** P8: packing work and weight evidence. */
+    packing?: {
+      openPackages: number;
+      packedToday: number;
+      awaitingManifest: number;
+      unpackRequired: number;
+      putBackOrders: number;
+      weightOverridesToday: number;
+      flaggedSkuWeights: number;
+    };
+    /** P8: manifests and dispatch; `exceptions` = packed over 24 h and not dispatched. */
+    dispatch?: {
+      openManifests: number;
+      awaitingSignature: number;
+      dispatchedPackagesToday: number;
+      dispatchedOrdersToday: number;
+      exceptions: number;
+    };
+  };
+  /** P9: returns, counts, transfers and kitting (absent on older servers). */
+  returns?: {
+    expected: number;
+    expectedOverdue: number;
+    awaitingGrading: number;
+    gradedToday: number;
+    exceptions: number;
+    restockedUnitsToday: number;
+  };
+  counts?: {
+    openTasks: number;
+    inProgress: number;
+    recountsOpen: number;
+    pendingVariances: number;
+    binsCounted30d: number;
+    accuracyPct30d: number | null;
+  };
+  transfers?: {
+    drafts: number;
+    awaitingDispatch: number;
+    inTransitOut: number;
+    inTransitIn: number;
+    overdue: number;
+    disputed: number;
+  };
+  kitting?: { drafts: number; completedToday: number; unitsBuiltToday: number };
 }
 
 // ---------------------------------------------------------------- P4: inventory screens
@@ -1376,4 +1439,1097 @@ export interface LookupResult {
     fromBin: string | null;
     toBin: string | null;
   }[];
+}
+
+// ---------------------------------------------------------------- outbound I (P7-FE-01)
+
+export type OutboundOrderStatus =
+  | 'ready'
+  | 'waved'
+  | 'picking'
+  | 'picked'
+  | 'packing'
+  | 'packed'
+  | 'dispatched'
+  | 'returned_to_oms'
+  | 'cancelled';
+export type StockCheck = 'ok' | 'at_risk' | 'not_reserved';
+export type WaveStatus =
+  'draft' | 'released' | 'picking' | 'picked' | 'packing' | 'complete' | 'cancelled';
+export type WaveKind = 'single' | 'batch' | 'cluster' | 'transfer' | 'mixed';
+export type PicklistKind = 'single' | 'batch' | 'cluster';
+export type PicklistStatus = 'open' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+export type WavePickMode = 'auto' | 'single' | 'batch' | 'cluster';
+
+/** GET /wms/outbound/ready row: an OMS order allocated to this warehouse. */
+export interface ReadyOrderRow {
+  id: string;
+  orderId: string;
+  orderNo: string | null;
+  status: OutboundOrderStatus;
+  locationId: string;
+  locationCode: string;
+  channelId: string | null;
+  courierAccountId: string | null;
+  courierMode: string | null;
+  cutoffAt: string | null;
+  priority: number;
+  shipBy: string | null;
+  minShelfLifeDays: number | null;
+  lineCount: number;
+  unitCount: number;
+  lines: { orderLineId: string; skuId: string; skuCode: string; qty: number }[];
+  waveId: string | null;
+  waveNo: string | null;
+  allocatedAt: string;
+  hasShort: boolean;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  closedAt: string | null;
+  closedReason: string | null;
+  closedNote: string | null;
+  version: number;
+  cutoffMissed: boolean;
+  stockCheck: StockCheck | null;
+}
+
+export interface ReadySummary {
+  orders: number;
+  units: number;
+  ok: number;
+  atRisk: number;
+  notReserved: number;
+  cutoffMissed: number;
+}
+export type ReadyList = ListResponse<ReadyOrderRow> & { summary: ReadySummary };
+
+/** Wave rule conditions + outcome; ad-hoc criteria override the chosen rule's. */
+export interface WaveCriteria {
+  cutoffWithinHours?: number;
+  courierAccountIds?: string[];
+  channelIds?: string[];
+  priorityOnly?: boolean;
+  lineMode?: 'single' | 'multi' | 'any';
+  pickMode?: WavePickMode;
+  maxOrders?: number;
+  maxLines?: number;
+  clusterSize?: number;
+  batchMaxOrders?: number;
+}
+
+export interface WaveRule {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  name: string;
+  priority: number;
+  conditions: WaveCriteria;
+  outcome: WaveCriteria;
+  isActive: boolean;
+  version: number;
+}
+
+export interface WaveRequest {
+  locationId: string;
+  ruleId?: string;
+  criteria?: WaveCriteria;
+  orderIds?: string[];
+}
+
+export interface WaveExcluded {
+  orderId: string;
+  orderNo: string | null;
+  reason: 'not_reserved' | 'stock_short';
+  skuId: string;
+  skuCode: string | null;
+  shortQty: number | null;
+}
+
+export interface WaveTotals {
+  orders: number;
+  lines: number;
+  units: number;
+  picklists: number;
+  picklistsByKind: Partial<Record<PicklistKind, number>>;
+}
+
+/** POST /wms/waves/preview: what a wave would hold, nothing written. */
+export interface WavePreview {
+  locationId: string;
+  ruleId: string | null;
+  criteria: WaveCriteria;
+  readyOrders: number;
+  matched: number;
+  cappedOut: number;
+  kind: WaveKind | null;
+  totals: WaveTotals;
+  excluded: WaveExcluded[];
+  picklists: {
+    kind: PicklistKind;
+    orderIds: string[];
+    lineCount: number;
+    units: number;
+    bins: number;
+  }[];
+}
+
+export interface WaveRow {
+  id: string;
+  waveNo: string;
+  kind: WaveKind;
+  status: WaveStatus;
+  locationId: string;
+  locationCode: string;
+  ruleId: string | null;
+  ruleName: string | null;
+  criteria: WaveCriteria;
+  orderCount: number;
+  lineCount: number;
+  unitCount: number;
+  picklistCount: number;
+  releasedAt: string | null;
+  releasedByName: string | null;
+  completedAt: string | null;
+  cancelledReason: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  version: number;
+}
+
+export interface WaveDetail extends WaveRow {
+  orders: {
+    id: string;
+    orderId: string;
+    orderNo: string | null;
+    status: OutboundOrderStatus;
+    cutoffAt: string | null;
+    courierAccountId: string | null;
+    channelId: string | null;
+    priority: number;
+    lineCount: number;
+    unitCount: number;
+    hasShort: boolean;
+    flagReason: string | null;
+  }[];
+  picklists: {
+    id: string;
+    picklistNo: string;
+    kind: PicklistKind;
+    status: PicklistStatus;
+    orderCount: number;
+    lineCount: number;
+    unitCount: number;
+    assignedTo: string | null;
+    assignedToName: string | null;
+    unitsPicked: number;
+    unitsShort: number;
+  }[];
+}
+
+export interface PicklistRow {
+  id: string;
+  picklistNo: string;
+  kind: PicklistKind;
+  status: PicklistStatus;
+  locationId: string;
+  locationCode: string;
+  waveId: string;
+  waveNo: string;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  toteCodes: string[] | null;
+  orderCount: number;
+  lineCount: number;
+  unitCount: number;
+  unitsPicked: number;
+  unitsShort: number;
+  binCount: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  binVisits: number | null;
+  durationS: number | null;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface PicklistLineRow {
+  id: string;
+  sequence: number;
+  status: 'open' | 'picked' | 'short' | 'cancelled';
+  orderId: string;
+  orderNo: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  binId: string;
+  binCode: string;
+  zoneCode: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expiresOn: string | null;
+  qtyToPick: number;
+  qtyPicked: number;
+  qtyShort: number;
+  remaining: number;
+  toteSlot: number | null;
+  toteCode: string | null;
+  shortReason: string | null;
+  skippedAt: string | null;
+  pickedAt: string | null;
+  pickedByName: string | null;
+}
+
+export interface PicklistDetail extends PicklistRow {
+  lines: PicklistLineRow[];
+  totes: { id: string; code: string; status: string }[];
+  next: {
+    binId: string;
+    binCode: string;
+    zoneCode: string;
+    lineIds: string[];
+    remaining: number;
+  } | null;
+}
+
+/** Count task as listed (P7 short-pick counts; the full P9 shape). */
+export type CountTaskRow = CountTask;
+
+// ---------------------------------------------------------------- P8: outbound II (packing, unpack, manifests, dispatch)
+
+export type PackageStatus = 'open' | 'closed' | 'manifested' | 'dispatched' | 'unpacked';
+export type WeightSource = 'scale' | 'manual';
+export type WeightStatus = 'pending' | 'ok' | 'out_of_tolerance' | 'overridden' | 'unchecked';
+export type ManifestStatus = 'open' | 'closed' | 'dispatched';
+
+export interface PackageItem {
+  id: string;
+  orderLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  binId: string;
+  binCode: string;
+  qty: number;
+  serials: string[];
+  bundleSkuId: string | null;
+}
+
+/** GET /wms/packages/:id (list rows carry `items: []`). */
+export interface PackageDetail {
+  id: string;
+  ref: string;
+  outboundOrderId: string;
+  orderId: string;
+  orderNo: string | null;
+  locationId: string;
+  locationCode: string;
+  packageNo: number;
+  packageCount: number;
+  status: PackageStatus;
+  stationId: string | null;
+  stationCode: string | null;
+  boxPresetId: string | null;
+  boxCode: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightG: number | null;
+  weightSource: WeightSource | null;
+  expectedWeightG: number | null;
+  expectedWeightMinG: number | null;
+  expectedWeightMaxG: number | null;
+  weightStatus: WeightStatus;
+  weightOverrideBy: string | null;
+  weightOverrideByName: string | null;
+  weightOverrideReason: string | null;
+  weightOverrideNote: string | null;
+  photoFileIds: string[];
+  labelFileId: string | null;
+  invoiceFileId: string | null;
+  awb: string | null;
+  shipmentId: string | null;
+  courierAccountId: string | null;
+  labelPrintedAt: string | null;
+  labelStale: boolean;
+  awbVerifiedAt: string | null;
+  manifestId: string | null;
+  manifestNo: string | null;
+  packedBy: string | null;
+  packedByName: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  dispatchedAt: string | null;
+  unpackRequiredAt: string | null;
+  unpackReason: string | null;
+  unpackedAt: string | null;
+  dispatchExceptionAt: string | null;
+  clientEventId: string | null;
+  units: number;
+  items: PackageItem[];
+  version: number;
+}
+
+/** GET /wms/pack-queue row. */
+export interface PackQueueRow {
+  id: string;
+  orderId: string;
+  orderNo: string | null;
+  locationId: string;
+  locationCode: string;
+  status: string;
+  courierAccountId: string | null;
+  channelId: string | null;
+  cutoffAt: string | null;
+  cutoffMissed: boolean;
+  priority: number;
+  waveId: string | null;
+  waveNo: string | null;
+  lineCount: number;
+  unitsPicked: number;
+  unitsPacked: number;
+  unitsToPack: number;
+  packageCount: number;
+  openPackageId: string | null;
+  toteCodes: string[];
+  hasBundle: boolean;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  updatedAt: string;
+}
+export type PackQueueList = ListResponse<PackQueueRow> & {
+  summary: { orders: number; units: number; pastCutoff: number; packing: number };
+};
+
+export interface PackBox {
+  id: string;
+  code: string;
+  name: string;
+  lengthMm: number;
+  widthMm: number;
+  heightMm: number;
+  tareG: number;
+  maxWeightG: number | null;
+}
+
+export interface PackLine {
+  orderLineId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  imageUrl: string | null;
+  unitWeightG: number | null;
+  isBatchTracked: boolean;
+  isSerialCaptured: boolean;
+  barcodes: { barcode: string; kind: string; qtyPer: number }[];
+  picked: number;
+  packed: number;
+  remaining: number;
+  bundle: null | {
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    perUnit: number;
+    bundleQty: number;
+  };
+  batches: {
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    picked: number;
+    packed: number;
+    remaining: number;
+  }[];
+}
+
+/** GET /wms/pack-queue/:orderId: everything the desk packer needs for one order. */
+export interface PackSession {
+  order: {
+    id: string;
+    orderId: string;
+    orderNo: string | null;
+    status: string;
+    locationId: string;
+    locationCode: string;
+    courierAccountId: string | null;
+    channelId: string | null;
+    cutoffAt: string | null;
+    flaggedAt: string | null;
+    flagReason: string | null;
+    toteCodes: string[];
+  };
+  lines: PackLine[];
+  bundles: {
+    orderLineId: string;
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    qty: number;
+    components: { skuId: string; skuCode: string; perUnit: number }[];
+  }[];
+  packages: PackageDetail[];
+  boxes: PackBox[];
+  settings: { weightTolerancePct: number; minToleranceG: number; photoRequired: boolean };
+  complete: boolean;
+}
+
+export interface PackItemResult {
+  package: PackageDetail;
+  added: {
+    itemId: string;
+    orderLineId: string;
+    skuId: string;
+    batchId: string | null;
+    qty: number;
+  }[];
+  remaining: number;
+  warnings: string[];
+}
+export interface LabelResult {
+  package: PackageDetail;
+  awb: string;
+  shipmentId: string;
+  zpl: string;
+  pdfBase64: string;
+  labelFileId: string;
+  invoiceFileId: string;
+  reprint: string[];
+}
+export interface CloseResult {
+  package: PackageDetail;
+  orderStatus: string;
+  orderPacked: boolean;
+  postingId: string;
+}
+export interface UnpackResult {
+  package: PackageDetail;
+  outcome: 'restock' | 'repack' | 'discarded_open';
+  postingId: string | null;
+}
+
+export interface PutBackOrder {
+  outboundOrderId: string;
+  orderId: string;
+  orderNo: string | null;
+  status: string;
+  flagReason: string | null;
+  units: number;
+  positions: {
+    skuId: string;
+    skuCode: string;
+    batchId: string | null;
+    batchNo: string | null;
+    binId: string;
+    binCode: string;
+    qty: number;
+  }[];
+}
+export interface UnpackQueue {
+  packages: PackageDetail[];
+  putBack: PutBackOrder[];
+}
+
+export interface WeightFlag {
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  weightG: number | null;
+  flaggedAt: string;
+  overrides: number;
+}
+
+export interface ManifestRow {
+  id: string;
+  manifestNo: string;
+  omsManifestId: string | null;
+  locationId: string;
+  locationCode: string;
+  courierAccountId: string;
+  status: ManifestStatus;
+  scannedCount: number;
+  pendingCount: number;
+  exceptionCount: number;
+  createdAt: string;
+  createdByName: string | null;
+  closedAt: string | null;
+  closedByName: string | null;
+  exceptionsAcceptedByName: string | null;
+  exceptionReason: string | null;
+  dispatchedAt: string | null;
+  courierRepName: string | null;
+  version: number;
+}
+export interface ManifestDetail extends ManifestRow {
+  packages: {
+    id: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    orderNo: string | null;
+    packageNo: number;
+    packageCount: number;
+    weightG: number | null;
+    scannedAt: string;
+    scannedByName: string | null;
+  }[];
+  pending: {
+    id: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    orderNo: string | null;
+    packageNo: number;
+    packageCount: number;
+    closedAt: string | null;
+  }[];
+  exceptions: {
+    packageId: string;
+    ref: string;
+    awb: string | null;
+    orderId: string;
+    reason: string;
+  }[];
+  signature: null | {
+    courierRepName: string;
+    vehicleNo: string | null;
+    signatureFileId: string | null;
+    signedAt: string;
+    signedByName: string | null;
+  };
+}
+
+export interface DispatchCourier {
+  courierAccountId: string;
+  packedPackages: number;
+  openManifestId: string | null;
+  openManifestNo: string | null;
+}
+export interface DispatchScanResult {
+  manifest: ManifestRow;
+  package: { id: string; ref: string; awb: string | null; orderId: string };
+  duplicate: boolean;
+}
+export interface SignatureResult {
+  manifest: ManifestDetail;
+  postingId: string;
+  dispatchedPackages: number;
+  dispatchedOrders: number;
+}
+export interface DispatchLogRow {
+  manifestId: string;
+  manifestNo: string;
+  locationCode: string;
+  courierAccountId: string;
+  packageCount: number;
+  orderCount: number;
+  units: number;
+  closedAt: string | null;
+  dispatchedAt: string | null;
+  courierRepName: string | null;
+  vehicleNo: string | null;
+  signatureFileId: string | null;
+  exceptionCount: number;
+  exceptionsAcceptedByName: string | null;
+}
+
+// ---------------------------------------------------------------- P9: returns, counts, transfers, kitting
+// Mirrors the P9 enums in @oms/shared-types (wms.ts), which platform-web does not depend on.
+
+export const RETURN_GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
+export type ReturnGrade = (typeof RETURN_GRADES)[number];
+export const RETURN_DISPOSITIONS = [
+  'restock',
+  'refurbish',
+  'damaged',
+  'claim',
+  'quarantine',
+] as const;
+export type ReturnDisposition = (typeof RETURN_DISPOSITIONS)[number];
+export type ReturnSourceKind = 'return' | 'rto' | 'unexpected';
+export type ExpectedReturnStatus = 'expected' | 'received' | 'cancelled';
+export type ReturnReceiptStatus = 'open' | 'received' | 'graded' | 'cancelled';
+
+export interface ReturnLineRef {
+  orderLineId: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  qty: number;
+  batchId: string | null;
+  batchNo: string | null;
+}
+
+export interface ExpectedReturn {
+  id: string;
+  locationId: string;
+  locationCode: string;
+  kind: 'return' | 'rto';
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string;
+  orderNo: string | null;
+  awb: string | null;
+  courierAccountId: string | null;
+  expectedOn: string | null;
+  reasonCode: string | null;
+  status: ExpectedReturnStatus;
+  receiptId: string | null;
+  receiptNo: string | null;
+  lines: ReturnLineRef[];
+  unitCount: number;
+  ageDays: number;
+  createdAt: string;
+}
+
+export type BinRef = { binId: string; binCode: string } | null;
+
+export interface ReturnReceipt {
+  id: string;
+  receiptNo: string;
+  locationId: string;
+  locationCode: string;
+  sourceKind: ReturnSourceKind;
+  expectedReturnId: string | null;
+  omsReturnId: string | null;
+  omsShipmentId: string | null;
+  orderId: string | null;
+  awb: string | null;
+  status: ReturnReceiptStatus;
+  exception: boolean;
+  exceptionReason: string | null;
+  itemCount: number;
+  unitCount: number;
+  gradedCount: number;
+  receivedBy: string | null;
+  receivedByName: string | null;
+  receivedAt: string | null;
+  gradedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface ReturnItem {
+  id: string;
+  orderLineId: string | null;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  qty: number;
+  missing: boolean;
+  unexpected: boolean;
+  grade: ReturnGrade | null;
+  disposition: ReturnDisposition | null;
+  reasonCode: string | null;
+  photoFileIds: string[];
+  toBinId: string | null;
+  toBinCode: string | null;
+  suggestedBinId: string | null;
+  suggestedBinCode: string | null;
+  /** Stripped by the server without wms.valuation.read. */
+  unitCostPaise?: string | null;
+  note: string | null;
+  gradedBy: string | null;
+  gradedByName: string | null;
+  gradedAt: string | null;
+}
+
+export interface ReturnReceiptDetail extends ReturnReceipt {
+  expectedLines: ReturnLineRef[];
+  items: ReturnItem[];
+  suggestions: { returns: BinRef; refurbish: BinRef; damaged: BinRef; quarantine: BinRef };
+}
+
+export interface ReturnItemRow extends ReturnItem {
+  receiptId: string;
+  receiptNo: string;
+  receiptStatus: ReturnReceiptStatus;
+  sourceKind: ReturnSourceKind;
+  awb: string | null;
+  orderId: string | null;
+  locationCode: string;
+  receivedAt: string | null;
+}
+
+export interface ReturnLookup {
+  expected: ExpectedReturn | null;
+  receipt: ReturnReceipt | null;
+}
+
+export interface StartReturnInput {
+  locationId: string;
+  expectedReturnId?: string;
+  code?: string;
+  sourceKind?: ReturnSourceKind;
+  awb?: string;
+  orderId?: string;
+  notes?: string;
+  clientEventId?: string;
+}
+
+export interface ReturnItemInput {
+  skuId?: string;
+  barcode?: string;
+  qty: number;
+  batchId?: string;
+  batchNo?: string;
+  expiresOn?: string;
+  orderLineId?: string;
+  reasonCode?: string;
+  missing?: boolean;
+  note?: string;
+}
+
+export interface GradeItemInput {
+  itemId: string;
+  grade: ReturnGrade;
+  reasonCode?: string;
+  photoFileIds?: string[];
+  toBinId?: string;
+  note?: string;
+}
+
+// ---- counts
+
+export type CountPlanStatus = 'active' | 'paused' | 'archived';
+export const COUNT_FREQUENCIES = ['once', 'daily', 'weekly', 'monthly'] as const;
+export type CountFrequency = (typeof COUNT_FREQUENCIES)[number];
+export type CountTaskStatus = 'open' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
+export type CountLineStatus = 'match' | 'recount' | 'pending_approval' | 'posted' | 'rejected';
+
+export interface CountPlanScope {
+  zoneIds?: string[];
+  binIds?: string[];
+  skuIds?: string[];
+  abcClasses?: ('A' | 'B' | 'C')[];
+  onlyWithStock?: boolean;
+  notCountedForDays?: number;
+}
+
+export interface CountPlanSchedule {
+  frequency: CountFrequency;
+  dayOfWeek?: number;
+  dayOfMonth?: number;
+}
+
+export interface CountPlan {
+  id: string;
+  planNo: string;
+  locationId: string;
+  locationCode: string;
+  name: string;
+  scope: CountPlanScope;
+  schedule: CountPlanSchedule;
+  blind: boolean;
+  tolerancePct: number;
+  status: CountPlanStatus;
+  lastGeneratedAt: string | null;
+  nextRunOn: string | null;
+  openTasks: number;
+  createdAt: string;
+  version: number;
+}
+
+export interface CountAccuracy {
+  binsCounted: number;
+  binsZeroVariance: number;
+  accuracyPct: number | null;
+  linesWithVariance: number;
+  netVarianceQty: number;
+  pendingApprovals: number;
+  byZone: {
+    zoneCode: string;
+    binsCounted: number;
+    binsZeroVariance: number;
+    accuracyPct: number | null;
+  }[];
+}
+
+export interface CountPlanDetail extends CountPlan {
+  taskCounts: Partial<Record<CountTaskStatus, number>>;
+  accuracy: CountAccuracy;
+}
+
+export interface CountPlanInput {
+  locationId?: string;
+  name?: string;
+  scope?: CountPlanScope;
+  schedule?: CountPlanSchedule;
+  blind?: boolean;
+  tolerancePct?: number;
+  status?: CountPlanStatus;
+  version?: number;
+}
+
+export interface CountTask {
+  id: string;
+  taskNo: string;
+  locationId: string;
+  locationCode: string;
+  binId: string;
+  binCode: string;
+  zoneCode: string;
+  planId: string | null;
+  planNo: string | null;
+  planName: string | null;
+  source: 'short_pick' | 'manual' | 'plan';
+  sourceRef: string | null;
+  reasonCode: string | null;
+  status: CountTaskStatus;
+  blind: boolean;
+  tolerancePct: number;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  countedBy: string | null;
+  countedByName: string | null;
+  recountOf: string | null;
+  recountOfNo: string | null;
+  recountTaskId: string | null;
+  startedAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  varianceLines: number;
+  zeroVariance: boolean | null;
+  note: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface CountLine {
+  id: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expectedQty: number | null;
+  countedQty: number;
+  varianceQty: number | null;
+  variancePct: number | null;
+  varianceValuePaise?: string;
+  status: CountLineStatus;
+  approvalLevel: 'supervisor' | 'manager' | 'owner' | null;
+  approvedBy: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  adjustmentId: string | null;
+  adjustmentNo: string | null;
+  note: string | null;
+  countedAt: string | null;
+}
+
+export interface CountExpected {
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  expectedQty: number | null;
+}
+
+export interface CountTaskDetail extends CountTask {
+  expectedHidden: boolean;
+  expected: CountExpected[];
+  lines: CountLine[];
+}
+
+export interface CountSubmitInput {
+  lines: { skuId: string; batchId?: string; batchNo?: string; countedQty: number }[];
+  emptyBin?: boolean;
+  occurredAt?: string;
+  clientEventId?: string;
+  note?: string;
+}
+
+export interface VarianceRow extends CountLine {
+  taskId: string;
+  taskNo: string;
+  binCode: string;
+  locationId: string;
+  locationCode: string;
+  countedByName: string | null;
+  canApprove: boolean;
+  refusal: string | null;
+}
+
+// ---- transfers
+
+export type TransferStatus =
+  | 'draft'
+  | 'approved'
+  | 'picking'
+  | 'dispatched'
+  | 'in_transit'
+  | 'received'
+  | 'closed'
+  | 'disputed'
+  | 'cancelled';
+export type TransferResolution = 'lost_in_transit' | 'found_at_destination';
+
+export interface Transfer {
+  id: string;
+  stnNo: string;
+  fromLocationId: string;
+  fromLocationCode: string;
+  toLocationId: string;
+  toLocationCode: string;
+  toLocationKind: 'warehouse' | 'owned_not_controlled';
+  status: TransferStatus;
+  expectedDays: number;
+  expectedArrivalOn: string | null;
+  valuePaise?: string;
+  approvalRequired: boolean;
+  approvedBy: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  challanNo: string | null;
+  challanFileId: string | null;
+  ewayBillNo: string | null;
+  vehicleNo: string | null;
+  transporterName: string | null;
+  dispatchedAt: string | null;
+  receivedAt: string | null;
+  grnId: string | null;
+  grnNo: string | null;
+  lineCount: number;
+  unitCount: number;
+  dispatchedUnits: number;
+  receivedUnits: number;
+  discrepancyUnits: number;
+  overdue: boolean;
+  inTransitAlertAt: string | null;
+  disputeReason: string | null;
+  disputeNote: string | null;
+  resolution: TransferResolution | null;
+  resolvedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  createdByName: string | null;
+  version: number;
+}
+
+export interface TransferLine {
+  id: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  batchId: string | null;
+  batchNo: string | null;
+  qty: number;
+  dispatchedQty: number;
+  receivedQty: number;
+  unitCostPaise?: string | null;
+  picks: {
+    id: string;
+    binId: string;
+    binCode: string;
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    qty: number;
+    receivedQty: number;
+  }[];
+}
+
+export interface TransferDetail extends Transfer {
+  lines: TransferLine[];
+  history: {
+    action: string;
+    actorName: string | null;
+    occurredAt: string;
+    reason: string | null;
+  }[];
+}
+
+export interface TransferInput {
+  fromLocationId: string;
+  toLocationId: string;
+  expectedDays?: number;
+  notes?: string;
+  lines: { skuId: string; batchId?: string; qty: number }[];
+}
+
+// ---- kitting
+
+export type KittingKind = 'build' | 'break';
+export type KittingStatus = 'draft' | 'completed' | 'cancelled';
+
+export interface KittingOrder {
+  id: string;
+  orderNo: string;
+  locationId: string;
+  locationCode: string;
+  kind: KittingKind;
+  bundleSkuId: string;
+  bundleSkuCode: string;
+  bundleSkuName: string;
+  qty: number;
+  outputBinId: string | null;
+  outputBinCode: string | null;
+  sourceBinId: string | null;
+  sourceBinCode: string | null;
+  outputBatchId: string | null;
+  outputBatchNo: string | null;
+  outputExpiresOn: string | null;
+  labourCostPaise?: string;
+  unitCostPaise?: string | null;
+  totalCostPaise?: string | null;
+  status: KittingStatus;
+  executedBy: string | null;
+  executedByName: string | null;
+  executedAt: string | null;
+  note: string | null;
+  createdAt: string;
+  version: number;
+}
+
+export interface KittingDetail extends KittingOrder {
+  components: {
+    skuId: string;
+    skuCode: string;
+    skuName: string;
+    perKit: number;
+    requiredQty: number;
+    availableQty: number;
+    short: boolean;
+  }[];
+  lines: {
+    id: string | null;
+    componentSkuId: string;
+    skuCode: string;
+    batchId: string | null;
+    batchNo: string | null;
+    expiresOn: string | null;
+    fromBinId: string | null;
+    fromBinCode: string | null;
+    toBinId: string | null;
+    toBinCode: string | null;
+    qty: number;
+    unitCostPaise?: string | null;
+  }[];
+}
+
+export interface KittingBundle {
+  bundleSkuId: string;
+  code: string;
+  name: string;
+  components: { skuId: string; code: string; name: string; qty: number }[];
+  buildable: number;
+  onHand: number;
+}
+
+export interface KittingInput {
+  locationId: string;
+  kind: KittingKind;
+  bundleSkuId: string;
+  qty: number;
+  outputBinId: string;
+  sourceBinId?: string;
+  labourCostPaise?: string;
+  note?: string;
 }
